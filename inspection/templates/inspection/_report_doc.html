@@ -1,0 +1,117 @@
+{# 리포트 본문(A4 페이지들). 미리보기와 PDF가 함께 쓴다. 양식: docs/inspection/prototype_report.html #}
+{% load static %}
+{% if signed_cover %}<section class="page cover signed">{% if signed_cover.pdf %}<embed src="{{ signed_cover.url }}#view=Fit&toolbar=0" type="application/pdf" title="서명본 표지">{% else %}<img src="{{ signed_cover.url }}" alt="서명본 표지">{% endif %}</section>
+{% elif not skip_cover %}<section class="page cover"><div class="band"></div><div class="in">
+    <div class="brand"><img src="/media/ui/img/brand/etech.png" alt=""><span>이테크시스템</span></div>
+    <div class="cust">{{ customer|default:"고객사" }}{% if site %} · {{ site }}{% endif %}</div>
+    <h1>{{ insp.title|default:"리포트 제목" }}</h1>
+    {% if period_title %}<div class="sub">{{ period_title }}</div>{% endif %}
+    <div class="rule"></div>
+    <div class="meta">
+        <div><span>점검일</span><b>{% if insp.inspected_at %}{{ insp.inspected_at|date:"Y. m. d" }}{% else %}—{% endif %}</b></div>
+        {% if single %}
+        <div><span>클러스터</span><b>{{ one.c.name }}</b></div>
+        <div><span>모델</span><b>{% for p in one.c.ha_pairs %}{% ifchanged p.model %}{% if not forloop.first %}, {% endif %}{{ p.model }}{% endifchanged %}{% endfor %} · {{ one.nodes }}노드</b></div>
+        {% else %}
+        <div><span>대상</span><b>클러스터 {{ rows|length }}개</b></div>
+        <div><span>컨트롤러</span><b>{{ node_total }}대</b></div>
+        {% endif %}
+        {% if insp.doc_no %}<div><span>문서번호</span><b>{{ insp.doc_no }}</b></div>{% endif %}
+        {% if author_name or contact %}<i class="br"></i>{% endif %}{# 담당 엔지니어·고객 담당자는 늘 한 줄에 나란히 #}
+        {% if author_name %}<div><span>담당 엔지니어</span><b>{{ author_name }}</b></div>{% endif %}
+        {% if contact %}<div><span>고객 담당자</span><b>{{ contact }}</b></div>{% endif %}
+    </div>
+    <div class="signs">
+        <div><h3>점검 엔지니어 서명</h3><div class="sig">{% if signature_url %}<img src="{{ signature_url }}" alt="엔지니어 서명">{% else %}<em>서명 미등록{% if author_name %} · {{ author_name }}{% endif %}</em>{% endif %}</div></div>
+        <div><h3>고객 확인 서명</h3><div class="sig"><em>서명{% if contact %} · {{ contact }}{% endif %}</em></div></div>
+    </div>
+</div></section>{% endif %}
+
+{% if single %}
+<section class="page">
+    <div class="ph"><b>이테크시스템</b><span>{{ one.c.name }} · {{ one.c.mgmt_ip|default:"IP 없음" }}{% if one.c.ontap_version %} · ONTAP {{ one.c.ontap_version }}{% endif %}</span></div>
+    <h2>점검 결과</h2>
+    <table><thead><tr><th>분야</th><th>점검 항목</th><th>확인 명령</th><th>결과</th><th class="c">판정</th></tr></thead><tbody>
+    {% for r in one.items %}
+    <tr><td class="cat">{% ifchanged r.item.category %}{{ r.item.get_category_display }}{% endifchanged %}</td><td>{{ r.item.name }}</td><td class="mono">{{ r.item.command }}</td>
+        <td>{% if r.verdict == 'bad' %}{{ r.memo|default:"—" }}{% elif r.verdict == 'ok' %}{{ r.item.criteria }}{% else %}—{% endif %}</td>
+        <td class="c"><span class="chip {% if r.verdict == 'ok' %}ok{% elif r.verdict == 'bad' %}bad{% else %}none{% endif %}">{% if r.verdict == 'bad' %}비정상{% else %}{{ r.label }}{% endif %}</span></td></tr>
+    {% endfor %}
+    </tbody></table>
+    <h3 class="s">특이사항</h3>
+    {% if custom %}<div class="common">{% for cc in custom %}<div><span>{{ cc.name }}{% if cc.scope %} · {{ cc.scope }}{% endif %}</span><b>{{ cc.value|default:"—" }}</b> {% if cc.verdict %}<span class="chip {% if cc.verdict == 'ok' %}ok{% else %}bad{% endif %}">{% if cc.verdict == 'ok' %}정상{% else %}비정상{% endif %}</span>{% endif %}</div>{% endfor %}</div>{% endif %}
+    {% if one.caps %}
+    <table><thead><tr><th>유형</th><th>이름</th><th class="num" style="width:26%">사용률</th><th class="c" style="width:14%">판정</th></tr></thead><tbody>
+    {% for r in one.caps %}<tr><td>{{ r.kind }}</td><td class="mono">{{ r.f.name }}</td><td class="num"><div class="u"><i><b class="{{ r.level }}" style="width:{{ r.f.percent }}%"></b></i><b>{{ r.f.percent }}%</b></div></td><td class="c"><span class="chip {{ r.level }}">{{ r.label }}</span></td></tr>{% endfor %}
+    </tbody></table>
+    {% endif %}
+    <h3 class="s">엔지니어 의견</h3><div class="note">{{ insp.opinion.strip|default:"특이사항 없음" }}</div>
+    <footer class="pf"><span>주식회사 이테크시스템 기술지원팀</span><span>2 / 2</span></footer>
+</section>
+{% else %}
+<section class="page">
+    <div class="ph"><b>이테크시스템</b><span>{{ customer }} · {{ insp.title }}{% if period_title %} · {{ period_title }}{% endif %}</span></div>
+    <h2>점검 결과 요약</h2>
+    <div class="kpi">
+        <div><b>{{ rows|length }}</b><span>점검 클러스터</span></div>
+        <div><b>{{ node_total }}</b><span>컨트롤러</span></div>
+        <div><b class="{% if kpi.hw_bad %}t-bad{% else %}t-ok{% endif %}">{{ kpi.hw_bad }}</b><span>하드웨어·HA 이상</span></div>
+        <div><b class="{% if kpi.cap %}t-warn{% else %}t-ok{% endif %}">{{ kpi.cap }}</b><span>용량 {{ insp.cap_warn }}% 이상 ({{ insp.cap_bad }}%↑ {{ kpi.cap_bad }})</span></div>
+    </div>
+    <p class="lead">{{ lead }}</p>
+    <h3 class="s">클러스터별 분야 판정 <small>점검 항목은 부록 참조</small></h3>
+    <table class="mx"><thead><tr><th>클러스터</th>{% for k, label in cats %}<th>{{ label }}</th>{% endfor %}</tr></thead><tbody>
+    {% for r in rows %}<tr><td>{{ r.c.name }}</td>{% for m in r.matrix %}<td><span class="d {{ m.v }}">{{ m.m }}</span></td>{% endfor %}</tr>{% endfor %}
+    </tbody></table>
+    <div class="legend"><span><span class="d ok">✓</span> 정상</span><span><span class="d warn">!</span> 주의 ({{ insp.cap_warn }}% 이상)</span><span><span class="d bad">✕</span> 조치 권고 ({{ insp.cap_bad }}% 이상·비정상)</span>{% if problems %}<span><span class="d none">–</span> 미입력</span>{% endif %}</div>
+    <footer class="pf"><span>주식회사 이테크시스템 기술지원팀</span><span>2 / {{ pages }}</span></footer>
+</section>
+
+<section class="page">
+    <div class="ph"><b>이테크시스템</b><span>{{ customer }} · {{ insp.title }}{% if period_title %} · {{ period_title }}{% endif %}</span></div>
+    <h2>점검 대상 장비<small>HA 페어 단위</small></h2>
+    <table><thead><tr><th style="width:4%"></th><th>모델</th><th>시리얼 (노드1 · 노드2)</th><th class="c" style="width:12%">상태</th></tr></thead><tbody>
+    {% for r in rows %}
+    <tr class="grp"><td colspan="3">{{ r.c.name }}<small>{{ r.c.mgmt_ip|default:"IP 없음" }} · {{ r.nodes }}노드{% if r.c.ontap_version %} · ONTAP {{ r.c.ontap_version }}{% endif %}</small></td><td class="c"><span class="chip {% if r.overall == 'none' %}none{% else %}{{ r.overall }}{% endif %}">{{ r.overall_label }}</span></td></tr>
+    {% for p in r.c.ha_pairs %}<tr><td></td><td>{{ p.model|default:"—" }}</td><td class="ser">{{ p.serials|join:" · " }}</td><td></td></tr>{% endfor %}
+    {% endfor %}
+    </tbody></table>
+    <footer class="pf"><span>주식회사 이테크시스템 기술지원팀</span><span>3 / {{ pages }}</span></footer>
+</section>
+
+<section class="page">
+    <div class="ph"><b>이테크시스템</b><span>{{ customer }} · {{ insp.title }}{% if period_title %} · {{ period_title }}{% endif %}</span></div>
+    <h2>점검 간 특이사항</h2>
+    {% if abnormal %}
+    <h3 class="s" style="margin-top:4px">비정상 항목</h3>
+    <table><thead><tr><th>클러스터</th><th>분야</th><th>항목</th><th>내용</th></tr></thead><tbody>
+    {% for a in abnormal %}<tr><td>{{ a.cluster }}</td><td class="cat">{{ a.cat }}</td><td>{{ a.item }}</td><td>{{ a.memo|default:"—" }}</td></tr>{% endfor %}
+    </tbody></table>
+    {% endif %}
+    {% if custom %}
+    <h3 class="s">고객 요청 점검 항목</h3>
+    <div class="common">{% for cc in custom %}<div><span>{{ cc.name }}{% if cc.scope %} · {{ cc.scope }}{% endif %}</span><b>{{ cc.value|default:"—" }}</b> {% if cc.verdict %}<span class="chip {% if cc.verdict == 'ok' %}ok{% else %}bad{% endif %}">{% if cc.verdict == 'ok' %}정상{% else %}비정상{% endif %}</span>{% endif %}</div>{% endfor %}</div>
+    {% endif %}
+    <h3 class="s">용량 사용률 {{ insp.cap_warn }}% 이상 <small>사용률 높은 순</small></h3>
+    {% if cap_groups %}
+    <table><thead><tr><th>이름</th><th style="width:14%">유형</th><th class="num" style="width:26%">사용률</th><th class="c" style="width:14%">판정</th></tr></thead><tbody>
+    {% for g in cap_groups %}
+    <tr class="grp"><td colspan="4">{{ g.c.name }}<small>{{ g.caps|length }}건</small></td></tr>
+    {% for r in g.caps %}<tr><td class="mono">{{ r.f.name }}</td><td>{{ r.kind }}</td><td class="num"><div class="u"><i><b class="{{ r.level }}" style="width:{{ r.f.percent }}%"></b></i><b>{{ r.f.percent }}%</b></div></td><td class="c"><span class="chip {{ r.level }}">{{ r.label }}</span></td></tr>{% endfor %}
+    {% endfor %}
+    </tbody></table>
+    {% else %}<div class="note">해당 항목 없음</div>{% endif %}
+    <h3 class="s">엔지니어 의견</h3><div class="note">{{ insp.opinion.strip|default:"특이사항 없음" }}</div>
+    <footer class="pf"><span>주식회사 이테크시스템 기술지원팀</span><span>4 / {{ pages }}</span></footer>
+</section>
+
+<section class="page">
+    <div class="ph"><b>이테크시스템</b><span>{{ customer }} · {{ insp.title }}{% if period_title %} · {{ period_title }}{% endif %}</span></div>
+    <h2>부록. 점검 항목 및 기준<small>전 클러스터 공통 적용</small></h2>
+    <table><thead><tr><th>분야</th><th>점검 항목</th><th>확인 명령</th><th>정상 기준</th></tr></thead><tbody>
+    {% for it in items %}<tr><td class="cat">{% ifchanged it.category %}{{ it.get_category_display }}{% endifchanged %}</td><td>{{ it.name }}</td><td class="mono">{{ it.command }}</td><td>{{ it.criteria }}</td></tr>{% endfor %}
+    <tr><td class="cat">용량</td><td>Aggregate·볼륨·inode 사용률</td><td class="mono">storage aggregate show-space / volume show</td><td>{{ insp.cap_warn }}% 미만 (주의 {{ insp.cap_warn }}%, 조치 권고 {{ insp.cap_bad }}%)</td></tr>
+    </tbody></table>
+    <footer class="pf"><span>주식회사 이테크시스템 기술지원팀</span><span>5 / {{ pages }}</span></footer>
+</section>
+{% endif %}

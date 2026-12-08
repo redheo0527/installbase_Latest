@@ -1,0 +1,25 @@
+{% extends 'base.html' %}
+{% block content %}
+<style>.account-form input:not([type=checkbox]),.account-form select,.account-form textarea{width:100%;border:1px solid #e2e8f0;border-radius:.75rem;padding:.75rem;background:var(--ib-panel-2)}.account-form ul{margin-top:.4rem;font-size:.7rem;color:var(--ib-muted)}</style>
+<div class="mx-auto max-w-6xl px-5 py-8">
+  <header class="mb-7"><p class="text-xs font-black uppercase tracking-[.2em] text-[#0067c5]">My Account</p><h1 class="mt-2 text-3xl font-black text-slate-900">내 프로필</h1><p class="mt-2 text-sm text-slate-500">기본 정보와 비밀번호를 직접 관리합니다.</p>
+    <div class="mt-4 flex flex-wrap gap-2"><a class="ib-btn" href="{% url 'two_factor:profile' %}"><i class="fa-solid fa-key" aria-hidden="true"></i>OTP·백업 코드 관리</a><a class="ib-btn" href="{% url 'my_devices' %}"><i class="fa-solid fa-laptop" aria-hidden="true"></i>내 기기(외부 접속)</a></div></header>
+  <div class="grid gap-6 lg:grid-cols-2">
+    <section class="rounded-[2rem] bg-white p-7 shadow-sm">
+      <div class="mb-6 flex items-center gap-4"><img src="{{ user_profile.get_avatar_url }}" class="h-16 w-16 rounded-2xl border-2 border-cyan-100 bg-slate-50"><div><h2 class="text-lg font-black text-slate-900">{{ user.username }}</h2><p class="text-xs font-bold text-slate-400">{{ user_profile.get_user_rank_display }}</p></div></div>
+      <form method="post" class="account-form space-y-4">{% csrf_token %}<input type="hidden" name="action" value="profile">
+        {% for field in profile_form %}<div><label class="mb-1 block text-xs font-black text-slate-500">{{ field.label }}</label>{{ field }}{% for error in field.errors %}<p class="mt-1 text-xs font-bold text-rose-600">{{ error }}</p>{% endfor %}</div>{% endfor %}
+        <button class="w-full rounded-xl bg-[#0067B3] px-5 py-3 text-sm font-black text-white">프로필 저장</button>
+      </form>
+    </section>
+    <section class="rounded-[2rem] bg-white p-7 shadow-sm">
+      <div class="mb-6"><h2 class="text-lg font-black text-slate-900">비밀번호 변경</h2><p class="mt-1 text-xs text-slate-500">현재 비밀번호 확인 후 새 비밀번호를 설정합니다.</p></div>
+      <form method="post" class="account-form space-y-4">{% csrf_token %}<input type="hidden" name="action" value="password">
+        {% for field in password_form %}<div><label class="mb-1 block text-xs font-black text-slate-500">{{ field.label }}</label>{{ field }}{% if field.help_text %}<div class="mt-1 text-[11px] text-slate-400">{{ field.help_text|safe }}</div>{% endif %}{% for error in field.errors %}<p class="mt-1 text-xs font-bold text-rose-600">{{ error }}</p>{% endfor %}</div>{% endfor %}
+        {% for error in password_form.non_field_errors %}<p class="text-xs font-bold text-rose-600">{{ error }}</p>{% endfor %}
+        <button class="w-full rounded-xl bg-slate-900 px-5 py-3 text-sm font-black text-white">비밀번호 변경</button>
+      </form>
+    </section>
+  </div>
+</div>
+{% endblock %}

@@ -1,0 +1,462 @@
+{% extends 'base.html' %}
+{% block content %}
+{% include 'installbase/_rack_diagram_style.html' %}
+<style>
+/* Rack 구성도 조회: 그래파이트 시안 (claude.ai 'Installbase 메인 랜딩' › Rack 구성도 리디자인) */
+.ib-scroll:has(.rk){background:#fff}
+.rack-export{--g-ink:#17181B;--g-mute:#62666E;--g-soft:#F7F6F3;--g-num:"Space Grotesk","IBM Plex Sans KR",sans-serif;background:#fff!important;font-family:"IBM Plex Sans KR",sans-serif!important}
+.rack-export .rk-face,.rack-export .rk-scan{animation:none}
+.rack-export .rack-device{transform:none!important;animation:none!important;opacity:1!important}
+.rk{--g-ink:#17181B;--g-mute:#62666E;--g-line:#E4E2DD;--g-line-2:#E8E6E1;--g-soft:#F7F6F3;--g-num:"Space Grotesk","IBM Plex Sans KR",sans-serif;display:flex;flex-direction:column;gap:16px;color:var(--g-ink)}
+.rk-one{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.rk-rise{animation:rkRise .7s cubic-bezier(.2,.7,.2,1) both;animation-delay:var(--delay,0s)}
+.rk-head{display:flex;flex-wrap:wrap;align-items:flex-end;gap:10px 18px}
+.rk-head .tx{min-width:0;flex:1}
+.rk-crumb{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:0 0 4px;font-size:12px;color:var(--g-mute)}
+.rk-crumb a{color:var(--g-mute)}
+.rk-head h1{margin:0;font-size:22px;font-weight:700;letter-spacing:-.02em}
+.rk-head .tx>p:last-child{margin:2px 0 0;font-size:12.5px;color:var(--g-mute)}
+.rk-acts{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+.rk-acts form{margin:0}
+.rk-btn{display:inline-flex;align-items:center;gap:7px;min-height:36px;padding:0 13px;border:1px solid #D6D3CC;border-radius:9px;background:#fff;font:inherit;font-size:12.5px;font-weight:600;color:var(--g-ink)!important;white-space:nowrap;cursor:pointer;transition:border-color .2s,background-color .2s}
+.rk-btn:hover{border-color:var(--g-ink)}
+.rk-btn.primary{border-color:var(--g-ink);background:var(--g-ink);color:#fff!important}
+.rk-btn.primary:hover{background:#000}
+.rk-btn.danger{border-color:#F3C9C4;color:#B42318!important}
+.rk-btn[hidden]{display:none}
+.rk-health{padding:14px 16px;border:1px solid #F5D9B0;border-radius:14px;background:#FFF8EC}
+.rk-health h2{margin:0 0 8px;font-size:13px;font-weight:700;color:#93450B}
+.rk-health ul{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:6px;margin:0;padding:0;list-style:none}
+.rk-health li{padding:7px 10px;border-radius:9px;background:#fff;font-size:12px;font-weight:600;color:#93450B}
+.rk-health li.error{color:#B42318}
+.rk-msg{padding:10px 12px;border:1px solid var(--g-line);border-radius:10px;font-size:13px}
+.rk-bar{display:flex;flex-wrap:wrap;align-items:center;gap:8px 10px}
+.rk-filters{display:flex;flex-wrap:wrap;gap:6px}
+.rk-chip{display:inline-flex;align-items:center;gap:7px;min-height:36px;padding:0 12px;border:1px solid var(--g-line);border-radius:999px;background:#fff;font:inherit;font-size:12px;font-weight:600;color:var(--g-ink);white-space:nowrap;cursor:pointer;transition:background-color .2s,color .2s,border-color .2s}
+.rk-chip i{width:8px;height:8px;border-radius:50%;background:var(--dot,var(--g-ink))}
+.rk-chip small{font-family:var(--g-num);font-size:12px;opacity:.65}
+.rk-chip[aria-pressed="true"]{border-color:var(--g-ink);background:var(--g-ink);color:#fff}
+.rk-chip[aria-pressed="true"] i{box-shadow:0 0 0 2px #fff}
+.rk-tools{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-left:auto}
+.rk-tools input{width:190px;max-width:100%;height:36px;box-sizing:border-box;padding:0 12px;border:1px solid var(--g-line);border-radius:9px;background:#fff;font:inherit;font-size:12.5px;color:var(--g-ink)}
+.rk-tools input:focus{outline:2px solid var(--g-ink);outline-offset:-1px}
+:is(.rk,.rack-export) .rack-fit{display:inline-flex;padding:3px;border-radius:10px;background:#F1F0ED}
+:is(.rk,.rack-export) .rack-fit button{min-height:32px;padding:0 12px;border:0;border-radius:7px;background:none;font:inherit;font-size:12px;font-weight:600;color:var(--g-mute);white-space:nowrap;cursor:pointer}
+:is(.rk,.rack-export) .rack-fit button[aria-pressed="true"]{background:#fff;color:var(--g-ink);box-shadow:0 1px 2px rgba(23,24,27,.12)}
+
+.rk-main{display:flex;flex-wrap:wrap;gap:16px;align-items:flex-start}
+.rk-stage{position:relative;flex:999 1 640px;min-width:0;overflow:hidden;border:1px solid var(--g-line-2);border-radius:18px;background:#fff}
+.rk-stage::after{content:'';position:absolute;left:0;right:0;bottom:0;height:72px;border-top:1px solid #EEECE7;background:var(--g-soft);z-index:0}
+:is(.rk,.rack-export) .racks-strip{position:relative;z-index:1;gap:28px;padding:20px 22px 30px;justify-content:safe center}
+.rk-foot{position:relative;z-index:1;display:flex;flex-wrap:wrap;gap:8px 16px;padding:0 22px 14px;font-size:11px;color:var(--g-mute)}
+.rk-foot span:last-child{display:inline-flex;align-items:center;gap:6px;margin-left:auto;white-space:nowrap}
+.rk-foot span:last-child i{width:6px;height:6px;border-radius:50%;background:#1E9E5A;animation:rkBlink 1.4s steps(2,jump-none) infinite}
+
+:is(.rk,.rack-export) .rack-panel{padding:0;border-radius:0;background:none;color:var(--g-ink)}
+:is(.rk,.rack-export) .rack-panel-header{align-items:center;min-height:0;margin:0 0 6px;padding:0}
+:is(.rk,.rack-export) .rack-panel-header h3{display:none}
+:is(.rk,.rack-export) .rack-panel-meta{display:block;margin:0;font-size:11px;line-height:1.35;color:var(--g-mute)}
+:is(.rk,.rack-export) .rack-panel-meta>*{color:var(--g-mute)!important}
+:is(.rk,.rack-export) .rack-space-label{display:block;font-family:"JetBrains Mono",monospace;font-size:14px;font-weight:600;line-height:1.2;color:var(--g-ink)!important}
+:is(.rk,.rack-export) .rack-height-label{padding:0;background:none;font-family:"JetBrains Mono",monospace;font-size:10px;font-weight:500;color:var(--g-mute)}
+:is(.rk,.rack-export) .rack-panel-actions{gap:6px;margin:0 0 8px}
+:is(.rk,.rack-export) .rack-panel-actions button{min-height:30px;padding:0 10px;border:1px solid #D6D3CC;border-radius:8px;background:#fff;font-size:11px;font-weight:600;color:var(--g-ink)}
+:is(.rk,.rack-export) .rack-panel-actions button:hover{border-color:var(--g-ink);background:#fff}
+:is(.rk,.rack-export) .rack-panel-actions .rack-info-toggle[aria-expanded="true"]{border-color:var(--g-ink);background:var(--g-ink);color:#fff}
+.rk-use{display:flex;align-items:center;gap:8px;margin:0 0 10px}
+.rk-use div{flex:1;height:4px;overflow:hidden;border-radius:2px;background:#EEECE7}
+.rk-use i{display:block;height:100%;border-radius:2px;background:var(--g-ink);transform-origin:left;animation:rkGrow 1.4s cubic-bezier(.2,.7,.2,1) both .5s}
+.rk-use span{font-family:"JetBrains Mono",monospace;font-size:10px;color:var(--g-mute);white-space:nowrap}
+:is(.rk,.rack-export) .rack-grid{--rack-label-width:22px;--rack-grid-inset:0px;margin:0 6px 14px;border:0;border-radius:4px;background:#0E0F12;box-shadow:0 0 0 7px #0B0C0F,0 0 0 8px #2A2C31,0 -14px 0 7px #0B0C0F,0 26px 40px -14px rgba(23,24,27,.45)}
+:is(.rk,.rack-export) .rack-grid::after{content:'';position:absolute;left:12px;right:12px;bottom:-15px;height:8px;border-radius:0 0 6px 6px;background:#2A2C31}
+:is(.rk,.rack-export) .u-label{border-bottom:1px solid #1E2025;background:#17181B;color:#5E626B;font-family:"JetBrains Mono",monospace;font-size:clamp(5px,calc(var(--rack-u-height)*.45),9px);font-weight:500}
+:is(.rk,.rack-export) .rack-slot{border-bottom:1px solid #17191D;background:#0E0F12}
+:is(.rk,.rack-export) .rack-cluster-outline,:is(.rk,.rack-export) .rack-cluster-legend{display:none!important}
+:is(.rk,.rack-export) .rack-device{left:calc(var(--rack-label-width) - 2px);right:-2px;border:2px solid var(--cc,#3A3D44)!important;border-radius:4px;background:transparent;box-shadow:none;cursor:pointer;color:var(--cc,#3A3D44);transition:transform .45s cubic-bezier(.2,.8,.2,1),opacity .35s,filter .3s}
+:is(.rk,.rack-export) .rack-device:hover{filter:brightness(1.18)}
+:is(.rk,.rack-export) .rack-device.rk-join-up{border-top-width:0!important;border-top-left-radius:0;border-top-right-radius:0}
+:is(.rk,.rack-export) .rack-device.rk-join-down{border-bottom-width:0!important;border-bottom-left-radius:0;border-bottom-right-radius:0}
+:is(.rk,.rack-export) .rack-device:has(>.rk-face)>.device-fallback,:is(.rk,.rack-export) .rack-device:has(>.rk-face)>.twin-switch-pair{display:none}
+:is(.rk,.rack-export) .twin-switch-unit{position:relative}
+:is(.rk,.rack-export) .twin-switch-unit:has(>.rk-face)>.device-fallback{display:none}
+:is(.rk,.rack-export) .rack-device>img,:is(.rk,.rack-export) .twin-switch-unit img{display:block;width:100%;height:100%;object-fit:fill;border-radius:2px}
+:is(.rk,.rack-export) .rack-device.rk-on{z-index:3;animation:rkGlow 1.8s ease-in-out infinite}
+:is(.rk,.rack-export) .rack-device.rk-hit{animation:rkGlow 1.8s ease-in-out infinite}
+:is(.rk,.rack-export) .rack-device.rk-dim,:is(.rk,.rack-export) .rack-info-card.rk-dim{opacity:.22}
+.rk-face{position:absolute;inset:0;display:flex;overflow:hidden;border-radius:2px;animation:rkIn .9s cubic-bezier(.2,.8,.2,1) both;animation-delay:var(--d,0s)}
+.rk-ear{flex:0 0 7px;display:flex;flex-direction:column;justify-content:space-around;align-items:center;background:#4A4E57}
+.rk-ear::before,.rk-ear::after{content:'';width:3px;height:3px;border-radius:50%;background:#6B6F78}
+.rk-body{position:relative;flex:1;min-width:0;display:flex;align-items:stretch;gap:3px;padding:2px;background:linear-gradient(180deg,#3B3F47 0%,#2A2D33 45%,#1E2025 100%)}
+.rk-bays{flex:1;min-width:0;display:grid;grid-template-columns:repeat(24,minmax(0,1fr));gap:1px}
+.rk-bays i{position:relative;border-radius:1px;background:linear-gradient(180deg,#202227,#101114);box-shadow:inset 0 0 0 1px rgba(0,0,0,.45)}
+.rk-bays i::after{content:'';position:absolute;left:50%;bottom:2px;width:2px;height:2px;margin-left:-1px;border-radius:50%;background:var(--led,#3FE0A0);box-shadow:0 0 4px var(--led,#3FE0A0);animation:rkFlick var(--dur,.9s) linear infinite;animation-delay:var(--d)}
+.rk-ports{flex:1;min-width:0;display:grid;grid-template-columns:repeat(18,minmax(0,1fr));grid-auto-rows:1fr;gap:1px 2px;padding:1px 0}
+.rk-ports i{position:relative;border-radius:1px;background:#07080A;box-shadow:inset 0 0 0 1px #2E3036}
+.rk-ports i::after{content:'';position:absolute;right:0;top:0;width:2px;height:2px;background:#3FE0A0;animation:rkBlink 1.4s steps(2,jump-none) infinite;animation-delay:var(--d)}
+.rk-ports i.off::after{display:none}
+.rk-label{flex:0 0 auto;align-self:center;max-width:46%;overflow:hidden;padding:0 4px;border-radius:2px;background:rgba(0,0,0,.6);font-family:var(--g-num);font-size:clamp(6px,calc(var(--rack-u-height)*.62),11px);font-weight:700;line-height:1.4;color:#F1F2F4;text-overflow:ellipsis;white-space:nowrap}
+.rk-sheen{position:absolute;inset:0 auto 0 0;width:18%;background:linear-gradient(90deg,rgba(255,255,255,0),rgba(255,255,255,.12),rgba(255,255,255,0));animation:rkSheen 7s ease-in-out infinite;animation-delay:var(--s,0s);pointer-events:none}
+.rk-t-shelf .rk-body{background:linear-gradient(180deg,#4A4E57 0%,#33363D 100%)}
+.rk-t-shelf .rk-ear{background:#5A5E67}
+.rk-t-switch .rk-body{background:linear-gradient(180deg,#2A2C31 0%,#1A1B1F 100%)}
+.rk-t-switch .rk-ear,.rk-t-blank .rk-ear{background:#34363C}
+.rk-t-blank .rk-body{background:repeating-linear-gradient(135deg,#202226 0 5px,#1A1B1F 5px 10px);justify-content:center}
+.rk-t-blank .rk-label{max-width:90%;background:none;color:#8E929A;font-weight:600}
+:is(.rk,.rack-export) .rack-grid .rk-scan{position:absolute;left:0;right:0;top:0;height:28px;background:linear-gradient(180deg,rgba(127,245,230,0),rgba(127,245,230,.25),rgba(127,245,230,0));pointer-events:none;animation:rkScan 2.6s ease-in-out .4s 1 both;z-index:4}
+
+:is(.rk,.rack-export) .rack-info-card{border:1.5px solid var(--card-color);border-left-width:1.5px;border-radius:9px;background:color-mix(in srgb,var(--ha-color,var(--card-color)) 18%,#fff);padding:7px 10px;box-shadow:0 1px 2px rgba(23,24,27,.06);font-size:10.5px;cursor:pointer;transition:background-color .2s,box-shadow .2s,opacity .3s}
+:is(.rk,.rack-export) .rack-info-card:hover{background:color-mix(in srgb,var(--ha-color,var(--card-color)) 28%,#fff)}
+/* ib.css의 .ib-scroll .rk .rack-info-card 그라데이션이 세트(클러스터)별 배경색을 덮어서 같은 우선순위로 다시 지정한다 */
+.ib-scroll .rk .rack-info-card{background:color-mix(in srgb,var(--ha-color,var(--card-color)) 18%,#fff)}
+.ib-scroll .rk .rack-info-card:is(:hover,.rk-on){background:color-mix(in srgb,var(--ha-color,var(--card-color)) 28%,#fff)}
+:is(.rk,.rack-export) .rack-info-card.rk-on{background:color-mix(in srgb,var(--ha-color,var(--card-color)) 28%,#fff);box-shadow:0 0 0 3px color-mix(in srgb,var(--card-color) 18%,transparent),0 8px 20px rgba(23,24,27,.1)}
+:is(.rk,.rack-export) .rack-info-card h4{display:flex;align-items:center;gap:6px;margin:0 0 3px;font-family:var(--g-num);font-size:12px;font-weight:700}
+:is(.rk,.rack-export) .rack-info-card h4::before{content:'';flex:0 0 7px;height:7px;border-radius:50%;background:var(--card-color)}
+:is(.rk,.rack-export) .rack-info-card h4 small{margin-left:auto;font-family:"JetBrains Mono",monospace;font-size:10px;font-weight:400;color:var(--g-mute)}
+:is(.rk,.rack-export) .rack-info-card dl{grid-template-columns:54px minmax(0,1fr);gap:0 8px}
+:is(.rk,.rack-export) .rack-info-card dt{color:var(--g-mute)}
+:is(.rk,.rack-export) .rack-info-card dd{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+
+.rk-sel{flex:1 1 320px;min-width:0;display:flex;flex-direction:column;gap:14px;padding:18px;box-sizing:border-box;border:1px solid var(--g-line-2);border-radius:18px;background:#fff}
+.rk-sel .top{display:flex;align-items:center;gap:8px;min-width:0}
+.rk-sel .pill{display:inline-flex;align-items:center;gap:6px;flex:none;max-width:60%;padding:2px 9px;border-radius:999px;background:color-mix(in srgb,var(--c) 12%,#fff);font-size:11px;font-weight:700;color:color-mix(in srgb,var(--c) 60%,#000)}
+.rk-sel .pill::before{content:'';flex:none;width:7px;height:7px;border-radius:50%;background:var(--c)}
+.rk-sel .where{font-family:"JetBrains Mono",monospace;font-size:11px;color:var(--g-mute)}
+.rk-sel h2{margin:0;font-family:var(--g-num);font-size:24px;font-weight:700;letter-spacing:-.02em;line-height:1.15}
+.rk-sel .sub{font-size:12px;color:var(--g-mute)}
+.rk-sel .mini{display:flex;width:100%;max-width:300px;height:50px;padding:9px;box-sizing:border-box;border-radius:10px;background:#0E0F12}
+.rk-sel .mini span{flex:1;display:flex;align-items:center;justify-content:flex-end;padding:0 8px;border:2px solid var(--c);border-radius:4px;background:linear-gradient(180deg,#3B3F47 0%,#2A2D33 45%,#1E2025 100%);box-shadow:0 0 16px -4px var(--c)}
+.rk-sel .mini span{position:relative;overflow:hidden}
+.rk-sel .mini img{position:absolute;inset:0;width:100%;height:100%;object-fit:fill}
+.rk-sel .mini b{position:relative;padding:0 5px;border-radius:3px;background:rgba(0,0,0,.55);font-family:var(--g-num);font-size:10px;color:#F1F2F4}
+.rk-sel dl{display:flex;flex-direction:column;margin:0}
+.rk-sel dl div{display:flex;gap:10px;min-width:0;padding:7px 0;border-top:1px solid #F0EEE9}
+.rk-sel dt{flex:0 0 62px;font-size:11px;color:var(--g-mute);white-space:nowrap}
+.rk-sel dd{flex:1;min-width:0;margin:0;font-size:11.5px;font-weight:500;overflow-wrap:anywhere}
+.rk-sel .mates p{margin:0 0 6px;font-size:11px;color:var(--g-mute)}
+.rk-sel .mates div{display:flex;flex-wrap:wrap;gap:5px}
+.rk-sel .mates button{min-height:30px;padding:0 9px;border:1px solid var(--g-line);border-radius:7px;background:#fff;font:inherit;font-size:11px;font-weight:600;color:var(--g-ink);white-space:nowrap;cursor:pointer}
+.rk-sel .mates button[aria-current="true"]{border-color:var(--c);background:color-mix(in srgb,var(--c) 12%,#fff)}
+.rk-sel .go{display:flex;flex-wrap:wrap;gap:8px;margin-top:auto}
+.rk-sel .go a{flex:1 1 auto;justify-content:center;min-height:40px}
+.rk-sel .empty{margin:auto 0;text-align:center;font-size:13px;color:var(--g-mute)}
+
+.rk-list{padding:16px 18px;border:1px solid var(--g-line-2);border-radius:18px;background:#fff}
+.rk-list header{display:flex;align-items:baseline;justify-content:space-between;margin-bottom:10px}
+.rk-list h2{margin:0;font-size:14px;font-weight:600}
+.rk-list header span{font-family:var(--g-num);font-size:12px;color:var(--g-mute)}
+.rk-cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:6px 18px}
+.rk-cols h3{margin:0;padding:2px 0 5px;border-bottom:1px solid #ECEAE5;font-family:"JetBrains Mono",monospace;font-size:11px;font-weight:600;color:var(--g-mute)}
+.rk-cols ul{margin:0;padding:0;list-style:none}
+.rk-cols .none{margin:0;font-size:13px;color:var(--g-mute)}
+.rk-item{display:flex;align-items:center;gap:9px;width:100%;min-height:40px;margin:2px 0;padding:4px 8px;border:0;border-radius:9px;background:transparent;font:inherit;text-align:left;color:var(--g-ink);cursor:pointer;transition:background-color .2s}
+.rk-item:hover{background:var(--g-soft)}
+.rk-item[aria-pressed="true"]{background:#F1F0ED}
+.rk-item.rk-dim{opacity:.35}
+.rk-item>i{flex:0 0 3px;align-self:stretch;border-radius:2px;background:var(--c,#9A9CA2)}
+.rk-item span{flex:1;min-width:0}
+.rk-item b{display:block;overflow:hidden;font-size:12px;font-weight:600;text-overflow:ellipsis;white-space:nowrap}
+.rk-item small{display:block;overflow:hidden;font-family:"JetBrains Mono",monospace;font-size:10px;color:var(--g-mute);text-overflow:ellipsis;white-space:nowrap}
+
+@keyframes rkRise{from{opacity:0;transform:translateY(20px)}}
+@keyframes rkIn{0%{opacity:0;transform:translateX(120%)}60%{opacity:1}}
+@keyframes rkBlink{50%{opacity:.15}}
+@keyframes rkFlick{0%,100%{opacity:.25}20%{opacity:1}40%{opacity:.4}60%{opacity:1}}
+@keyframes rkGlow{0%,100%{box-shadow:0 0 0 0 currentColor,0 0 8px -2px currentColor}50%{box-shadow:0 0 0 2px currentColor,0 0 18px 0 currentColor}}
+@keyframes rkScan{0%{transform:translateY(-30px);opacity:0}10%,90%{opacity:1}100%{transform:translateY(1100px);opacity:0}}
+@keyframes rkSheen{0%{transform:translateX(-160%) skewX(-18deg)}60%,100%{transform:translateX(320%) skewX(-18deg)}}
+@keyframes rkGrow{from{transform:scaleX(0)}}
+:is(.rk,.rack-export) .rack-device img.rk-back{display:none}
+.rk.rk-rear .rack-device img.rk-back{display:block}
+.rk.rk-rear :is(.rack-device,.twin-switch-unit):has(>img.rk-back)>img:not(.rk-back){display:none}
+.rk.rk-rear .rack-device:not(:has(img.rk-back))>*,.rk.rk-rear .rack-device:has(img.rk-back) .twin-switch-unit:not(:has(>img.rk-back))>*{opacity:.35;filter:grayscale(.7)}
+.rk.rk-rear .twin-switch-pair{direction:rtl}
+@media(max-width:640px){.rk-tools{margin-left:0}.rk-tools input{width:100%}}
+@media(prefers-reduced-motion:reduce){.rk *,.rk{animation:none!important;transition:none!important}}
+</style>
+<div class="rack-view rack-page ib-page rk">
+  <header class="rk-head rk-rise">
+    <div class="tx">
+      <p class="rk-crumb"><a href="{% url 'rack_list' %}">Rack 구성도</a><span aria-hidden="true">/</span>{% if rack.customer.logo %}<span class="ib-logo mini"><img src="{{ rack.customer.logo.url }}" alt=""></span>{% endif %}{{ rack.customer.name }} · {{ rack.idc_location.name|default:rack.location }}</p>
+      <h1>{{ rack_service_name }}</h1>
+      <p>Rack {{ racks|length }}대 · 배치 장비 {{ placements|length }}대 · {% if health_issues %}구성 점검 {{ health_issues|length }}건 확인 필요{% else %}구성 점검 이상 없음{% endif %}</p>
+    </div>
+    <div class="rk-acts">
+      <button id="saveAllRackImage" type="button" class="rk-btn" {% if not is_multi_rack %}hidden{% endif %}>Rack 사진 저장</button>
+      <form method="post" action="{% url 'rack_layout_delete' rack.pk %}" onsubmit="return confirm('이 구성도의 Rack {{ racks|length }}대와 모든 장비 배치를 삭제할까요? 장비 등록 정보는 유지됩니다.')">
+        {% csrf_token %}
+        <button id="deleteLayout" type="submit" class="rk-btn danger">전체 삭제</button>
+      </form>
+      <a id="editRack" href="{% url 'rack_edit' rack.pk %}" class="rk-btn primary">Rack 수정</a>
+    </div>
+  </header>
+  {% if health_issues %}<section class="rk-health"><h2>Rack 구성 점검 {{ health_issues|length }}건</h2><ul>{% for issue in health_issues %}<li class="{{ issue.level }}">{{ issue.message }}</li>{% endfor %}</ul></section>{% endif %}
+  {% for message in messages %}<div class="rk-msg" role="status">{{ message }}</div>{% endfor %}
+  <p id="rackImageStatus" class="rack-image-status" role="status" aria-live="polite"></p>
+
+  <div class="rk-bar">
+    <div class="rk-filters" id="rkFilters" role="group" aria-label="클러스터 필터"></div>
+    <div class="rk-tools">
+      <input type="search" id="rkFind" placeholder="장비명, 시리얼" aria-label="장비 검색" autocomplete="off">
+      <button type="button" class="rk-btn" id="rkAll">모두 펼치기</button>
+      <div class="rack-fit" role="group" aria-label="Rack 보는 면"><button type="button" data-rack-face="front" aria-pressed="true">앞면</button><button type="button" data-rack-face="rear" aria-pressed="false">뒷면</button></div>
+      <div class="rack-fit" role="group" aria-label="Rack 보기 크기"><button type="button" data-rack-fit="fit" aria-pressed="true">한눈에 보기</button><button type="button" data-rack-fit="large" aria-pressed="false">크게 보기</button></div>
+    </div>
+  </div>
+  <div id="rackClusterLegend" class="rack-cluster-legend" hidden></div>
+
+  <div class="rk-main">
+    <section class="rk-stage rk-rise" aria-label="Rack 실장도">
+      <div class="racks-strip" id="racksStrip">{% include 'installbase/_rack_panels.html' %}</div>
+      <div class="rk-foot"><span>Rack을 누르면 장비 정보가 펼쳐지고 다시 누르면 접힙니다 · 장비를 누르면 오른쪽에 자세히 보입니다</span><span><i aria-hidden="true"></i>디스크 · 포트 표시</span></div>
+    </section>
+    <aside class="rk-sel rk-rise" style="--delay:.2s" id="rkSel" aria-label="선택한 장비" aria-live="polite"><p class="empty">장비를 고르면 자세한 정보가 보입니다.</p></aside>
+  </div>
+
+  <section class="rk-list rk-rise" style="--delay:.3s" aria-labelledby="rkListTitle">
+    <header><h2 id="rkListTitle">배치 장비</h2><span>{{ placements|length }}대</span></header>
+    {% regroup placements|dictsort:"rack_label" by rack_label as rack_groups %}
+    <div class="rk-cols">
+      {% for group in rack_groups %}
+      <section>
+        <h3>{{ group.grouper }}</h3>
+        <ul>
+          {% for item in group.list|dictsortreversed:"start_u" %}
+          <li><button type="button" class="rk-item" data-placement="{{ item.id }}" aria-pressed="false"><i aria-hidden="true"></i><span><b>{{ item.label }}</b><small>U{{ item.start_u }}{% if item.end_u != item.start_u %}–{{ item.end_u }}{% endif %} · {{ item.height_u }}U{% if item.model %} · {{ item.model }}{% endif %}{% if item.twin_units %} · 트윈레일 2대{% endif %}{% if item.serial %} · {{ item.serial }}{% endif %}{% if item.note %} · {{ item.note }}{% endif %}</small></span></button></li>
+          {% endfor %}
+        </ul>
+      </section>
+      {% empty %}<p class="none">배치된 장비가 없습니다.</p>{% endfor %}
+    </div>
+  </section>
+</div>
+{{ racks_json|json_script:"rack-metadata" }}
+{{ rack_json|json_script:"initial-placements" }}
+{% include 'installbase/_rack_diagram_script.html' %}
+<script>
+(() => {
+  const racks = JSON.parse(document.getElementById('rack-metadata').textContent);
+  const placements = JSON.parse(document.getElementById('initial-placements').textContent);
+  // 시안의 차분한 클러스터 색. 클러스터가 더 많으면 색상환에서 이어서 고른다.
+  const palette = ['#6F7FF5', '#F2762E', '#2DB7A3', '#D2558F', '#C9A227', '#4FA3E0', '#8E6CE0', '#5DAE5B'];
+  // 이 구성도에 실제로 배치된 클러스터만 순서대로 색을 받는다.
+  [...new Set(placements.map(p => rackClusterName(p)).filter(Boolean))].sort()
+    .forEach((name, index) => rackClusterColors.set(name, palette[index] || `hsl(${(index * 137.508 + 20) % 360} 55% 58%)`));
+  const grids = new Map(racks.map(rack => {
+    const grid = document.getElementById('rack-grid-' + rack.id);
+    return [Number(rack.id), {rack, grid, labels: grid.querySelector('.rack-labels'), slots: grid.querySelector('.rack-slots')}];
+  }));
+  renderRackDevices(grids, placements, {withBack: true});
+
+  // ---- 시안 꾸밈: 장비 그림, 사용량, 필터·검색·선택 ----
+  const byId = new Map(placements.map(p => [String(p.id), p]));
+  const rackLabel = id => { const r = racks.find(x => Number(x.id) === Number(id)); return r ? String(r.space_number) : ''; };
+  const color = p => rackClusterColors.get(rackClusterName(p)) || (p.item_type === 'switch' ? '#8E929A' : '#4A4D55');
+  const uRange = p => Number(p.height_u) === 1 ? `U${p.start_u}` : `U${p.start_u}–${Number(p.start_u) + Number(p.height_u) - 1}`;
+  const short = p => {
+    if (p.item_type === 'blank') return p.note || 'Blank';
+    if (p.item_type === 'switch') {
+      const parts = String(p.label || '').replace(/^#\d+\s*·\s*/, '').split('/')[0].trim().split('_').filter(Boolean);
+      return (parts.length > 1 && /^\d+$/.test(parts[parts.length - 1]) ? parts.slice(-2).join('_') : parts.pop()) || p.model || '스위치';
+    }
+    if (p.item_type !== 'asset') return p.label || p.model || '장비';
+    // 컨트롤러는 클러스터 이름을 제목으로, 노드 이름은 아래 줄에 둔다
+    return String(p.cluster || '').trim() || p.label || p.model || '장비';
+  };
+  const el = (tag, cls, text) => { const node = document.createElement(tag); if (cls) node.className = cls; if (text != null) node.textContent = text; return node; };
+  let seq = 0;
+  document.querySelectorAll('.rk .rack-device').forEach(device => {
+    const p = byId.get(device.dataset.placementId);
+    if (!p) return;
+    seq += 1;
+    device.classList.add('rk-t-' + p.item_type);
+    device.style.setProperty('--cc', p.item_type === 'blank' ? '#3A3D44' : color(p));
+    // 위아래로 붙은 같은 클러스터 장비는 맞닿은 변의 테두리를 없애 한 덩어리로 보이게 한다
+    const cl = rackClusterName(p), top = Number(p.start_u) + Number(p.height_u);
+    const mate = test => !!cl && placements.some(x => x !== p && Number(x.rack_id) === Number(p.rack_id) && rackClusterName(x) === cl && test(x));
+    device.classList.toggle('rk-join-up', mate(x => Number(x.start_u) === top));
+    device.classList.toggle('rk-join-down', mate(x => Number(x.start_u) + Number(x.height_u) === Number(p.start_u)));
+    // 실제 장비 사진이 있으면 사진을 그대로 쓰고, 사진이 없는 장비만 그림으로 그린다.
+    // 스위치 2대 묶음은 사진 없는 쪽 칸에만 그린다.
+    if (device.querySelector(':scope > img:not(.rk-back)')) return;
+    const pair = device.querySelector(':scope > .twin-switch-pair');
+    const targets = pair && pair.querySelector('img:not(.rk-back)')
+      ? [...pair.querySelectorAll('.twin-switch-unit')].filter(u => !u.querySelector('img:not(.rk-back)')).map(u => [u, (u.querySelector('.device-fallback')?.textContent || '').match(/#\d+$/)?.[0] || short(p)])
+      : [[device, short(p)]];
+    targets.forEach(([target, label]) => {
+      const face = el('span', 'rk-face'), body = el('span', 'rk-body');
+      face.style.setProperty('--d', (0.35 + seq * 0.04).toFixed(2) + 's'); face.setAttribute('aria-hidden', 'true');
+      if (p.item_type === 'asset' || p.item_type === 'shelf') {
+        const bays = el('span', 'rk-bays');
+        for (let i = 0; i < 24; i++) {
+          const bay = el('i');
+          if (i % 11 === 7) bay.style.setProperty('--led', '#FFC15E');
+          bay.style.setProperty('--d', ((i * 0.29 + seq * 0.53) % 1.7).toFixed(2) + 's');
+          bay.style.setProperty('--dur', (0.6 + ((i * 7 + seq) % 9) / 10).toFixed(2) + 's');
+          bays.appendChild(bay);
+        }
+        body.appendChild(bays);
+      } else if (p.item_type === 'switch') {
+        const ports = el('span', 'rk-ports');
+        for (let j = 0; j < 36; j++) { const port = el('i', (j * 5 + seq) % 4 === 0 ? 'off' : ''); port.style.setProperty('--d', ((j * 0.23 + seq * 0.53) % 1.4).toFixed(2) + 's'); ports.appendChild(port); }
+        body.appendChild(ports);
+      }
+      const sheen = el('span', 'rk-sheen'); sheen.style.setProperty('--s', ((seq * 0.9) % 7).toFixed(1) + 's');
+      body.append(el('b', 'rk-label', label), sheen);
+      face.append(el('span', 'rk-ear'), body, el('span', 'rk-ear'));
+      target.appendChild(face);
+    });
+  });
+  // 정보 카드 제목은 시안처럼 짧은 장비 이름과 U 위치로 바꾼다.
+  document.querySelectorAll('.rk .rack-info-card').forEach(card => {
+    const p = byId.get(card.dataset.placementId), title = card.querySelector('h4');
+    if (!p || !title) return;
+    title.textContent = short(p);
+    title.title = p.item_type === 'asset' ? (p.cluster || p.label) : (p.label || '');
+    const where = el('small', null, uRange(p)); title.appendChild(where);
+  });
+  for (const {rack, grid} of grids.values()) {
+    const used = placements.filter(p => Number(p.rack_id) === Number(rack.id)).reduce((sum, p) => sum + Number(p.height_u), 0);
+    const total = Number(rack.total_u) || 45, use = el('div', 'rk-use'), track = el('div'), fill = el('i');
+    fill.style.width = Math.min(100, Math.round(used / total * 100)) + '%';
+    track.appendChild(fill); use.append(track, el('span', null, `${used}/${total}U`));
+    grid.closest('.rack-panel').querySelector('.rack-panel-actions').after(use);
+    const scan = el('span', 'rk-scan'); scan.setAttribute('aria-hidden', 'true'); grid.appendChild(scan);
+  }
+  document.querySelectorAll('.rk .rk-item').forEach(item => { const p = byId.get(item.dataset.placement); if (p) item.style.setProperty('--c', color(p)); });
+
+  const filters = document.getElementById('rkFilters'), find = document.getElementById('rkFind'), panel = document.getElementById('rkSel');
+  const counts = new Map();
+  placements.forEach(p => { const name = rackClusterName(p); if (name) counts.set(name, (counts.get(name) || 0) + 1); });
+  let filter = '', selected = null;
+  const chip = (key, label, count, dot) => {
+    const button = el('button', 'rk-chip'); button.type = 'button'; button.dataset.filter = key; button.style.setProperty('--dot', dot);
+    button.append(el('i'), el('span', null, label), el('small', null, count));
+    return button;
+  };
+  filters.append(chip('', '전체', placements.length, '#9A9CA2'), ...[...counts.keys()].sort().map(name => chip(name, name, counts.get(name), rackClusterColors.get(name))));
+  const matches = p => {
+    const q = find.value.trim().toLowerCase();
+    const inFilter = !filter || rackClusterName(p) === filter;
+    const inSearch = !q || [p.label, p.serial, p.model, p.cluster, p.note, ...(p.details || []).map(d => d[1])].join(' ').toLowerCase().includes(q);
+    return inFilter && inSearch;
+  };
+  const paint = () => {
+    const active = filter || find.value.trim();
+    filters.querySelectorAll('[data-filter]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.filter === filter)));
+    document.querySelectorAll('.rk .rack-device, .rk .rack-info-card, .rk .rk-item').forEach(node => {
+      const p = byId.get(node.dataset.placementId || node.dataset.placement);
+      if (!p) return;
+      const hit = matches(p), on = !!selected && String(p.id) === String(selected.id);
+      node.classList.toggle('rk-dim', !!active && !hit);
+      node.classList.toggle('rk-hit', !!active && hit && node.classList.contains('rack-device'));
+      node.classList.toggle('rk-on', on);
+      if (node.classList.contains('rk-item')) node.setAttribute('aria-pressed', String(on));
+    });
+  };
+  const detailUrl = p => p.item_type === 'asset' ? `/installbase/${p.item_id}/` : p.item_type === 'shelf' ? `/installbase/${p.controller_id}/` : p.item_type === 'switch' ? `/clusterswitch/${p.item_id}/connections/` : '';
+  // 앞면·뒷면: 후면 사진이 있는 장비만 바꾸고, 없는 장비는 흐리게 둔다.
+  let face = 'front';
+  try { if (localStorage.getItem('ib.rackFace') === 'rear') face = 'rear'; } catch (error) {}
+  const select = p => {
+    selected = p;
+    const c = p.item_type === 'blank' ? '#8E929A' : color(p), cluster = rackClusterName(p);
+    const pill = cluster || (p.item_type === 'switch' ? (p.cluster || '스위치') : p.item_type === 'blank' ? 'Blank' : '클러스터 없음');
+    const fields = (p.details || [['모델', p.model], ['시리얼', p.serial]])
+      .filter(([, v]) => v !== null && v !== undefined && String(v).trim() !== '');
+    const mates = cluster ? placements.filter(x => rackClusterName(x) === cluster).sort((a, b) => rackLabel(a.rack_id).localeCompare(rackLabel(b.rack_id)) || b.start_u - a.start_u) : [];
+    panel.style.setProperty('--c', c);
+    panel.replaceChildren();
+    const top = el('div', 'top'); top.append(el('span', 'pill rk-one', pill), el('span', 'where rk-one', `${rackLabel(p.rack_id)} · ${uRange(p)} · ${p.height_u}U`));
+    const title = el('div'); title.append(el('h2', 'rk-one', short(p)), el('div', 'sub rk-one', p.label || p.model || ''));
+    const mini = el('div', 'mini'), bar = el('span'); bar.appendChild(el('b', null, `${p.height_u}U`)); mini.appendChild(bar); mini.setAttribute('aria-hidden', 'true');
+    const dev = document.querySelector(`.rk .rack-device[data-placement-id="${p.id}"]`);
+    const photo = dev && ((face === 'rear' && dev.querySelector(':scope > img.rk-back')) || dev.querySelector(':scope > img:not(.rk-back)'));
+    if (photo) { const img = el('img'); img.src = photo.src; img.alt = ''; bar.prepend(img); mini.style.height = Math.min(120, 26 * p.height_u + 18) + 'px'; }
+    const list = el('dl'); fields.forEach(([k, v]) => { const row = el('div'); row.append(el('dt', null, k), el('dd', null, v)); list.appendChild(row); });
+    panel.append(top, title, mini, list);
+    if (mates.length > 1) {
+      const box = el('div', 'mates'), chips = el('div');
+      box.appendChild(el('p', null, `같은 클러스터 · ${mates.length}대`));
+      // 같은 클러스터끼리는 이름이 같으니 컨트롤러 칩은 모델로, 노드별로 놓은 컨트롤러는 노드 이름으로 구분한다
+      mates.forEach(m => { const b = el('button', null, `${(m.item_type === 'asset' && (m.node ? m.label : m.model)) || short(m)} · ${rackLabel(m.rack_id).slice(-2)}`); b.type = 'button'; b.dataset.pick = m.id; if (m.id === p.id) b.setAttribute('aria-current', 'true'); chips.appendChild(b); });
+      box.appendChild(chips); panel.appendChild(box);
+    }
+    const go = el('div', 'go'), url = detailUrl(p);
+    if (url) { const a = el('a', 'rk-btn primary', p.item_type === 'switch' ? '스위치 연결 보기' : '장비 상세 보기'); a.href = url; go.appendChild(a); }
+    const move = el('a', 'rk-btn', '위치 이동'); move.href = document.getElementById('editRack').href; go.appendChild(move);
+    panel.appendChild(go);
+    paint();
+  };
+
+  filters.addEventListener('click', e => { const b = e.target.closest('[data-filter]'); if (b) { filter = b.dataset.filter; paint(); } });
+  find.addEventListener('input', paint);
+  panel.addEventListener('click', e => { const b = e.target.closest('[data-pick]'); if (b) select(byId.get(b.dataset.pick)); });
+  document.querySelector('.rk-list').addEventListener('click', e => { const b = e.target.closest('[data-placement]'); if (b && byId.get(b.dataset.placement)) select(byId.get(b.dataset.placement)); });
+  // 장비·정보 카드를 누르면 선택한다. Rack 틀을 누를 때만 정보가 펼쳐지도록 먼저 가로챈다.
+  const strip = document.getElementById('racksStrip');
+  strip.addEventListener('click', e => {
+    const node = e.target.closest('.rack-device, .rack-info-card');
+    const p = node && byId.get(node.dataset.placementId);
+    if (!p) return;
+    e.stopPropagation();
+    select(p);
+  }, true);
+  const allButton = document.getElementById('rkAll');
+  const toggles = () => [...document.querySelectorAll('.rk .rack-info-toggle')];
+  const syncAll = () => { allButton.textContent = toggles().length && toggles().every(t => t.getAttribute('aria-expanded') === 'true') ? '모두 접기' : '모두 펼치기'; };
+  allButton.addEventListener('click', () => {
+    const open = !toggles().every(t => t.getAttribute('aria-expanded') === 'true');
+    toggles().forEach(t => { if ((t.getAttribute('aria-expanded') === 'true') !== open) t.click(); });
+    syncAll();
+  });
+  strip.addEventListener('click', () => setTimeout(syncAll));
+  const first = placements.filter(p => p.item_type === 'asset').sort((a, b) => rackLabel(a.rack_id).localeCompare(rackLabel(b.rack_id)) || b.start_u - a.start_u)[0] || placements[0];
+  const faceButtons = [...document.querySelectorAll('[data-rack-face]')], foot = document.querySelector('.rk-foot > span'), footText = foot.textContent;
+  const applyFace = () => {
+    document.querySelector('.rk').classList.toggle('rk-rear', face === 'rear');
+    faceButtons.forEach(button => button.setAttribute('aria-pressed', String(button.dataset.rackFace === face)));
+    foot.textContent = face === 'rear' ? '뒷면 보기 · 후면 사진이 없는 장비는 흐리게 보입니다' : footText;
+    if (selected) select(selected);
+  };
+  faceButtons.forEach(button => button.addEventListener('click', () => {
+    face = button.dataset.rackFace;
+    try { localStorage.setItem('ib.rackFace', face); } catch (error) {}
+    applyFace();
+  }));
+  applyFace();
+  if (first) select(first); else paint();
+
+  // 가장 높은 Rack 전체가 화면 한 장에 들어오도록 Rack 폭을 정한다 (U 높이는 폭에서 계산됨).
+  const fitButtons = [...document.querySelectorAll('[data-rack-fit]')];
+  let mode = 'fit';
+  try { mode = localStorage.getItem('ib.rackFit') || 'fit'; } catch (error) {}
+  const applyFit = () => {
+    let width = 0;
+    if (mode === 'fit') {
+      // 실제 그려진 Rack 높이를 재서 남은 화면 높이에 맞게 폭을 비례 조정한다.
+      const grid = [...strip.querySelectorAll('.rack-grid')].sort((a, b) => b.offsetHeight - a.offsetHeight)[0];
+      if (!grid) return;
+      const scroller = strip.closest('.ib-scroll'), rect = grid.getBoundingClientRect();
+      const top = rect.top - (scroller ? scroller.getBoundingClientRect().top - scroller.scrollTop : -window.scrollY);
+      const viewport = scroller ? scroller.clientHeight : window.innerHeight;
+      const target = viewport - Math.min(top, viewport * .5) - 96;  // 아래 받침과 안내 줄 높이만큼 남긴다
+      const current = parseFloat(getComputedStyle(strip).getPropertyValue('--rack-panel-width')) || 260;
+      width = Math.round(Math.max(150, 40 + (current - 40) * target / rect.height));
+    }
+    if (width) strip.style.setProperty('--rack-panel-max', width + 'px'); else strip.style.removeProperty('--rack-panel-max');
+    strip.dispatchEvent(new Event('rack:layout'));
+    fitButtons.forEach(button => button.setAttribute('aria-pressed', String(button.dataset.rackFit === mode)));
+  };
+  fitButtons.forEach(button => button.addEventListener('click', () => {
+    mode = button.dataset.rackFit;
+    try { localStorage.setItem('ib.rackFit', mode); } catch (error) {}
+    applyFit();
+  }));
+  window.addEventListener('resize', applyFit);
+  applyFit();
+  setTimeout(applyFit, 120); // 폭이 바뀌면 머리글 높이도 바뀌므로 한 번 더 맞춘다
+  if (document.fonts) document.fonts.ready.then(() => setTimeout(applyFit, 60));
+})();
+</script>
+{% endblock %}

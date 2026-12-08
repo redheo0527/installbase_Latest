@@ -1,0 +1,382 @@
+{% extends 'base.html' %}
+{% block title %}정기점검{% endblock %}
+{% block content %}
+<style>
+    .pm-nav { display: flex; align-items: center; gap: 2px; padding: 2px; border-radius: 10px; background: var(--ib-panel-2); }
+    .pm-nav a { display: grid; place-items: center; width: 34px; height: 34px; border-radius: 8px; font-size: 20px; color: var(--ib-muted); }
+    .pm-nav a:hover { background: var(--ib-panel); color: var(--ib-text); }
+    .pm-nav b { min-width: 104px; text-align: center; font-size: 15px; }
+    .pm-bar { height: 6px; margin-top: 8px; border-radius: 3px; overflow: hidden; background: var(--ib-line); }
+    .pm-bar i { display: block; height: 100%; background: var(--ib-blue); }
+    .ib-kpi.ok .pm-bar { background: rgba(255, 255, 255, .3); }
+    .ib-kpi.ok .pm-bar i { background: #fff; }
+    .pm-tools select { height: 34px; padding: 0 10px; border: 1px solid var(--ib-line-2); border-radius: 10px; background: var(--ib-panel); font-size: 13px; color: var(--ib-text); }
+    .pm-card { margin-bottom: 16px; }
+    .pm-card .ib-table { table-layout: fixed; }
+    .pm-card .ib-table td { height: 54px; }
+    .pm-card col.c-eng { width: 16%; } .pm-card col.c-due { width: 90px; } .pm-card col.c-st { width: 104px; } .pm-card col.c-ac { width: 128px; }
+    .pm-sv b { display: block; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .pm-sv small { display: block; color: var(--ib-muted); font-size: 12.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .pm-eng { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .pm-cust td { height: 52px !important; padding: 0 !important; background: var(--ib-panel-2); }
+    .pm-cust button { display: flex; align-items: center; gap: 10px; width: 100%; height: 52px; padding: 0 18px; text-align: left; color: var(--ib-text); }
+    .pm-cust button:hover { background: var(--ib-panel-3); }
+    .pm-cust .car { flex: none; width: 16px; height: 16px; color: var(--ib-muted); transition: transform 160ms var(--ib-ease); }
+    .pm-cust button[aria-expanded="true"] .car { transform: rotate(90deg); }
+    .pm-cust .nm { font-size: 15px; font-weight: 700; margin-right: 6px; }
+    .pm-sum { display: flex; flex-wrap: wrap; gap: 6px; }
+    .pm-sum span { display: inline-flex; align-items: center; gap: 5px; height: 26px; padding: 0 9px; border-radius: 13px; background: var(--ib-panel); font-size: 12.5px; font-weight: 600; color: var(--ib-muted); }
+    .pm-sum svg { width: 14px; height: 14px; }
+    .pm-sum .s-all { color: var(--ib-navy); } .pm-sum .s-done { color: var(--ib-green); } .pm-sum .s-todo { color: var(--ib-faint); } .pm-sum .s-sign { color: var(--ib-amber); }
+    .pm-sum .zero { opacity: .45; }
+    /* 상태 아이콘: 켜짐(완료·수령) / 꺼짐(미점검·미수령) */
+    .pm-lamp { display: inline-flex; align-items: center; gap: 8px; font-size: 13.5px; font-weight: 600; white-space: nowrap; color: var(--ib-faint); }
+    .pm-lamp i { display: grid; place-items: center; width: 26px; height: 26px; border-radius: 50%; background: var(--ib-panel-2); border: 1.5px solid var(--ib-line-2); color: #a3b1c4; }
+    .pm-lamp svg { width: 14px; height: 14px; }
+    .pm-lamp.on { color: var(--ib-text); }
+    .pm-lamp.on.ins i { border-color: transparent; color: #fff; background: radial-gradient(circle at 35% 30%, #4fd39b, var(--ib-green) 70%); box-shadow: 0 0 0 3px color-mix(in srgb, var(--ib-green) 18%, transparent), 0 2px 10px color-mix(in srgb, var(--ib-green) 55%, transparent); }
+    .pm-lamp.on.sig i { border-color: transparent; color: #fff; background: radial-gradient(circle at 35% 30%, #5aa9ff, var(--ib-blue) 70%); box-shadow: 0 0 0 3px color-mix(in srgb, var(--ib-blue) 18%, transparent), 0 2px 10px color-mix(in srgb, var(--ib-blue) 55%, transparent); }
+    .pm-acts { display: flex; justify-content: flex-end; gap: 6px; }
+    .pm-acts .ib-btn { height: 32px; padding: 0 12px; font-size: 13px; }
+    .pm-acts form { margin: 0; }
+    .pm-doc { display: block; font-size: 12px; color: var(--ib-muted, #6b7480); }
+    .ib-btn.pm-late { border-color: var(--ib-red); background: var(--ib-red); color: #fff; }
+    .pm-none { padding: 22px 18px; color: var(--ib-muted); font-size: 14px; border-top: 1px solid var(--ib-line); }
+    .pm-st { display: inline-flex; align-items: center; gap: 6px; font-weight: 500; white-space: nowrap; }
+    .pm-st.done { color: var(--ib-green); } .pm-st.wait { color: var(--ib-amber); }
+    @media (max-width: 900px) {
+        .ib-kpis.pm { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+        .pm-card thead, .pm-card colgroup { display: none; }
+        .pm-card .ib-table, .pm-card .ib-table tbody { display: block; }
+        .pm-card .ib-table tr:not(.pm-cust) { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 10px; padding: 10px 18px; border-top: 1px solid var(--ib-line); }
+        .pm-card .ib-table tr.pm-cust { display: block; } .pm-card .ib-table tr.pm-cust td { display: block; }
+        .pm-card .ib-table tr:not(.pm-cust) td { height: auto; padding: 0 !important; border: 0; }
+        .pm-card .ib-table td.pm-sv, .pm-card .ib-table td.pm-ac { grid-column: 1 / -1; }
+        .pm-card .ib-table td[data-l]::before { content: attr(data-l); display: block; font-size: 11.5px; color: var(--ib-muted); }
+        .pm-cust button { height: auto; min-height: 52px; padding: 10px 18px; flex-wrap: wrap; }
+        .pm-acts { justify-content: flex-start; }
+        .pm-card tbody[hidden] { display: none; }
+    }
+    /* 서명본 등록 카드 */
+    .sg-dlg { width: min(1040px, calc(100vw - 24px)); max-height: calc(100dvh - 32px); padding: 0; border: 1px solid var(--ib-line); border-radius: 16px; background: var(--ib-panel); color: var(--ib-text); box-shadow: 0 24px 60px rgba(10, 30, 60, .3); }
+    .sg-dlg[open] { display: flex; flex-direction: column; }
+    .sg-dlg::backdrop { background: rgba(10, 25, 50, .45); }
+    .sg-head { display: flex; justify-content: space-between; align-items: center; padding: 16px 18px 0; }
+    .sg-head h2 { font-size: 18px; font-weight: 700; }
+    .sg-x { width: 32px; height: 32px; border-radius: 8px; font-size: 18px; color: var(--ib-muted); }
+    .sg-body { display: flex; flex-direction: column; gap: 10px; padding: 8px 18px 0; min-height: 0; flex: 1; overflow-y: auto; }
+    .sg-srch { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 6px; }
+    .sg-srch input { height: 38px; padding: 0 12px; border: 1px solid var(--ib-line); border-radius: 10px; background: var(--ib-panel); color: var(--ib-text); font-size: 14px; }
+    .sg-list { display: grid; gap: 6px; max-height: 42dvh; overflow-y: auto; align-content: start; }
+    .sg-item { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 10px; align-items: center; padding: 10px 12px; border: 1px solid var(--ib-line); border-radius: 10px; text-align: left; background: none; color: inherit; cursor: pointer; }
+    .sg-item:hover { border-color: var(--ib-blue); }
+    .sg-item b { display: block; font-size: 14.5px; } .sg-item small { display: block; font-size: 12px; color: var(--ib-muted); overflow-wrap: anywhere; }
+    .sg-item em { font-style: normal; font-size: 12.5px; font-weight: 600; white-space: nowrap; color: var(--ib-amber); } .sg-item em.on { color: var(--ib-green); }
+    .sg-pick { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; padding: 10px 12px; border-radius: 10px; background: var(--ib-panel-2); }
+    .sg-pick b { font-size: 15px; } .sg-pick small { display: block; font-size: 12.5px; color: var(--ib-muted); }
+    .sg-file { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--ib-muted); }
+    .sg-cmp { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+    .sg-cmp figure { margin: 0; display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+    .sg-cmp figcaption { font-size: 13px; font-weight: 600; color: var(--ib-muted); }
+    .sg-cmp .pane { height: min(62dvh, 640px); border: 1px solid var(--ib-line); border-radius: 10px; overflow: hidden; background: #d6dbe2; display: grid; place-items: center; }
+    .sg-cmp iframe, .sg-cmp embed { width: 100%; height: 100%; border: 0; background: #fff; }
+    .sg-cmp img { max-width: 100%; max-height: 100%; object-fit: contain; background: #fff; }
+    .sg-q { margin: 0; font-size: 15px; font-weight: 700; text-align: center; }
+    .sg-msg { font-size: 13px; color: var(--ib-red); min-height: 1em; }
+    .sg-foot { display: flex; justify-content: flex-end; align-items: center; gap: 8px; margin-top: 12px; padding: 12px 18px 16px; border-top: 1px solid var(--ib-line); }
+    @media (max-width: 760px) { .sg-cmp { grid-template-columns: 1fr; } .sg-cmp .pane { height: 50dvh; } }
+    /* 내 서명 카드 */
+    .my-dlg { width: min(720px, calc(100vw - 24px)); }
+    .my-now { display: flex; align-items: center; gap: 12px; padding: 10px 12px; border-radius: 10px; background: var(--ib-panel-2); font-size: 13px; color: var(--ib-muted); }
+    .my-now img { height: 48px; max-width: 220px; object-fit: contain; background: #fff; border-radius: 6px; padding: 2px 6px; }
+    .my-seg { display: inline-flex; gap: 2px; padding: 2px; border-radius: 10px; background: var(--ib-panel-2); align-self: flex-start; }
+    .my-seg button { height: 34px; padding: 0 14px; border-radius: 8px; font-size: 14px; font-weight: 600; color: var(--ib-muted); }
+    .my-seg button[aria-selected="true"] { background: var(--ib-panel); color: var(--ib-text); box-shadow: 0 1px 3px rgba(10, 30, 60, .15); }
+    .my-pad { position: relative; border: 1px dashed var(--ib-line-2); border-radius: 12px; background: #fff; touch-action: none; }
+    .my-pad canvas { display: block; width: 100%; height: 220px; cursor: crosshair; }
+    .my-pad .hint { position: absolute; inset: 0; display: grid; place-items: center; font-size: 14px; color: #a9b0b8; pointer-events: none; }
+    .my-pad .hint[hidden] { display: none; }
+    .my-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-size: 13px; color: var(--ib-muted); }
+    .my-row select { height: 34px; padding: 0 10px; border: 1px solid var(--ib-line); border-radius: 10px; background: var(--ib-panel); color: var(--ib-text); font-size: 13px; }
+    .my-out { display: grid; place-items: center; min-height: 140px; padding: 12px; border: 1px solid var(--ib-line); border-radius: 12px; background: #fff; }
+    .my-out img { max-width: 100%; max-height: 160px; }
+    .my-out span { font-size: 13px; color: #a9b0b8; text-align: center; }
+    .sg-foot .left { margin-right: auto; }
+</style>
+
+<div class="ib-page">
+    <section class="ib-phero">
+        <div class="tx"><h1>정기점검</h1><p>장비에 등록된 정기점검 주기(월·분기·반기)로 이번 기간 점검 대상을 모았습니다 · 오늘 {% now "Y.m.d" %}</p></div>
+        <div class="acts">
+            <div class="pm-nav"><a href="?m={{ prev|date:'Y-m' }}{% if only_mine %}&amp;me=1{% endif %}" aria-label="이전 달">‹</a><b>{{ month|date:"Y년 n월" }}</b><a href="?m={{ next|date:'Y-m' }}{% if only_mine %}&amp;me=1{% endif %}" aria-label="다음 달">›</a></div>
+            <a class="ib-btn" href="{% url 'inspection_reports' %}">작성 완료 리포트</a>
+            <a class="ib-btn" href="{% url 'inspection_stats' %}">수행 현황</a>
+            <button type="button" class="ib-btn" id="myOpen">{% if has_signature %}내 서명 수정{% else %}내 서명 등록{% endif %}</button>
+            <button type="button" class="ib-btn" id="sgOpen">서명본 등록</button>
+            <form method="post" action="{% url 'inspection_create' %}">{% csrf_token %}<button type="submit" class="ib-btn primary">+ 정기점검 리포트 생성</button></form>
+        </div>
+    </section>
+
+    <div class="ib-kpis pm">
+        <div class="ib-kpi"><div class="lb">점검 대상</div><div class="val">{{ kpi.total }}<small>건</small></div>
+            <div class="note">{% for label, n in kpi.targets.items %}{{ label }} {{ n }}{% if not forloop.last %} · {% endif %}{% empty %}장비 주기 설정 없음{% endfor %}</div></div>
+        <div class="ib-kpi ok"><div class="lb">점검 완료</div><div class="val">{{ kpi.done }}<small>/ {{ kpi.total }}</small></div>
+            <div class="pm-bar"><i style="width:{{ done_pct }}%"></i></div></div>
+        <div class="ib-kpi{% if kpi.late %} bad{% endif %}"><div class="lb">지연</div><div class="val">{{ kpi.late }}<small>건</small></div>
+            <div class="note">예정일이 지났는데 미점검·작성중</div></div>
+        <div class="ib-kpi{% if kpi.nosign %} warn{% endif %}"><div class="lb">서명본 미수령</div><div class="val">{{ kpi.nosign }}<small>건</small></div>
+            <div class="note">수령 {{ kpi.signed }} / 점검 완료 {{ kpi.done }}</div></div>
+    </div>
+
+    <form method="get" class="ib-tools pm-tools">
+        <input type="hidden" name="m" value="{{ month|date:'Y-m' }}"><input type="hidden" name="f" value="{{ state_filter }}">{% if only_mine %}<input type="hidden" name="me" value="1">{% endif %}
+        <a class="ib-chip pm-me" href="?m={{ month|date:'Y-m' }}&amp;c={{ cust_filter }}&amp;f={{ state_filter }}{% if not only_mine %}&amp;me=1{% endif %}" aria-pressed="{% if only_mine %}true{% else %}false{% endif %}"{% if only_mine %} style="background:var(--ib-navy);color:#fff;border-color:var(--ib-navy)"{% endif %}>{% if only_mine %}✓ {% endif %}내 담당만</a>
+        <select name="c" aria-label="고객사" onchange="this.form.submit()">
+            <option value="">고객사 전체</option>
+            {% for c in customers %}<option value="{{ c.pk }}" {% if cust_filter == c.pk|stringformat:'s' %}selected{% endif %}>{{ c.name }}</option>{% endfor %}
+        </select>
+        {% for key, label in filters %}<a class="ib-chip" href="?m={{ month|date:'Y-m' }}&amp;c={{ cust_filter }}&amp;f={{ key }}{% if only_mine %}&amp;me=1{% endif %}" {% if state_filter == key %}style="background:var(--ib-navy);color:#fff;border-color:var(--ib-navy)" aria-current="true"{% endif %}>{{ label }}</a>{% endfor %}
+    </form>
+
+    {% for card in cards %}
+    <section class="ib-card pm-card">
+        <div class="ib-card-head"><h2>{{ card.title }}<em>클러스터 {{ card.count }}개</em></h2></div>
+        {% if card.customers %}
+        <table class="ib-table">
+            <colgroup><col><col class="c-eng"><col class="c-due"><col class="c-st"><col class="c-st"><col class="c-ac"></colgroup>
+            <thead><tr><th>클러스터</th><th>담당</th><th>예정일</th><th>점검</th><th>서명본</th><th></th></tr></thead>
+            {% for g in card.customers %}
+            <tbody><tr class="pm-cust"><td colspan="6">
+                <button type="button" aria-expanded="{% if open_all %}true{% else %}false{% endif %}" aria-controls="pm-{{ card.cycle }}-{{ g.customer.pk }}">
+                    <svg class="car" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3.5 10.5 8 6 12.5"/></svg>
+                    <span class="nm">{{ g.customer.name }}</span>
+                    <span class="pm-sum">
+                        <span class="s-all" title="점검 대상 클러스터"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 3h11v4h-11zM2.5 9h11v4h-11z"/><path d="M5 5h.01M5 11h.01" stroke-width="2.2" stroke-linecap="round"/></svg>대상 {{ g.rows|length }}</span>
+                        <span class="s-done{% if not g.done %} zero{% endif %}" title="점검 완료"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="8" cy="8" r="6"/><path d="m5.5 8.2 1.8 1.8 3.3-3.6"/></svg>완료 {{ g.done }}</span>
+                        <span class="s-todo{% if not g.todo %} zero{% endif %}" title="미점검"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-dasharray="2.6 2.2" aria-hidden="true"><circle cx="8" cy="8" r="6"/></svg>미완료 {{ g.todo }}</span>
+                        <span class="s-sign{% if not g.nosign %} zero{% endif %}" title="점검은 끝났지만 서명본을 받지 못함"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10.5 2.5 13.5 5.5 6 13H3v-3z"/><path d="M2.5 14.5h11"/></svg>서명본 미수령 {{ g.nosign }}</span>
+                    </span>
+                </button>
+            </td></tr></tbody>
+            <tbody id="pm-{{ card.cycle }}-{{ g.customer.pk }}" {% if not open_all %}hidden{% endif %}>
+            {% for r in g.rows %}
+            <tr>
+                <td class="pm-sv"><b>{{ r.name }}</b><small>{{ r.service_name }}{% if r.site %} · {{ r.site }}{% endif %}</small></td>
+                <td data-l="담당" class="pm-eng" title="{{ r.engineers }}">{{ r.engineers }}</td>
+                <td data-l="예정일">{{ r.due|date:"m.d" }}</td>
+                <td data-l="점검"><span class="pm-lamp ins{% if r.done %} on{% endif %}"><i><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3.5 8.5 3 3 6-7"/></svg></i>{% if r.done %}점검{% else %}미점검{% endif %}</span></td>
+                <td data-l="서명본"><span class="pm-lamp sig{% if r.signed %} on{% endif %}"><i><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10.5 2.5 13.5 5.5 6 13H3v-3z"/></svg></i>{% if r.signed %}수령{% else %}미수령{% endif %}</span></td>
+                <td class="pm-ac"><div class="pm-acts">
+                    {% if r.inspection %}
+                    <a class="ib-btn{% if r.late %} pm-late{% endif %}" href="{% if r.inspection.status == 'draft' %}{% url 'inspection_edit' r.inspection.pk %}{% else %}{% url 'inspection_view' r.inspection.pk %}{% endif %}">{% if r.inspection.status == 'draft' %}계속 작성{% else %}리포트 보기{% endif %}</a>
+                    {% else %}
+                    <form method="post" action="{% url 'inspection_create' %}">{% csrf_token %}
+                        <input type="hidden" name="cluster" value="{{ r.rep_id }}"><input type="hidden" name="cycle" value="{{ r.cycle }}"><input type="hidden" name="period" value="{{ r.period|date:'Y-m-d' }}">
+                        <button type="submit" class="ib-btn{% if r.late %} pm-late{% else %} primary{% endif %}">점검 작성</button>
+                    </form>
+                    {% endif %}
+                </div></td>
+            </tr>
+            {% endfor %}
+            </tbody>
+            {% endfor %}
+        </table>
+        {% else %}
+        <div class="pm-none">조건에 맞는 점검 대상이 없습니다.</div>
+        {% endif %}
+    </section>
+    {% empty %}
+    <div class="ib-card"><div class="ib-empty">{% if only_mine %}내가 담당 엔지니어로 지정된 정기점검 장비가 없습니다. 장비 수정 화면의 담당 엔지니어를 확인해 주세요.{% else %}정기점검 주기가 설정된 장비가 없습니다. 장비 수정 화면에서 정기점검 주기를 고르면 여기에 나타납니다.{% endif %}</div></div>
+    {% endfor %}
+
+    {% if others %}
+    <section class="ib-card pm-card">
+        <div class="ib-card-head"><h2>작성중 리포트<em>{{ others|length }}건</em></h2></div>
+        <table class="ib-table">
+            <thead><tr><th>리포트</th><th>점검 기간</th><th>작성자</th><th>만든 날</th><th>상태</th><th></th></tr></thead>
+            <tbody>
+            {% for o in others %}
+            <tr>
+                <td class="pm-sv"><b>{{ o.title|default:"(제목 없음)" }}</b><small>클러스터 {{ o.clusters.all|length }}개{% if not o.customer_id %} · 직접 생성{% endif %}</small></td>
+                <td data-l="점검 기간">{{ o.period_label|default:"미지정" }}</td>
+                <td data-l="작성자">{% if o.author %}{{ o.author.last_name }}{{ o.author.first_name }}{% if not o.author.last_name and not o.author.first_name %}{{ o.author.username }}{% endif %}{% else %}—{% endif %}</td>
+                <td data-l="만든 날">{{ o.created_at|date:"Y.m.d" }}</td>
+                <td data-l="상태"><span class="pm-st {% if o.status == 'draft' %}wait{% else %}done{% endif %}">{{ o.get_status_display }}</span>{% if o.doc_no %}<small class="pm-doc">{{ o.doc_no }}</small>{% endif %}</td>
+                <td class="pm-ac"><div class="pm-acts">
+                    <a class="ib-btn" href="{% url 'inspection_edit' o.pk %}">{% if o.status == 'draft' %}계속 작성{% else %}리포트 보기{% endif %}</a>
+                    {% if o.deletable %}<form method="post" action="{% url 'inspection_delete' o.pk %}" data-confirm="&quot;{{ o.title|default:'제목 없음' }}&quot; 리포트를 삭제할까요?{% if o.doc_no %} 문서번호 {{ o.doc_no }}도 함께 사라집니다.{% endif %} 되돌릴 수 없습니다.">{% csrf_token %}<input type="hidden" name="next" value="{{ request.get_full_path }}"><button type="submit" class="ib-btn danger">삭제</button></form>{% endif %}
+                </div></td>
+            </tr>
+            {% endfor %}
+            </tbody>
+        </table>
+    </section>
+    {% endif %}
+</div>
+<dialog class="sg-dlg my-dlg" id="myDlg" aria-labelledby="myT">
+    <div class="sg-head"><h2 id="myT">내 서명</h2><button type="button" class="sg-x" data-close aria-label="닫기">×</button></div>
+    <div class="sg-body">
+        <div class="my-now" id="myNow"></div>
+        <div class="my-seg" role="tablist"><button type="button" role="tab" data-mode="draw" aria-selected="true">마우스로 그리기</button><button type="button" role="tab" data-mode="photo" aria-selected="false">사진 올리기</button></div>
+        <div id="myDraw">
+            <div class="my-pad"><canvas id="myPad" aria-label="서명 그리는 곳"></canvas><span class="hint" id="myHint">여기에 마우스나 손가락으로 서명하세요</span></div>
+            <div class="my-row" style="margin-top:8px"><button type="button" class="ib-btn" id="myClear" style="height:32px">지우고 다시</button></div>
+        </div>
+        <div id="myPhoto" hidden>
+            <div class="my-row"><label>흰 종이에 쓴 서명 사진(PNG·JPG, 10MB까지) <input type="file" id="myFile" accept="image/png,image/jpeg"></label></div>
+            <p style="margin:6px 0 0;font-size:12.5px;color:var(--ib-muted)">그림자와 종이 색을 지우고, 글씨를 진하게 하고, 얇으면 굵게 다듬어 줍니다. 아래 결과를 보고 굵기를 바꿀 수 있습니다.</p>
+        </div>
+        <div class="my-row">결과 미리보기 · 굵기 <select id="myWeight"><option value="auto">자동</option><option value="thin">원래대로</option><option value="normal">조금 굵게</option><option value="bold">굵게</option><option value="heavy">아주 굵게</option></select><span id="myUsed"></span></div>
+        <div class="my-out" id="myOut"><span>서명을 그리거나 사진을 고르면 리포트에 들어갈 모양이 여기에 보입니다</span></div>
+    </div>
+    <div class="sg-foot"><button type="button" class="ib-btn danger left" id="myDel" hidden>서명 삭제</button><span class="sg-msg" id="myMsg" role="status"></span><button type="button" class="ib-btn" data-close>취소</button><button type="button" class="ib-btn primary" id="mySave" disabled>저장</button></div>
+</dialog>
+<dialog class="sg-dlg" id="sgDlg" aria-labelledby="sgT">
+    <div class="sg-head"><h2 id="sgT">서명본 등록</h2><button type="button" class="sg-x" data-close aria-label="닫기">×</button></div>
+    <div class="sg-body">
+        <div id="sgStep1">
+            <form class="sg-srch" id="sgSrch"><input id="sgQ" type="search" placeholder="문서번호, 리포트 제목, 고객사, 클러스터명" autocomplete="off" aria-label="검색어"><button type="submit" class="ib-btn">검색</button></form>
+            <p class="st-note" style="margin:8px 0 6px;font-size:13px;color:var(--ib-muted)">점검 완료 저장한 리포트만 나옵니다. 서명본을 받은 리포트도 다시 올릴 수 있습니다.</p>
+            <div class="sg-list" id="sgList"></div>
+        </div>
+        <div id="sgStep2" hidden>
+            <div class="sg-pick"><span><b id="sgPT"></b><small id="sgPS"></small></span><button type="button" class="ib-btn" id="sgBack">다른 리포트 고르기</button></div>
+            <label class="sg-file" style="margin-top:10px">서명한 표지 스캔본(PDF·PNG·JPG, 20MB까지) <input type="file" id="sgFile" accept="application/pdf,image/png,image/jpeg"></label>
+            <div class="sg-cmp" style="margin-top:10px">
+                <figure><figcaption>서명 전 리포트 표지</figcaption><div class="pane"><iframe id="sgCover" title="서명 전 리포트 표지"></iframe></div></figure>
+                <figure><figcaption>올린 서명본</figcaption><div class="pane" id="sgScan"><span class="st-note" style="color:var(--ib-muted);font-size:13px">파일을 고르면 여기에 보입니다</span></div></figure>
+            </div>
+            <p class="sg-q" id="sgQ2" hidden style="margin-top:12px">업로드한 서명본이 현재 점검 리포트의 서명본이 맞나요?</p>
+        </div>
+    </div>
+    <div class="sg-foot"><span class="sg-msg" id="sgMsg" role="status"></span><button type="button" class="ib-btn" data-close>취소</button><button type="button" class="ib-btn primary" id="sgOk" disabled hidden>확인 및 업로드 완료</button></div>
+</dialog>
+<script>
+(() => {
+    const $ = id => document.getElementById(id), dlg = $('myDlg'), pad = $('myPad'), ctx = pad.getContext('2d');
+    const csrf = document.querySelector('[name=csrfmiddlewaretoken]').value;
+    const WN = {thin: '원래대로', normal: '조금 굵게', bold: '굵게', heavy: '아주 굵게'};
+    let mode = 'draw', drawn = false, source = null, timer = null, seq = 0;
+    const msg = t => { $('myMsg').textContent = t || ''; };
+    const showNow = img => {
+        $('myNow').innerHTML = img ? `<img src="${img}" alt="지금 등록된 서명"><span>지금 등록된 서명입니다. 새로 그리거나 사진을 올려 저장하면 바뀝니다.</span>` : '<span>아직 서명이 없습니다. 서명이 없으면 리포트를 점검 완료 저장할 수 없습니다.</span>';
+        $('myDel').hidden = !img;
+    };
+    const resetOut = () => { source = null; $('myOut').innerHTML = '<span>서명을 그리거나 사진을 고르면 리포트에 들어갈 모양이 여기에 보입니다</span>'; $('myUsed').textContent = ''; $('mySave').disabled = true; };
+    function sizePad() {
+        const r = pad.getBoundingClientRect(), k = window.devicePixelRatio || 1;
+        pad.width = Math.round(r.width * k); pad.height = Math.round(r.height * k);
+        ctx.setTransform(k, 0, 0, k, 0, 0); ctx.lineCap = ctx.lineJoin = 'round'; ctx.lineWidth = 3.2; ctx.strokeStyle = '#111827';
+    }
+    function clearPad() { ctx.clearRect(0, 0, pad.width, pad.height); drawn = false; $('myHint').hidden = false; if (mode === 'draw') resetOut(); }
+    async function preview() {
+        if (!source) return;
+        const my = ++seq, body = new FormData();
+        body.append('file', source, 'sig.png'); body.append('weight', $('myWeight').value);
+        $('mySave').disabled = true; msg('다듬는 중…');
+        try {
+            const r = await fetch(`{% url 'inspection_signature_preview' %}`, {method: 'POST', headers: {'X-CSRFToken': csrf}, body});
+            const d = await r.json().catch(() => ({error: '서버 응답을 읽지 못했습니다.'}));
+            if (my !== seq) return;
+            if (!r.ok || !d.ok) { $('myOut').innerHTML = `<span>${(d.error || '다듬지 못했습니다.').replace(/</g, '&lt;')}</span>`; msg(''); return; }
+            $('myOut').innerHTML = `<img src="${d.image}" alt="리포트에 들어갈 서명">`;
+            $('myUsed').textContent = $('myWeight').value === 'auto' ? `(자동: ${WN[d.weight]})` : '';
+            $('mySave').disabled = false; msg('');
+        } catch (e) { if (my === seq) msg('다듬지 못했습니다. 네트워크를 확인해 주세요.'); }
+    }
+    const later = () => { clearTimeout(timer); timer = setTimeout(() => pad.toBlob(b => { source = b; preview(); }, 'image/png'), 500); };
+    let last = null;
+    pad.addEventListener('pointerdown', e => { pad.setPointerCapture(e.pointerId); const r = pad.getBoundingClientRect(); last = [e.clientX - r.left, e.clientY - r.top]; ctx.beginPath(); ctx.arc(last[0], last[1], 1.4, 0, Math.PI * 2); ctx.fillStyle = '#111827'; ctx.fill(); drawn = true; $('myHint').hidden = true; });
+    pad.addEventListener('pointermove', e => { if (!last) return; const r = pad.getBoundingClientRect(), p = [e.clientX - r.left, e.clientY - r.top]; ctx.beginPath(); ctx.moveTo(...last); ctx.lineTo(...p); ctx.stroke(); last = p; });
+    ['pointerup', 'pointercancel'].forEach(t => pad.addEventListener(t, () => { if (last) { last = null; later(); } }));
+    $('myClear').addEventListener('click', clearPad);
+    $('myFile').addEventListener('change', () => { const f = $('myFile').files[0]; if (!f) return resetOut(); source = f; preview(); });
+    $('myWeight').addEventListener('change', preview);
+    dlg.querySelectorAll('[data-mode]').forEach(b => b.addEventListener('click', () => {
+        mode = b.dataset.mode;
+        dlg.querySelectorAll('[data-mode]').forEach(x => x.setAttribute('aria-selected', x === b));
+        $('myDraw').hidden = mode !== 'draw'; $('myPhoto').hidden = mode !== 'photo';
+        resetOut();
+        if (mode === 'draw') { sizePad(); clearPad(); } else { $('myFile').value = ''; }
+    }));
+    $('mySave').addEventListener('click', async () => {
+        if (!source) return;
+        const body = new FormData(); body.append('file', source, 'sig.png'); body.append('weight', $('myWeight').value);
+        $('mySave').disabled = true; msg('저장하는 중…');
+        try {
+            const r = await fetch(`{% url 'inspection_signature_save' %}`, {method: 'POST', headers: {'X-CSRFToken': csrf}, body});
+            const d = await r.json().catch(() => ({error: '서버 응답을 읽지 못했습니다.'}));
+            if (!r.ok || !d.ok) { msg(d.error || '저장하지 못했습니다.'); $('mySave').disabled = false; return; }
+            showNow(d.image); $('myOpen').textContent = '내 서명 수정'; msg('저장했습니다. 내가 작성한 리포트 표지에 들어갑니다.');
+        } catch (e) { msg('저장하지 못했습니다. 네트워크를 확인해 주세요.'); $('mySave').disabled = false; }
+    });
+    $('myDel').addEventListener('click', async () => {
+        if (!confirm('내 서명을 삭제할까요? 삭제하면 새 리포트를 점검 완료 저장할 수 없습니다.')) return;
+        const r = await fetch(`{% url 'inspection_signature_delete' %}`, {method: 'POST', headers: {'X-CSRFToken': csrf}});
+        if (r.ok) { showNow(''); $('myOpen').textContent = '내 서명 등록'; msg('삭제했습니다.'); }
+    });
+    $('myOpen').addEventListener('click', async () => {
+        msg(''); resetOut(); $('myNow').innerHTML = '<span>불러오는 중…</span>'; $('myWeight').value = 'auto';
+        dlg.showModal(); dlg.querySelector('[data-mode="draw"]').click();  // 열 때는 늘 그리기부터
+        try { const d = await (await fetch(`{% url 'inspection_signature' %}`)).json(); showNow(d.image); } catch (e) { $('myNow').innerHTML = '<span>지금 서명을 불러오지 못했습니다.</span>'; }
+    });
+    dlg.querySelectorAll('[data-close]').forEach(b => b.addEventListener('click', () => dlg.close()));
+    dlg.addEventListener('click', e => { if (e.target === dlg) dlg.close(); });
+})();
+(() => {
+    const $ = id => document.getElementById(id), dlg = $('sgDlg');
+    const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
+    const csrf = document.querySelector('[name=csrfmiddlewaretoken]').value;
+    let pick = null, url = null;
+    const step = n => { $('sgStep1').hidden = n !== 1; $('sgStep2').hidden = n !== 2; $('sgOk').hidden = n !== 2; $('sgMsg').textContent = ''; };
+    const clearScan = () => { if (url) URL.revokeObjectURL(url); url = null; $('sgFile').value = ''; $('sgScan').innerHTML = '<span style="color:var(--ib-muted);font-size:13px">파일을 고르면 여기에 보입니다</span>'; $('sgQ2').hidden = true; $('sgOk').disabled = true; };
+    async function search() {
+        $('sgList').innerHTML = '<div class="ib-empty">찾는 중…</div>';
+        try {
+            const r = await fetch(`{% url 'inspection_signed_search' %}?q=${encodeURIComponent($('sgQ').value)}`);
+            const d = await r.json();
+            $('sgList').innerHTML = d.results.length ? d.results.map((x, i) => `<button type="button" class="sg-item" data-i="${i}"><span><b>${esc(x.title)}</b><small>${[x.doc_no, x.customer, x.period, x.date && '점검일 ' + x.date].filter(Boolean).map(esc).join(' · ')}</small><small>${esc(x.clusters.join(', '))}</small></span><em class="${x.status === 'signed' ? 'on' : ''}">${x.status === 'signed' ? '서명본 수령' : '서명본 미수령'}</em></button>`).join('') : '<div class="ib-empty">점검 완료한 리포트가 없습니다.</div>';
+            $('sgList').querySelectorAll('.sg-item').forEach(b => b.addEventListener('click', () => choose(d.results[b.dataset.i])));
+        } catch (e) { $('sgList').innerHTML = '<div class="ib-empty">목록을 불러오지 못했습니다. 다시 시도해 주세요.</div>'; }
+    }
+    function choose(x) {
+        pick = x; clearScan(); step(2);
+        $('sgPT').textContent = x.title;
+        $('sgPS').textContent = [x.doc_no, x.customer, x.period].filter(Boolean).join(' · ') + (x.signed ? ' · 이미 받은 서명본이 있습니다(올리면 바뀝니다)' : '');
+        $('sgCover').src = x.cover;
+    }
+    $('sgFile').addEventListener('change', () => {
+        const f = $('sgFile').files[0];
+        if (url) URL.revokeObjectURL(url);
+        if (!f) return clearScan();
+        url = URL.createObjectURL(f);
+        $('sgScan').innerHTML = f.type === 'application/pdf' ? `<embed src="${url}#view=FitH" type="application/pdf">` : `<img src="${url}" alt="올린 서명본">`;
+        $('sgQ2').hidden = false; $('sgOk').disabled = false; $('sgMsg').textContent = '';
+    });
+    $('sgOk').addEventListener('click', async () => {
+        const f = $('sgFile').files[0];
+        if (!pick || !f) return;
+        $('sgOk').disabled = true; $('sgMsg').textContent = '';
+        const body = new FormData(); body.append('file', f);
+        try {
+            const r = await fetch(`/inspection/${pick.id}/signed/`, {method: 'POST', headers: {'X-CSRFToken': csrf}, body});
+            const d = await r.json().catch(() => ({error: '서버 응답을 읽지 못했습니다.'}));
+            if (!r.ok || !d.ok) { $('sgMsg').textContent = d.error || '올리지 못했습니다.'; $('sgOk').disabled = false; return; }
+            location.reload();
+        } catch (e) { $('sgMsg').textContent = '올리지 못했습니다. 네트워크를 확인해 주세요.'; $('sgOk').disabled = false; }
+    });
+    $('sgOpen').addEventListener('click', () => { step(1); clearScan(); $('sgCover').removeAttribute('src'); dlg.showModal(); search(); $('sgQ').focus(); });
+    $('sgSrch').addEventListener('submit', e => { e.preventDefault(); search(); });
+    $('sgBack').addEventListener('click', () => { clearScan(); step(1); });
+    dlg.querySelectorAll('[data-close]').forEach(b => b.addEventListener('click', () => dlg.close()));
+    dlg.addEventListener('click', e => { if (e.target === dlg) dlg.close(); });
+    dlg.addEventListener('close', clearScan);
+})();
+document.querySelectorAll('form[data-confirm]').forEach(f => f.addEventListener('submit', e => { if (!confirm(f.dataset.confirm)) e.preventDefault(); }));
+document.querySelectorAll('.pm-cust button').forEach(b => b.addEventListener('click', () => {
+    const open = b.getAttribute('aria-expanded') !== 'true';
+    b.setAttribute('aria-expanded', open);
+    document.getElementById(b.getAttribute('aria-controls')).hidden = !open;
+}));
+</script>
+{% endblock %}

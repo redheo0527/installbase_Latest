@@ -1,0 +1,9 @@
+[Unit]
+Description=Installbase LAB 웹 중계 nginx 설정 생성
+
+[Service]
+Type=oneshot
+# 중계를 허용할 대역과 뺄 IP(쉼표로 구분). local_settings.py의 LAB_RELAY_NETWORKS·LAB_RELAY_DENY와 같게
+Environment=IB_LAB_NETWORKS=<LAB 장비 대역>
+Environment=IB_LAB_DENY=<이 서버 IP>
+ExecStart=/usr/bin/python3 -I /usr/local/sbin/ib-lab-nginx-gen

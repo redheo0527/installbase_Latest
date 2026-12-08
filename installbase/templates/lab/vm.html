@@ -1,0 +1,83 @@
+{% extends 'base.html' %}
+{% block title %}LAB · 가상 머신{% endblock %}
+{% block content %}
+<link rel="stylesheet" href="/media/ui/lab/lab.css?v=20">
+<div class="lb">
+<div class="lb-wrap">
+
+<header class="lb-head">
+  {% include 'lab/_head.html' with lab_tab='vm' %}
+  <div class="lb-tools">
+    <span class="lb-sync" {% if not sync.ok and sync.error %}title="{{ sync.error }}"{% endif %}>
+      <span class="lb-dot {% if not sync.ok %}bad{% endif %}"><i></i><i></i></span>
+      {% if sync.ok %}vCenter 6.7 연결됨 · 동기화 <b>{{ sync.synced_at|timesince }} 전</b>
+      {% elif sync.error %}vCenter 동기화 실패{% else %}아직 동기화 전{% endif %}
+    </span>
+    <form method="post" action="{% url 'lab_vm_sync' %}">{% csrf_token %}
+      {% if sel or host_sel %}<input type="hidden" name="moid" value="{% if host_sel %}{{ host_sel.moid }}{% else %}{{ sel.moid }}{% endif %}">{% endif %}
+      <button type="submit" class="lb-btn icon" aria-label="지금 동기화" title="지금 동기화">
+        <svg aria-hidden="true" width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="#17181B" stroke-width="1.8"><path d="M13.5 8a5.5 5.5 0 1 1-1.6-3.9M13.5 2.5v3h-3"/></svg></button>
+    </form>
+    <a class="lb-btn accent" href="{% url 'lab_create' %}">
+      <svg aria-hidden="true" width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="#17181B" stroke-width="2"><path d="M6 1v10M1 6h10"/></svg>VM 생성</a>
+  </div>
+</header>
+
+{# 탭: 첫 탭은 VM 화면, 콘솔 접속을 누르면 콘솔 탭이 붙는다(콘솔이 하나도 없으면 숨김) #}
+<nav class="lb-ctabs" id="lbConTabs" role="tablist" aria-label="VM 화면 · 콘솔" hidden>
+  <button type="button" role="tab" class="lb-ctab" data-pane="main" aria-selected="true">
+    <svg aria-hidden="true" width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="2" y="3" width="12" height="8" rx="1.5"/><path d="M5.5 14h5M8 11v3"/></svg>가상 머신</button>
+</nav>
+<div id="lbConPanes"></div>
+
+<div class="lb-body" data-pane-body="main">
+<aside class="lb-tree lb-rise" aria-label="인벤토리">
+  <label class="lb-search">
+    <span class="sr-only">VM 검색</span>
+    <input class="lb-input" type="search" id="lbFind" placeholder="이름 · IP 검색" autocomplete="off">
+    <svg aria-hidden="true" width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="#62666E" stroke-width="1.8"><circle cx="7" cy="7" r="4.5"/><path d="M10.5 10.5 14 14"/></svg>
+  </label>
+  <div class="lb-nodes" id="lbNodes">
+    {% for g in tree %}
+    <div class="lb-lvl"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="#17181B" stroke-width="1.6"><path d="M2 6.5 8 2.5l6 4V14H2z"/></svg>{{ g.datacenter }}</div>
+    {% if g.cluster %}<div class="lb-lvl l1"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="#17181B" stroke-width="1.6"><circle cx="5" cy="5" r="2.5"/><circle cx="11" cy="5" r="2.5"/><circle cx="8" cy="11" r="2.5"/></svg>{{ g.cluster }}<span class="cnt">{{ g.count }}</span></div>{% endif %}
+    {% for r in g.rows %}
+    {% if r.kind == 'host' %}
+    <a class="lb-node host" style="--d: {{ r.depth }}" data-depth="{{ r.depth }}" href="{% url 'lab_host' r.obj.moid %}" {% if host_sel.pk == r.obj.pk %}aria-current="page"{% endif %} title="CPU {{ r.obj.cpu_pct|default:'—' }}% · 메모리 {{ r.obj.mem_pct|default:'—' }}%">
+      <svg aria-hidden="true" width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="2" y="3" width="12" height="4" rx="1"/><rect x="2" y="9" width="12" height="4" rx="1"/></svg>
+      <span class="nm"><b>{{ r.obj.name }}</b></span>
+      {% if r.obj.state and r.obj.state != 'connected' %}<span class="cnt bad">{{ r.obj.state_label }}</span>{% else %}<span class="cnt">메모리 {{ r.obj.mem_pct|default:'—' }}%</span>{% endif %}
+    </a>
+    {% elif r.kind == 'pool' %}
+    <div class="lb-lvl pool" style="--d: {{ r.depth }}" data-depth="{{ r.depth }}" data-pool role="button" tabindex="0" aria-expanded="false" title="더블클릭(또는 Enter)으로 펼치기·접기"><svg class="chev" aria-hidden="true" width="10" height="10" viewBox="0 0 10 10" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3.5 2 7 5 3.5 8"/></svg><svg aria-hidden="true" width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="#17181B" stroke-width="1.6"><circle cx="8" cy="8" r="5.5"/><path d="M8 2.5v11M2.5 8h11"/></svg>{{ r.name }}<span class="cnt">{{ r.count }}</span></div>
+    {% else %}{% with v=r.obj %}
+    <a class="lb-node sub" style="--d: {{ r.depth }}" data-depth="{{ r.depth }}" href="{% url 'lab_vm_detail' v.moid %}" data-find="{{ v.name|lower }} {{ v.ip }}" {% if sel.pk == v.pk %}aria-current="page"{% endif %}>
+      <span class="pd {{ v.power }}" aria-label="{{ v.get_power_display }}"></span>
+      <span class="nm">{{ v.name }}</span>
+      {% if v.is_protected %}<svg aria-label="보호 VM" role="img" width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="7" width="10" height="7" rx="1.5"/><path d="M5.5 7V5a2.5 2.5 0 0 1 5 0v2"/></svg>{% endif %}
+    </a>
+    {% endwith %}{% endif %}
+    {% endfor %}
+    {% empty %}
+    <p class="lb-empty">동기화된 ESXi가 없습니다. 오른쪽 위 동기화 버튼을 누르세요.</p>
+    {% endfor %}
+    <div class="lb-tpl-head"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="#17181B" stroke-width="1.6"><rect x="2.5" y="2.5" width="11" height="11" rx="1.5" stroke-dasharray="2 2"/></svg>템플릿<span class="cnt">{{ templates|length }}</span></div>
+    {% for t in templates %}
+    <a class="lb-node tpl" href="{% url 'lab_vm_detail' t.moid %}" data-find="{{ t.name|lower }}" {% if sel.pk == t.pk %}aria-current="page"{% endif %}>
+      <svg aria-hidden="true" width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="2.5" y="2.5" width="11" height="11" rx="1.5" stroke-dasharray="2 2"/></svg>
+      <span class="nm">{{ t.name }}</span>
+    </a>
+    {% endfor %}
+  </div>
+</aside>
+
+<main class="lb-main" id="lbMain">
+{% if host_sel %}{% include 'lab/_host_detail.html' %}{% else %}{% include 'lab/_vm_detail.html' %}{% endif %}
+</main>
+</div>
+</div>
+</div>
+<div class="lb-veil lb" id="lbEdit" hidden data-task-url="{% url 'lab_task' 0 %}"></div>
+<div class="lb">{% include 'lab/_otp.html' %}</div>
+<script src="/media/ui/lab/lab.js?v=15" defer id="lbScript"></script>
+{% endblock %}

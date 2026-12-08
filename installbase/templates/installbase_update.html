@@ -1,0 +1,655 @@
+{% extends 'base.html' %}
+{% load engineer_tags %}
+
+{% block content %}
+<style>
+    .modal-backdrop { background-color: rgba(0, 0, 0, 0.7) !important; backdrop-filter: none !important; }
+    @keyframes pop-in { 0% { opacity: 0; transform: scale(0.98); } 100% { opacity: 1; transform: scale(1); } }
+    .animate-pop-in { animation: pop-in 0.15s ease-out forwards; will-change: transform, opacity; }
+    select, input, textarea { width: 100%; padding: 0.85rem 1rem; border-radius: 1.25rem; border: 1px solid #f3f4f6; background-color: var(--ib-panel-2); font-size: 0.875rem; transition: all 0.2s; }
+    select:focus, input:focus, textarea:focus { outline: none; border-color: #0067B3; background-color: var(--ib-panel); box-shadow: 0 0 0 4px rgba(0, 103, 179, 0.05); }
+    textarea { resize: none; }
+    label { display: block; font-size: 0.75rem; font-weight: 700; color: var(--ib-text); margin-bottom: 0.5rem; margin-left: 0.25rem; }
+</style>
+
+<div class="ib-page ib-form">
+    <section class="ib-phero">
+        <div class="tx">
+            <p class="crumb"><a href="{% url 'installbase_list' %}">스토리지</a> / 장비 수정</p>
+            <h1>장비 수정</h1>
+            <p>{{ installbase.cluster_name }}의 정보를 수정합니다.</p>
+        </div>
+        <img class="art" src="/media/ui/img/product/AFX_2K.png" alt="">
+    </section>
+
+    <form method="post" enctype="multipart/form-data" autocomplete="off" class="ib-form-body">
+        {% csrf_token %}
+        {% include 'installbase/_form_errors.html' %}
+
+        <div class="ib-fcard">
+            <h3 class="text-lg font-bold text-gray-800 mb-8 border-b border-gray-50 pb-4">
+                <i class="fa-solid fa-file-contract text-[#0067c5] mr-2"></i> 기본 관리 및 계약 정보
+            </h3>
+
+            <div class="grid grid-cols-1 lg:grid-cols-3 gap-10">
+                <div class="lg:col-span-2 space-y-6">
+                    <div class="bg-gray-50/50 p-6 rounded-[2rem] border border-gray-100 mb-6">
+                        <div class="flex flex-col md:flex-row gap-8 items-start">
+                            <div id="customer-logo-preview" class="w-full md:w-1/2 flex items-center justify-center overflow-hidden rounded-2xl border border-gray-200 bg-transparent shadow-sm min-h-[160px]">
+                                {% if installbase.customer.logo %}
+                                    <img src="{{ installbase.customer.logo.url }}" class="w-full h-auto block">
+                                {% else %}
+                                    <i class="fa-solid fa-building text-gray-200 text-4xl py-12"></i>
+                                {% endif %}
+                            </div>
+                            <div class="flex-1 w-full">
+                                <label class="text-sm font-bold text-gray-700">{{ form.customer.label }}</label>
+                                {{ form.customer }}
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="grid grid-cols-1 md:grid-cols-3 gap-5">
+                        <div class="md:col-span-3">
+                            <label class="text-sm font-bold text-gray-700">설치 국가</label>
+                            <div class="flex items-center gap-3">
+                                <div id="country-flag-display" class="w-14 h-10 rounded-xl border border-gray-100 bg-gray-50 flex items-center justify-center overflow-hidden flex-shrink-0 shadow-sm">
+                                    <i class="fa-solid fa-earth-asia text-gray-200"></i>
+                                </div>
+                                <div class="flex-1">{{ form.country }}</div>
+                            </div>
+                        </div>
+                        <div>{{ form.project.label_tag }} {{ form.project }}</div>
+                        <div>{{ form.service_name.label_tag }} {{ form.service_name }}</div>
+                        <div>{{ form.service_level.label_tag }} {{ form.service_level }}</div>
+                        <div class="md:col-span-3 flex items-center gap-3 p-4 rounded-2xl bg-slate-50 border border-slate-100">
+                            <div class="flex-shrink-0 pt-1">{{ form.active_iq_enabled }}</div>
+                            <div>
+                                <label for="{{ form.active_iq_enabled.id_for_label }}" class="!mb-0 font-bold text-gray-800">{{ form.active_iq_enabled.label }}</label>
+                                <p class="text-xs text-gray-500 mt-1 mb-0">켜면 장비 상세에서 Active IQ Cluster View 및 데이터 동기화를 사용할 수 있습니다.</p>
+                            </div>
+                        </div>
+                        <div>{{ form.idc_location.label_tag }} {{ form.idc_location }}<p id="idc-address" class="text-xs text-gray-500 mt-1"></p></div>
+                        <div><label>상면 번호</label><div class="text-sm text-gray-500 py-3">Rack 구성도 배치 시 자동 표시됩니다.</div><input type="hidden" name="rack_space" value="{{ installbase.rack_space|default_if_none:'' }}"></div>
+                        <div>{{ form.install_date.label_tag }} {{ form.install_date }}</div>
+                        <div>{{ form.contract_end_date.label_tag }} {{ form.contract_end_date }}</div>
+                        <div>{{ form.maintenance_start.label_tag }} {{ form.maintenance_start }}</div>
+                        <div>{{ form.maintenance_end.label_tag }} {{ form.maintenance_end }}</div>
+                    </div>
+                </div>
+
+                {% cluster_engineers installbase %}
+            </div>
+        </div>
+
+        <div class="ib-fcard">
+            <h3 class="text-lg font-bold text-gray-800 mb-8 border-b border-gray-50 pb-4">
+                <i class="fa-solid fa-microchip text-cyan-500 mr-2"></i> 하드웨어 상세 스펙
+            </h3>
+            <div class="bg-cyan-50/30 p-8 rounded-[2.5rem] border border-cyan-100/50 mb-10">
+                <div class="flex flex-col md:flex-row gap-10 items-start">
+                    <div id="product-image-preview" class="w-full md:w-1/2 flex items-center justify-center overflow-hidden rounded-2xl border border-cyan-200 bg-transparent shadow-md min-h-[160px]">
+                        {% if installbase.product.image %}
+                            <img src="{{ installbase.product.image.url }}" class="w-full h-auto block">
+                        {% else %}
+                            <i class="fa-solid fa-box text-gray-100 text-6xl py-16"></i>
+                        {% endif %}
+                    </div>
+                    <div class="flex-1 w-full">
+                        <label class="text-sm font-bold text-gray-700">{{ form.product.label }}</label>
+                        <button type="button" data-add-product-type="controller" class="text-xs font-bold text-cyan-700">+ 신규 모델</button>
+                        {{ form.product }}
+                    </div>
+                </div>
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+                <div>{{ form.cluster_name.label_tag }} {{ form.cluster_name }}{% for error in form.cluster_name.errors %}<p class="mt-2 text-xs font-bold text-rose-600" role="alert">{{ error }}</p>{% endfor %}{% if cluster_pair_total > 1 %}<p class="mt-2 text-xs text-slate-500">바꾸면 이 클러스터의 HA {{ cluster_pair_total }}대 이름이 모두 바뀝니다.</p>{% endif %}</div>
+                <div>{{ form.ontap_version.label_tag }} {{ form.ontap_version }}</div>
+
+                <div id="controller-node-grid" class="md:col-span-3 grid grid-cols-1 md:grid-cols-2 gap-8 p-8 bg-gray-50/50 rounded-[2rem] border border-gray-100">
+                    <div class="space-y-4">
+                        <div class="flex items-center gap-2 mb-2">
+                            <span class="w-8 h-8 rounded-lg bg-gray-800 text-white flex items-center justify-center text-xs font-bold">A</span>
+                            <span id="node-1-title" class="text-sm font-bold text-gray-700">Node 1</span>
+                        </div>
+                        <div><label class="block text-[11px] font-black text-gray-400 uppercase mb-1 ml-1">Serial Number</label>{{ form.serial_number_1 }}</div>
+                        <div><label class="block text-[11px] font-black text-gray-400 uppercase mb-1 ml-1">Node 1 Name</label>{{ form.node_name_1 }}</div>
+                        <div><label for="id_bmc_version_1" class="block text-[11px] font-black text-gray-400 uppercase mb-1 ml-1">BMC Version</label>{{ form.bmc_version_1 }}</div>
+                        <div id="node-number-1-container" >
+                            <label class="block text-[11px] font-black text-gray-400 uppercase mb-1 ml-1">클러스터 내 노드 번호</label>
+			    <select name="node_number_1" id="id_node_number_1" class="w-full p-3 rounded-xl border border-gray-200 bg-white text-sm">
+				{% if not installbase.is_switch_connected %}
+				<option value="1" selected>1번 노드</option>
+				{% else %}
+				    <option value="">선택하세요</option>
+				    {% for i in "1234567890123456789012345678901234567890"|make_list %}
+				        <option value="{{ forloop.counter }}" {% if installbase.node_number_1 == forloop.counter %}selected{% endif %}>
+				            {{ forloop.counter }}번 노드
+				        </option>
+				    {% endfor %}
+				{% endif %}
+			</select>
+                        </div>
+                    </div>
+                    <div id="node-2-fields" class="space-y-4">
+                        <div class="flex items-center gap-2 mb-2">
+                            <span class="w-8 h-8 rounded-lg bg-gray-400 text-white flex items-center justify-center text-xs font-bold">B</span>
+                            <span class="text-sm font-bold text-gray-700">Node 2</span>
+                        </div>
+                        <div><label class="block text-[11px] font-black text-gray-400 uppercase mb-1 ml-1">Serial Number</label>{{ form.serial_number_2 }}</div>
+                        <div><label class="block text-[11px] font-black text-gray-400 uppercase mb-1 ml-1">Node 2 Name</label>{{ form.node_name_2 }}<input type="hidden" id="node-name-2-edited" name="node_name_2_edited" value="{{ request.POST.node_name_2_edited|default:'0' }}"></div>
+                        <div><label for="id_bmc_version_2" class="block text-[11px] font-black text-gray-400 uppercase mb-1 ml-1">BMC Version</label>{{ form.bmc_version_2 }}</div>
+                        <div id="node-number-2-container" >
+                            <label class="block text-[11px] font-black text-gray-400 uppercase mb-1 ml-1">클러스터 내 노드 번호</label>
+                            <select name="node_number_2" id="id_node_number_2" class="w-full p-3 rounded-xl border border-gray-200 bg-white text-sm">
+					{% if not installbase.is_switch_connected %}
+					<option value="2" selected>2번 노드</option>
+					{% else %}
+					<option value="">선택하세요</option>
+					    {% for i in "1234567890123456789012345678901234567890"|make_list %}
+					        <option value="{{ forloop.counter }}" {% if installbase.node_number_2 == forloop.counter %}selected{% endif %}>
+					            {{ forloop.counter }}번 노드
+					        </option>
+					    {% endfor %}
+					{% endif %}
+                            </select>
+                        </div>
+                    </div>
+                </div>
+                {% include 'installbase/_shelf_editor.html' %}
+
+                <!-- Switch 연결 정보 -->
+                <div class="md:col-span-3 mt-4 p-6 bg-purple-50/30 rounded-[2rem] border border-purple-100">
+                    <h4 class="text-sm font-bold text-gray-800 mb-6 flex items-center gap-2">
+                        <i class="fa-solid fa-network-wired text-purple-500 text-xs"></i> Switch 연결 정보
+                    </h4>
+                    <input type="hidden" name="is_switch_connected" id="id_is_switch_connected" value="{{ installbase.is_switch_connected|yesno:'True,False' }}">
+                    
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                        <!-- Cluster Switch 선택 -->
+                        <div>
+                            <label class="block text-xs font-bold text-gray-600 mb-3">Cluster Switch</label>
+                            <div class="flex gap-4 mb-4 p-1.5 bg-white rounded-2xl w-fit">
+                                <label class="flex items-center gap-2 px-6 py-3 rounded-xl cursor-pointer transition-all has-[:checked]:bg-purple-100 has-[:checked]:shadow-sm has-[:checked]:text-purple-700">
+                                    <input type="radio" name="switch_type_toggle" value="switchless" id="switch_type_switchless" class="hidden" {% if not installbase.is_switch_connected %}checked{% endif %} onchange="toggleSwitchFields(true)">
+                                    <span class="text-sm font-bold">Switchless Cluster</span>
+                                </label>
+                                <label class="flex items-center gap-2 px-6 py-3 rounded-xl cursor-pointer transition-all has-[:checked]:bg-purple-100 has-[:checked]:shadow-sm has-[:checked]:text-purple-700">
+                                    <input type="radio" name="switch_type_toggle" value="switched" id="switch_type_switched" class="hidden" {% if installbase.is_switch_connected %}checked{% endif %} onchange="toggleSwitchFields(false)">
+                                    <span class="text-sm font-bold">Switched Cluster</span>
+                                </label>
+                            </div>
+                            <div id="switch-fields-container" class="space-y-4">
+                                <div>{{ form.cluster_switch.label_tag }} {{ form.cluster_switch }}</div>
+                            </div>
+                        </div>
+                        
+                        <!-- Fabric Pool 선택 -->
+                        <div>
+                            <label class="block text-xs font-bold text-gray-600 mb-3">Fabric Pool</label>
+                            <div class="flex gap-4 mb-4 p-1.5 bg-white rounded-2xl w-fit">
+                                <label class="flex items-center gap-2 px-6 py-3 rounded-xl cursor-pointer transition-all has-[:checked]:bg-indigo-100 has-[:checked]:shadow-sm has-[:checked]:text-indigo-700">
+                                    <input type="radio" name="fabric_pool_type" value="not_connected" id="fabric_pool_not_connected" class="hidden" {% if not installbase.is_fabric_pool_connected %}checked{% endif %} onchange="toggleFabricPoolFields(false)">
+                                    <span class="text-sm font-bold">미연동</span>
+                                </label>
+                                <label class="flex items-center gap-2 px-6 py-3 rounded-xl cursor-pointer transition-all has-[:checked]:bg-indigo-100 has-[:checked]:shadow-sm has-[:checked]:text-indigo-700">
+                                    <input type="radio" name="fabric_pool_type" value="connected" id="fabric_pool_connected" class="hidden" {% if installbase.is_fabric_pool_connected %}checked{% endif %} onchange="toggleFabricPoolFields(true)">
+                                    <span class="text-sm font-bold">Fabric Pool 연동</span>
+                                </label>
+                            </div>
+                        <div id="fabric-pool-fields-container" class="space-y-4" style="opacity: {% if installbase.is_fabric_pool_connected %}1{% else %}0.4{% endif %}; pointer-events: {% if installbase.is_fabric_pool_connected %}auto{% else %}none{% endif %};">
+                            <div>{{ form.fabric_pool_switch.label_tag }} {{ form.fabric_pool_switch }}</div>
+                        </div>
+                            <input type="hidden" name="is_fabric_pool_connected" id="id_is_fabric_pool_connected" value="{{ installbase.is_fabric_pool_connected|yesno:'True,False' }}">
+                        </div>
+                    </div>
+                    {% include 'installbase/_cluster_port_editor.html' %}
+                    {% include 'installbase/_fabric_pool_port_editor.html' %}
+                </div>
+                {% include 'installbase/_storage_switch_editor.html' %}
+
+                <div class="md:col-span-3">
+                    <label class="block text-sm font-bold text-gray-700 mb-2">컨트롤러 슬롯 상세 정보</label>
+                    {{ form.controller_slots }}
+                </div>
+            </div>
+        </div>
+
+        <div class="ib-fcard">
+            <h3 class="text-lg font-bold text-gray-800 mb-8 border-b border-gray-50 pb-4">
+                <i class="fa-solid fa-list-check text-orange-400 mr-2"></i> 점검 및 라이선스 설정
+            </h3>
+            <div class="grid grid-cols-1 lg:grid-cols-2 gap-10">
+                <div class="space-y-4">
+                    <label class="block text-sm font-bold text-gray-700">정기점검 주기 설정</label>
+                    <div class="grid grid-cols-2 gap-3">
+                        {% for val, label in form.fields.periodic_inspection.choices %}
+                        {% if val %}
+                        <label class="flex items-center justify-center p-4 rounded-2xl border border-gray-100 bg-gray-50 cursor-pointer hover:bg-white hover:border-orange-200 transition-all has-[:checked]:border-orange-400 has-[:checked]:bg-orange-50/30 has-[:checked]:text-orange-600">
+                            <input type="radio" name="periodic_inspection" value="{{ val }}" class="hidden" {% if form.periodic_inspection.value == val %}checked{% endif %}>
+                            <span class="text-xs font-bold">{{ label }}</span>
+                        </label>
+                        {% endif %}
+                        {% endfor %}
+                    </div>
+                </div>
+                <div class="space-y-4">
+                    <label class="block text-sm font-bold text-gray-700">라이선스 타입</label>
+                    <div class="flex gap-3">
+                        <label class="flex-1 flex items-center justify-center py-3 rounded-xl border border-gray-100 bg-gray-50 cursor-pointer has-[:checked]:bg-[#0067B3] has-[:checked]:text-white transition-all">
+                            <input type="radio" name="license_type" value="base" class="hidden" {% if form.license_type.value == 'base' %}checked{% endif %}>
+                            <span class="text-xs font-black italic">BASE</span>
+                        </label>
+                        <label class="flex-1 flex items-center justify-center py-3 rounded-xl border border-gray-100 bg-gray-50 cursor-pointer has-[:checked]:bg-gradient-to-r has-[:checked]:from-blue-600 has-[:checked]:to-cyan-500 has-[:checked]:text-white transition-all">
+                            <input type="radio" name="license_type" value="one" class="hidden" {% if form.license_type.value == 'one' %}checked{% endif %}>
+                            <span class="text-xs font-black italic">ONTAP ONE</span>
+                        </label>
+                    </div>
+                </div>
+            </div>
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-6 mt-10 border-t border-gray-50 pt-8">
+                <div class="space-y-4">
+                    <div>
+                        <label for="{{ form.cluster_mgmt_ip.id_for_label }}" class="block text-xs font-bold text-gray-400 uppercase mb-1">Cluster Management IP</label>
+                        {{ form.cluster_mgmt_ip }}
+                    </div>
+                    <div>
+                        <label for="{{ form.node1_mgmt_ip.id_for_label }}" class="block text-xs font-bold text-gray-400 uppercase mb-1">첫번째 노드 Management IP</label>
+                        {{ form.node1_mgmt_ip }}
+                    </div>
+                    <div id="node-2-mgmt-field">
+                        <label for="{{ form.node2_mgmt_ip.id_for_label }}" class="block text-xs font-bold text-gray-400 uppercase mb-1">두번째 노드 Management IP</label>
+                        {{ form.node2_mgmt_ip }}
+                    </div>
+                    <div>
+                        <label for="{{ form.node1_bmc_ip.id_for_label }}" class="block text-xs font-bold text-gray-400 uppercase mb-1">첫번째 노드 BMC IP</label>
+                        {{ form.node1_bmc_ip }}
+                    </div>
+                    <div id="node-2-bmc-field">
+                        <label for="{{ form.node2_bmc_ip.id_for_label }}" class="block text-xs font-bold text-gray-400 uppercase mb-1">두번째 노드 BMC IP</label>
+                        {{ form.node2_bmc_ip }}
+                    </div>
+                    <div>
+                        <label for="{{ form.other_ips.id_for_label }}" class="block text-xs font-bold text-gray-400 uppercase mb-1">그 외 IP</label>
+                        {{ form.other_ips }}
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="ib-savebar">
+            <button type="button" onclick="history.back()" class="ib-btn">취소</button>
+            <button type="submit" class="ib-btn primary">변경사항 저장</button>
+        </div>
+    </form>
+
+    <form method="post" action="{% url 'installbase_move_cluster' installbase.pk %}" class="ib-fcard ib-move" onsubmit="return confirm('이 HA 쌍을 선택한 클러스터로 옮길까요? 고객사·IDC·클러스터명·ONTAP·스위치가 대상 클러스터 값으로 바뀝니다.')">
+        {% csrf_token %}
+        <h3 class="text-lg font-bold text-gray-800 mb-2"><i class="fa-solid fa-right-left text-[#0067c5] mr-2"></i> 다른 클러스터로 이동</h3>
+        <p class="text-sm text-slate-500 mb-4">이 HA 쌍만 다른 클러스터로 옮깁니다. 고객사, 국가, IDC, 클러스터명, ONTAP 버전, 스위치는 대상 클러스터 값을 따르고 유지보수 일자와 서비스 레벨은 그대로 둡니다. 스위치가 바뀌면 기존 스위치 포트 연결은 지워집니다.</p>
+        <div class="ib-move-row">
+            <select name="target" required aria-label="옮길 클러스터">
+                <option value="">옮길 클러스터 선택</option>
+                {% for c in move_choices %}<option value="{{ c.pk }}">{{ c.customer }} · {{ c.name }} ({{ c.model }}, HA {{ c.pairs }}쌍)</option>{% endfor %}
+            </select>
+            <button type="submit" class="ib-btn">이동</button>
+        </div>
+    </form>
+</div>
+<style>.ib-move { margin-top: 16px; } .ib-move-row { display: flex; gap: 10px; } .ib-move-row select { flex: 1; min-width: 0; } @media (max-width: 640px) { .ib-move-row { flex-direction: column; } }</style>
+
+<script>
+// 비활성화된 엔지니어 ID 목록 (서버에서 전달받은 값)
+const inactiveEngineerIds = [{% for id in inactive_engineer_ids %}{{ id }}{% if not forloop.last %}, {% endif %}{% empty %}{% endfor %}];
+
+// 1. 배지 삭제 및 풀 버튼 복구 함수
+function handleRemoveBadge(btn, userId) {
+    const hiddenSelect = document.querySelector('select[name="assigned_engineers"]');
+    const badgeContainer = document.getElementById('engineer-badge-container');
+    const placeholder = document.getElementById('placeholder-text');
+
+    // Select 박스에서 해당 값 선택 해제
+    for (let opt of hiddenSelect.options) {
+        if (opt.value == userId) opt.selected = false;
+    }
+
+    // 배지 UI 제거
+    btn.closest('.badge-item').remove();
+
+    // 비활성화된 엔지니어가 아닌 경우에만 풀에 다시 노출
+    if (!inactiveEngineerIds.includes(parseInt(userId))) {
+        const sourceBtns = document.querySelectorAll('.engineer-source-btn');
+        sourceBtns.forEach(sBtn => {
+            if (sBtn.getAttribute('data-id') == userId) {
+                sBtn.style.display = 'flex';
+            }
+        });
+    }
+
+    if (badgeContainer.querySelectorAll('.badge-item').length === 0) {
+        placeholder.classList.remove('hidden');
+    }
+}
+
+document.addEventListener('DOMContentLoaded', function() {
+    const poolButtons = document.querySelectorAll('.engineer-source-btn');
+    const badgeContainer = document.getElementById('engineer-badge-container');
+    const hiddenSelect = document.querySelector('select[name="assigned_engineers"]');
+    const placeholder = document.getElementById('placeholder-text');
+
+    // 2. 풀 버튼 클릭 시 배지 생성 및 숨김
+    poolButtons.forEach(btn => {
+        btn.addEventListener('click', function() {
+            const userId = this.getAttribute('data-id');
+            const userName = this.getAttribute('data-name');
+            
+            this.style.display = 'none';
+
+            for (let opt of hiddenSelect.options) {
+                if (opt.value == userId) opt.selected = true;
+            }
+
+            const badge = document.createElement('div');
+            badge.className = "flex items-center gap-2 px-3 py-1.5 bg-[#0067B3] text-white rounded-full animate-pop-in mb-1 text-[11px] shadow-sm badge-item";
+            badge.setAttribute('data-id', userId);
+            badge.innerHTML = `<span>${userName}</span><button type="button" class="ml-1">×</button>`;
+            
+            badge.querySelector('button').onclick = function() {
+                handleRemoveBadge(this, userId);
+            };
+
+            badgeContainer.appendChild(badge);
+            placeholder.classList.add('hidden');
+        });
+    });
+
+    // 국기 업데이트
+    const countrySelect = document.querySelector('select[name="country"]');
+    const flagDisplay = document.getElementById('country-flag-display');
+    
+    const countryCodeMap = {
+        'KOREA': 'kr', 'SOUTH KOREA': 'kr', 'REPUBLIC OF KOREA': 'kr', 'KR': 'kr', '한국': 'kr', '대한민국': 'kr',
+        'USA': 'us', 'UNITED STATES': 'us', 'US': 'us', '미국': 'us',
+        'JAPAN': 'jp', 'JP': 'jp', '일본': 'jp',
+        'CHINA': 'cn', 'CN': 'cn', '중국': 'cn',
+        'GERMANY': 'de', 'DE': 'de', '독일': 'de',
+        'VIETNAM': 'vn', 'VN': 'vn', '베트남': 'vn',
+        'SINGAPORE': 'sg', 'SG': 'sg', '싱가포르': 'sg',
+        'INDIA': 'in', 'IN': 'in', '인도': 'in',
+        'SLOVAKIA': 'sk', 'SK': 'sk', '슬로바키아': 'sk',
+	'PHILIPPINES': 'ph', 'PH': 'ph', '필리핀': 'ph'
+    };
+    
+    function updateCountryFlag() {
+        if (!countrySelect) return;
+        const selectedText = countrySelect.options[countrySelect.selectedIndex]?.text.toUpperCase().trim();
+        const countryCode = countryCodeMap[selectedText];
+        
+        if (countryCode) {
+            flagDisplay.innerHTML = `<img src="/media/ui/flags/${countryCode}.png" class="w-full h-full object-cover animate-pop-in">`;
+        } else {
+            flagDisplay.innerHTML = `<i class="fa-solid fa-earth-asia text-gray-200"></i>`;
+        }
+    }
+    
+    if (countrySelect) {
+        countrySelect.addEventListener('change', updateCountryFlag);
+        updateCountryFlag();
+    }
+    
+    // 이미지 미리보기 업데이트 함수 (고객사/제품)
+    async function updatePreview(selectElement, previewId, type) {
+        const id = selectElement ? selectElement.value : null;
+        const previewContainer = document.getElementById(previewId);
+        if (!id || !previewContainer) {
+            if (previewContainer) {
+                previewContainer.innerHTML = `<i class="fa-solid fa-${type === 'customer' ? 'building' : 'box'} text-gray-100 text-5xl py-12"></i>`;
+            }
+            return;
+        }
+        try {
+            const response = await fetch(`/ajax/get-image-url/?type=${type}&id=${id}`);
+            const data = await response.json();
+            if (data.url) {
+                previewContainer.innerHTML = `<img src="${data.url}" class="w-full h-auto block animate-pop-in">`;
+            } else {
+                previewContainer.innerHTML = `<i class="fa-solid fa-${type === 'customer' ? 'building' : 'box'} text-gray-100 text-5xl py-12"></i>`;
+            }
+        } catch (e) { 
+            console.error('Preview update error:', e);
+            if (previewContainer) {
+                previewContainer.innerHTML = `<i class="fa-solid fa-${type === 'customer' ? 'building' : 'box'} text-gray-100 text-5xl py-12"></i>`;
+            }
+        }
+    }
+    
+    // 고객사 변경 시 실시간 미리보기 업데이트
+    const customerSelect = document.querySelector('select[name="customer"]') || document.getElementById('id_customer');
+    if (customerSelect) {
+        customerSelect.addEventListener('change', function() {
+            updatePreview(this, 'customer-logo-preview', 'customer');
+        });
+        // 초기 로드 시에도 한 번 실행
+        updatePreview(customerSelect, 'customer-logo-preview', 'customer');
+    }
+    
+    // 제품 변경 시 실시간 미리보기 업데이트
+    const productSelect = document.querySelector('select[name="product"]') || document.getElementById('id_product');
+    if (productSelect) {
+        productSelect.addEventListener('change', function() {
+            updatePreview(this, 'product-image-preview', 'product');
+        });
+        // 초기 로드 시에도 한 번 실행
+        updatePreview(productSelect, 'product-image-preview', 'product');
+    }
+    
+    // 노드 번호 관련 기능
+    const nodeNumber1Select = document.getElementById('id_node_number_1');
+    const nodeNumber2Select = document.getElementById('id_node_number_2');
+    const clusterNameInput = document.getElementById('id_cluster_name') || document.querySelector('input[name="cluster_name"]');
+    
+    // 사용 가능한 노드 번호로 옵션 업데이트
+
+    let nodeNumberRequestSequence = 0;
+
+    async function updateNodeNumberOptions() {
+    const requestSequence = ++nodeNumberRequestSequence;
+    const clusterName = clusterNameInput ? clusterNameInput.value.trim() : '';
+    const selectedValue1 = nodeNumber1Select ? nodeNumber1Select.value : '';
+    const selectedValue2 = nodeNumber2Select ? nodeNumber2Select.value : '';
+
+    try {
+        const response = await fetch(`{% url 'get_available_node_numbers' %}?cluster_name=${encodeURIComponent(clusterName)}&installbase_id={{ installbase.pk }}`);
+        const data = await response.json();
+        if (requestSequence !== nodeNumberRequestSequence || (clusterNameInput && clusterNameInput.value.trim() !== clusterName)) return;
+        
+        // 💡 [핵심] rawData에서 중복을 제거하고 숫자로 변환 후 오름차순 정렬
+        const rawNumbers = data.available_numbers || [];
+        const availableNumbers = Array.from(new Set(rawNumbers.map(Number)))
+                                     .filter(n => !isNaN(n))
+                                     .sort((a, b) => a - b);
+
+        const includeCurrentValue = (numbers, currentValue) => {
+            const result = [...numbers];
+            const currentNumber = Number(currentValue);
+            if (currentValue && Number.isInteger(currentNumber) && currentNumber >= 1 && currentNumber <= 40 && !result.includes(currentNumber)) {
+                result.push(currentNumber);
+                result.sort((a, b) => a - b);
+            }
+            return result;
+        };
+
+        // Node 1 옵션 업데이트
+        if (nodeNumber1Select) {
+            const node1Available = selectedValue2
+                ? availableNumbers.filter(num => String(num) !== selectedValue2)
+                : availableNumbers;
+            const node1List = includeCurrentValue(node1Available, selectedValue1);
+
+            nodeNumber1Select.innerHTML = '<option value="">선택하세요</option>';
+            node1List.forEach(num => {
+                const option = new Option(`${num}번 노드`, num, false, false);
+                nodeNumber1Select.add(option);
+            });
+
+            if (selectedValue1 && node1List.map(String).includes(selectedValue1)) {
+                nodeNumber1Select.value = selectedValue1;
+            }
+        }
+
+        // Node 2 옵션 업데이트
+        if (nodeNumber2Select) {
+            const node2Available = selectedValue1
+                ? availableNumbers.filter(num => String(num) !== selectedValue1)
+                : availableNumbers;
+            const node2List = includeCurrentValue(node2Available, selectedValue2);
+
+            nodeNumber2Select.innerHTML = '<option value="">선택하세요</option>';
+            node2List.forEach(num => {
+                const option = new Option(`${num}번 노드`, num, false, false);
+                nodeNumber2Select.add(option);
+            });
+
+            if (selectedValue2 && node2List.map(String).includes(selectedValue2)) {
+                nodeNumber2Select.value = selectedValue2;
+            }
+        }
+    } catch (error) {
+        console.error('노드 번호 조회 실패:', error);
+    }
+}
+    window.updateNodeNumberOptions = updateNodeNumberOptions;
+    
+    // 클러스터 이름 입력 시 실시간 업데이트
+    if (clusterNameInput) {
+        let debounceTimer;
+        clusterNameInput.addEventListener('input', function() {
+            clearTimeout(debounceTimer);
+            debounceTimer = setTimeout(() => {
+                updateNodeNumberOptions();
+            }, 500); // 500ms 디바운스
+        });
+    }
+    
+    // Node 1 선택 시 Node 2 옵션 업데이트 (선택한 번호 제외)
+    if (nodeNumber1Select) {
+        nodeNumber1Select.addEventListener('change', function() {
+            updateNodeNumberOptions();
+        });
+    }
+    
+    // Node 2 선택 시 Node 1 옵션 업데이트 (선택한 번호 제외)
+    if (nodeNumber2Select) {
+        nodeNumber2Select.addEventListener('change', function() {
+            updateNodeNumberOptions();
+        });
+    }
+    
+    // 초기 로드 시 옵션 생성
+    updateNodeNumberOptions();
+    
+    // 초기 스위치 설정
+    const switchlessRadio = document.getElementById('switch_type_switchless');
+    const switchedRadio = document.getElementById('switch_type_switched');
+    if (switchlessRadio && switchlessRadio.checked) {
+        toggleSwitchFields(true);
+    } else if (switchedRadio && switchedRadio.checked) {
+        toggleSwitchFields(false);
+    }
+    
+    // 초기 로드 시 Fabric Pool 상태 확인 및 비활성화 설정
+    const fabricPoolConnectedRadio = document.querySelector('input[name="fabric_pool_type"][value="connected"]');
+    const fabricPoolSelect = document.querySelector('select[name="fabric_pool_switch"]');
+    if (fabricPoolConnectedRadio && fabricPoolConnectedRadio.checked) {
+        toggleFabricPoolFields(true);
+    } else {
+        toggleFabricPoolFields(false);
+        // 초기 로드 시 비활성화 상태로 설정
+        if (fabricPoolSelect) {
+            fabricPoolSelect.disabled = true;
+        }
+    }
+});
+
+
+// Fabric Pool 연동 여부 라디오 버튼 이벤트 (전역 함수)
+function toggleFabricPoolFields(isConnected) {
+    const fabricPoolContainer = document.getElementById('fabric-pool-fields-container');
+    const fabricPoolSelect = document.querySelector('select[name="fabric_pool_switch"]');
+    const hiddenInput = document.getElementById('id_is_fabric_pool_connected');
+    
+    if (fabricPoolContainer && fabricPoolSelect) {
+        if (isConnected) {
+            // 연동 선택 시 활성화
+            fabricPoolContainer.style.opacity = '1';
+            fabricPoolContainer.style.pointerEvents = 'auto';
+            fabricPoolSelect.disabled = false;
+            if (hiddenInput) hiddenInput.value = 'True';
+        } else {
+            // 미연동 선택 시 비활성화
+            fabricPoolContainer.style.opacity = '0.4';
+            fabricPoolContainer.style.pointerEvents = 'none';
+            fabricPoolSelect.disabled = true;
+            if (hiddenInput) hiddenInput.value = 'False';
+            // 미연동 선택 시 선택값 초기화
+            fabricPoolSelect.value = '';
+        }
+    }
+}
+
+function toggleSwitchFields(isSwitchless) {
+    // Switchless면 클러스터 스위치를 고를 수 없다. 비활성 칸은 전송되지 않아 저장하면 스위치 연결이 비워진다(값은 남겨 다시 Switched로 돌아오면 그대로)
+    const switchContainer = document.getElementById('switch-fields-container');
+    const switchSelect = document.querySelector('select[name="cluster_switch"]');
+    if (switchContainer && switchSelect) {
+        switchContainer.style.opacity = isSwitchless ? '0.4' : '1';
+        switchSelect.disabled = isSwitchless;
+    }
+    const node1Select = document.getElementById('id_node_number_1');
+    const node2Select = document.getElementById('id_node_number_2');
+
+    // 💡 현재 선택되어 있거나 서버에서 넘어온 기존 값 백업
+    const currentVal1 = node1Select ? node1Select.value : '';
+    const currentVal2 = node2Select ? node2Select.value : '';
+
+    if (isSwitchless) {
+        // Switchless 선택 시: 각각 1번, 2번으로 고정
+        if (node1Select) {
+            node1Select.innerHTML = '<option value="1" selected>1번 노드</option>';
+            node1Select.value = "1";
+        }
+        if (node2Select) {
+            node2Select.innerHTML = '<option value="2" selected>2번 노드</option>';
+            node2Select.value = "2";
+        }
+    } else {
+        // Switched 선택 시: 1부터 40까지의 전체 목록 생성
+        let optionsHTML = '<option value="">선택하세요</option>';
+        for (let i = 1; i <= 40; i++) {
+            optionsHTML += `<option value="${i}">${i}번 노드</option>`;
+        }
+
+        if (node1Select) {
+            node1Select.innerHTML = optionsHTML;
+            // 💡 기존 값이 있으면 대입, 없으면 백업해둔 값 유지
+            node1Select.value = currentVal1;
+        }
+        if (node2Select) {
+            node2Select.innerHTML = optionsHTML;
+            node2Select.value = currentVal2;
+        }
+
+        // Switched 상태일 때 서로 겹치지 않게 필터링하는 함수 호출
+        if (typeof window.updateNodeNumberOptions === 'function') {
+            window.updateNodeNumberOptions();
+        }
+    }
+}
+</script>
+
+{% include 'installbase/_idc_selector_script.html' %}
+{% include 'installbase/_product_modal.html' %}
+{% include 'installbase/_disk_model_modal.html' %}
+{% include 'installbase/_controller_node_mode.html' %}
+{% endblock %}

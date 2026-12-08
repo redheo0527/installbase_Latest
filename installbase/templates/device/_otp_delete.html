@@ -1,0 +1,7 @@
+{# 본인 기기 삭제 폼. OTP 6자리를 받아야 지운다(서버 device_views._delete_with_otp에서 확인) #}
+<form method="post" class="flex items-center gap-2" onsubmit="return confirm('기기 &quot;{{ d.name|escapejs }}&quot;을(를) 지웁니다.{% if d.pk == current_id %}\n\n지금 사용 중인 기기입니다. 이 기기에서 외부 접속이 끊기며, 다시 등록하고 관리자 승인을 받아야 합니다.{% endif %}')">
+  {% csrf_token %}<input type="hidden" name="action" value="remove"><input type="hidden" name="device" value="{{ d.pk }}">
+  <label class="sr-only" for="otp{{ d.pk }}">OTP 코드</label>
+  <input id="otp{{ d.pk }}" name="token" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" required autocomplete="one-time-code" placeholder="OTP 6자리" class="w-28 rounded-lg border border-slate-200 px-3 py-2 text-sm">
+  <button class="ib-btn danger">삭제</button>
+</form>

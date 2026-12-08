@@ -1,0 +1,255 @@
+{% extends 'base.html' %}
+{% block content %}
+<style>
+  .topology-canvas{width:100%;min-height:390px}.topology-lines{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:1;overflow:visible}.topology-device{position:relative;z-index:2}
+  .diagram-switch-image-stage{position:relative;width:100%;max-width:560px;margin:0 auto}.diagram-switch-image-stage-sn2100{max-width:380px}.diagram-switch-image-stage img{display:block;width:100%;height:auto}.diagram-switch-anchor{pointer-events:auto;align-self:center;justify-self:stretch;display:flex;align-items:center;justify-content:center;height:72%;margin:0;color:#fff;font-size:6px;font-weight:900;line-height:1;text-shadow:0 1px 3px #000,0 0 3px #000;overflow:visible;white-space:nowrap;background:transparent!important;border:0!important;box-shadow:none!important;transition:opacity .15s ease}.diagram-switch-anchor.is-muted{opacity:.18}.controller-port-anchor{box-shadow:0 0 0 1px rgba(255,255,255,.95),0 2px 5px rgba(15,23,42,.16)}.storage-topology-grid{display:grid;gap:6px}.storage-topology-card{min-width:0}.cluster-topology-row{cursor:pointer;transition:opacity .18s ease}.cluster-topology-row.is-muted{opacity:.35}.cluster-topology-row.is-active{opacity:1}
+  .switch-port-grid{display:grid;grid-template-columns:repeat(18,minmax(42px,1fr));gap:4px;min-width:900px}.switch-port{min-height:45px;border:2px solid rgba(15,23,42,.2);color:#fff;text-shadow:0 1px 2px rgba(0,0,0,.75)}
+  .port-image-stage{position:relative;min-width:1000px;max-width:1230px;margin:0 auto}.port-image-stage-sn2100{min-width:620px;max-width:720px}.port-image-stage img{display:block;width:100%;height:auto}.port-image-overlay{position:absolute;display:grid;grid-template-rows:repeat(2,1fr);pointer-events:none}.port-image-overlay-9336{left:8.95%;top:17%;width:84.25%;height:64%;grid-template-columns:repeat(18,1fr)}.port-image-overlay-3232{left:9.8%;top:17%;width:82.8%;height:64%;grid-template-columns:repeat(16,1fr)}.port-image-overlay-9364-top{left:15.5%;top:10%;width:78.1%;height:35%;grid-template-columns:repeat(16,1fr)}.port-image-overlay-9364-bottom{left:15.5%;top:55%;width:78.1%;height:36%;grid-template-columns:repeat(16,1fr)}.port-image-overlay-sn2100{left:9.05%;top:24%;width:77.5%;height:46%;grid-template-columns:repeat(8,1fr)}
+  .port-node-label{pointer-events:auto;align-self:center;justify-self:stretch;display:flex;align-items:center;justify-content:center;height:72%;margin:0;color:#fff;font-size:6px;font-weight:900;line-height:1;letter-spacing:-.04em;text-shadow:0 1px 2px #000,0 0 3px #000;overflow:visible;white-space:nowrap;background:transparent;border:0;box-shadow:none}
+  @media(max-width:900px){.diagram-switch-image-stage{max-width:440px}}
+</style>
+<div class="ib-page ib-stack ib-swpage">
+  <section class="ib-phero">
+    <div class="tx">
+      <p class="crumb"><a href="{% url 'clusterswitch_list' %}">스위치</a> / 연결 구성</p>
+      <h1>{{ switch.switch_name_1|default:'Switch #1' }}</h1>
+      <p>{{ switch.switch_name_2|default:'Switch #2' }}</p>
+    </div>
+    <div class="acts"><a class="ib-btn primary" href="{% url 'clusterswitch_update' switch.pk %}">스위치 수정</a></div>
+  </section>
+
+  {% if health_issues %}
+  <section class="rounded-3xl border {% if health_error_count %}border-rose-200 bg-rose-50{% elif health_warning_count %}border-amber-200 bg-amber-50{% else %}border-emerald-200 bg-emerald-50{% endif %} p-5">
+    <div class="flex items-center justify-between gap-3"><div><p class="text-xs font-black uppercase tracking-wider text-slate-500">연결 점검</p><h2 class="mt-1 text-lg font-black text-slate-900">{% if health_issues %}연결 구성 점검 필요{% else %}연결 구성이 정상입니다{% endif %}</h2></div><div class="flex gap-2"><span class="rounded-full bg-white px-3 py-1 text-xs font-black text-rose-600">오류 {{ health_error_count }}</span><span class="rounded-full bg-white px-3 py-1 text-xs font-black text-amber-600">주의 {{ health_warning_count }}</span></div></div>
+    {% if health_issues %}<div class="mt-4 grid gap-2 md:grid-cols-2">{% for issue in health_issues %}<p class="rounded-xl bg-white/80 px-3 py-2 text-xs font-bold {% if issue.level == 'error' %}text-rose-700{% else %}text-amber-700{% endif %}"><i class="fa-solid {% if issue.level == 'error' %}fa-circle-xmark{% else %}fa-triangle-exclamation{% endif %} mr-2"></i>{{ issue.message }}</p>{% endfor %}</div>{% endif %}
+  </section>
+  {% endif %}
+
+  <section class="ib-swfacts grid grid-cols-1 gap-4 md:grid-cols-4">
+    <div class="ib-kpi md:col-span-2"><p class="text-[12px] font-black uppercase tracking-[.2em] text-cyan-300">스위치 구성</p><p class="mt-2 text-lg font-black">{% if switch.configuration_type %}{{ switch.get_configuration_type_display }}{% else %}구성 종류 미등록{% endif %}</p></div>
+    <div class="ib-kpi"><p class="text-[12px] font-black uppercase tracking-[.2em] text-gray-400">적용 RCF</p><p class="mt-2 break-all text-sm font-black text-gray-800">{{ switch.rcf_file_name|default:'미등록' }}</p></div>
+    <div class="ib-kpi"><p class="text-[12px] font-black uppercase tracking-[.2em] text-gray-400">물리 포트</p><p class="mt-2 text-2xl font-black text-[#0067c5]">{{ port_count }}<span class="ml-1 text-xs text-gray-400">포트 / 대</span></p><p class="mt-1 text-xs text-gray-500">ISL {% if isl_ports %}{{ isl_ports|join:' / ' }}{% else %}없음{% endif %}</p></div>
+  </section>
+
+  <section class="ib-card visible" aria-labelledby="swInfoTitle">
+    <header class="ib-card-head"><h2 id="swInfoTitle">스위치 정보</h2></header>
+    <div style="overflow-x:auto"><table class="ib-table tight"><thead><tr><th>스위치</th><th>모델</th><th>시리얼</th><th>관리 IP</th><th>버전</th><th>Rack 위치</th></tr></thead><tbody class="static">
+      <tr><td><b>#1</b> · {{ switch.switch_name_1|default:"—" }}</td><td>{{ switch.switch_model_1.model_name|default:"—" }}</td><td class="ib-mono">{{ switch.serial_number_1|default:"—" }}</td><td class="ib-mono">{{ switch.ip_address_1|default:"—" }}</td><td>{{ switch.switch_version_1|default:"—" }}</td><td>{% include 'installbase/_switch_rack_positions.html' with member='1' %}</td></tr>
+      {% if switch.switch_name_2 or switch.serial_number_2 or switch.ip_address_2 or switch.switch_model_2 %}<tr><td><b>#2</b> · {{ switch.switch_name_2|default:"—" }}</td><td>{{ switch.switch_model_2.model_name|default:"—" }}</td><td class="ib-mono">{{ switch.serial_number_2|default:"—" }}</td><td class="ib-mono">{{ switch.ip_address_2|default:"—" }}</td><td>{{ switch.switch_version_2|default:"—" }}</td><td>{% include 'installbase/_switch_rack_positions.html' with member='2' %}</td></tr>{% endif %}
+    </tbody></table></div>
+    <dl class="ib-kv wide" style="padding:0 18px 18px">
+      <dt>고객사</dt><dd>{{ switch.customer.name|default:"—" }}</dd>
+      <dt>IDC</dt><dd>{{ switch.idc_location.name|default:"—" }}{% if switch.rack_space %} · {{ switch.rack_space }}{% endif %}</dd>
+      <dt>설치일</dt><dd>{{ switch.install_date|date:"Y.m.d"|default:"—" }}</dd>
+      <dt>유지보수</dt><dd>{% if switch.maintenance_start or switch.maintenance_end %}{{ switch.maintenance_start|date:"Y.m.d"|default:"—" }} ~ {{ switch.maintenance_end|date:"Y.m.d"|default:"—" }}{% else %}—{% endif %}</dd>
+      <dt>백계약 종료</dt><dd>{{ switch.contract_end_date|date:"Y.m.d"|default:"—" }}</dd>
+    </dl>
+  </section>
+
+  {% if is_storage %}
+  <style>
+    .ss-ports { display:grid; grid-template-columns:repeat(auto-fill,minmax(38px,1fr)); gap:4px; }
+    .ss-ports span { display:flex; flex-direction:column; align-items:center; justify-content:center; min-height:40px; border-radius:6px; border:1px solid var(--ib-line); font-size:11px; font-variant-numeric:tabular-nums; color:var(--ib-muted); }
+    .ss-ports span.on { border-color:transparent; background:var(--c); color:#fff; font-weight:600; }
+    .ss-ports span.isl { background:var(--ib-panel-2); }
+    .ss-ports small { max-width:100%; overflow:hidden; font-size:11px; text-overflow:ellipsis; white-space:nowrap; }
+    .ss-group { margin-top:6px; }
+    .ss-group h3 { display:flex; flex-wrap:wrap; align-items:center; gap:4px 10px; padding:10px 18px 4px; font-size:15px; font-weight:600; }
+    .ss-group h3 > span:last-child { font-size:13px; font-weight:400; color:var(--ib-muted); }
+    .ss-pad { padding:4px 18px 18px; }
+    .ss-nw { white-space:nowrap; }
+    .ss-scroll { overflow-x:auto; }
+    .ss-group b { font-weight:600; }
+    .ss-dot { display:inline-block; width:9px; height:9px; margin-right:6px; border-radius:50%; background:var(--c); }
+  </style>
+  {% load ui_tags %}{% if storage_groups %}{% storage_fabric storage_groups as fabric_data %}
+  <link rel="stylesheet" href="/media/ui/fabric.css?v=8"><div class="ib-fab" id="ibFabric"></div>{{ fabric_data|json_script:"ibFabricData" }}<script src="/media/ui/fabric.js?v=11" defer></script>{% endif %}
+  <section class="ib-card visible" aria-labelledby="ssTitle">
+    <header class="ib-card-head"><h2 id="ssTitle">연결 장비 <span class="ib-muted">클러스터 {{ storage_groups|length }}개 · 컨트롤러와 Shelf가 이 스위치를 거쳐 연결됩니다</span></h2></header>
+    {% for g in storage_groups %}
+    <div class="ss-group" style="--c:{{ g.color }}">
+      <h3><span class="ss-dot" aria-hidden="true"></span><a class="ib-id" href="{% url 'installbase_detail' g.storage.pk %}">{{ g.name }}</a>
+        <span>{{ g.storage.customer.name }} · {{ g.storage.product.model_name }} · 노드 {{ g.node_count }}대{% if g.shelf_count %} · Shelf {{ g.linked_shelves }}/{{ g.shelf_count }}대 연결{% endif %}</span></h3>
+      {% if g.rows %}<div class="ss-scroll"><table class="ib-table tight"><thead><tr><th>장비</th><th>장비 포트</th><th>스위치</th><th class="num"><span class="hide-m">스위치 </span>포트</th></tr></thead><tbody class="static">
+        {% for r in g.rows %}<tr><td class="ss-nw">{{ r.name }}{% if r.model %}<span class="hide-m ib-muted"> · {{ r.model }}</span>{% endif %}</td><td class="ib-mono ss-nw">{{ r.port }}</td><td class="ss-nw"><b>#{{ r.member }}</b><span class="hide-m"> · {% if r.member == '1' %}{{ switch.switch_name_1|default:"Switch #1" }}{% else %}{{ switch.switch_name_2|default:"Switch #2" }}{% endif %}</span></td><td class="num">{{ r.switch_port }}</td></tr>{% endfor %}
+      </tbody></table></div>{% else %}<p class="ib-empty" style="padding:16px 0">포트가 입력되지 않았습니다. <a class="ib-link" href="{% url 'installbase_update' g.storage.pk %}">장비 수정에서 입력</a></p>{% endif %}
+    </div>
+    {% empty %}<p class="ib-empty">이 스토리지 스위치에 연동된 장비가 없습니다. 장비 수정의 '스토리지 스위치'에서 연결하세요.</p>{% endfor %}
+  </section>
+  <section class="grid grid-cols-1 gap-4 lg:grid-cols-2">
+    {% for p in storage_panels %}<div class="ib-card visible"><header class="ib-card-head"><h2>Switch #{{ p.member }} · {{ p.name }} <span class="ib-muted">{{ p.model.model_name|default:"모델 미등록" }} · 사용 {{ p.used }} / {{ port_count }}</span></h2></header>
+      <div class="ss-ports ss-pad">{% for port in p.ports %}<span class="{% if port.owner %}on{% elif port.isl %}isl{% endif %}" {% if port.owner %}style="--c:{{ port.owner.color }}" title="{{ port.number }}번 · {{ port.owner.title }}"{% endif %}>{{ port.number }}{% if port.owner %}<small>{{ port.owner.short }}</small>{% elif port.isl %}<small>ISL</small>{% endif %}</span>{% endfor %}</div>
+    </div>{% endfor %}
+  </section>
+  {% else %}
+  {% load ui_tags %}{% switch_fabric switch as fabric_data %}
+  <link rel="stylesheet" href="/media/ui/fabric.css?v=8"><div class="ib-fab" id="ibFabric"></div>{{ fabric_data|json_script:"ibFabricData" }}<script src="/media/ui/fabric.js?v=11" defer></script>
+  {% endif %}
+
+  <section class="space-y-7" hidden style="display:none">
+    <div class="flex items-center justify-between"><div><h2 class="text-xl font-black text-gray-900">연결 다이어그램</h2><p class="mt-1 text-xs text-gray-500">하나의 다이어그램에서 클러스터별로 장비 행을 구분합니다. 행에 마우스를 올리면 해당 클러스터 연결선이 표시됩니다.</p></div><span class="rounded-full bg-cyan-50 px-4 py-2 text-xs font-black text-cyan-700">{{ topology_clusters|length }} Cluster</span></div>
+    {% if topology_clusters %}
+    <div class="overflow-hidden rounded-[2rem] border border-slate-200 bg-slate-50 p-4 sm:p-6">
+      <div class="topology-canvas relative" data-topology><svg class="topology-lines" aria-hidden="true"></svg>
+        <div class="grid grid-cols-2 gap-5">
+          {% for panel in port_panels %}
+          <div class="topology-device px-2 text-center text-slate-900">
+            <div class="mb-2 flex items-center justify-between text-left"><div><p class="text-[11px] font-black uppercase tracking-wider text-[#0067c5]">Switch #{{ panel.member }}</p><p class="text-xs font-black">{{ panel.name }}</p></div><span class="text-[11px] text-slate-400">{{ panel.model.model_name|default:'모델 미등록' }}</span></div>
+            {% if panel.image_url %}<div class="diagram-switch-image-stage {% if panel.platform == 'SN2100' %}diagram-switch-image-stage-sn2100{% endif %} rounded-xl bg-white">
+              <img src="{{ panel.image_url }}" alt="{{ panel.name }}" loading="lazy">
+              {% if panel.platform == 'SN2100' %}
+                <div class="port-image-overlay port-image-overlay-sn2100">{% for port in panel.ports %}{% if port.connected %}<span class="diagram-switch-anchor switch-anchor" style="grid-column:{{ port.overlay_col }};grid-row:{{ port.overlay_row }}" data-link="{{ port.connected.diagram_id }}" data-cluster="{{ port.connected.cluster_key }}" data-member="{{ panel.member }}" title="Port {{ port.number }} · {{ port.connected.name }}">{{ port.number }}</span>{% endif %}{% endfor %}</div>
+              {% elif panel.platform == 'Nexus 9364' %}
+                <div class="port-image-overlay port-image-overlay-9364-top">{% for port in panel.top_ports %}{% if port.connected %}<span class="diagram-switch-anchor switch-anchor" style="grid-column:{{ port.overlay_col }};grid-row:{{ port.overlay_row }}" data-link="{{ port.connected.diagram_id }}" data-cluster="{{ port.connected.cluster_key }}" data-member="{{ panel.member }}" title="Port {{ port.number }} · {{ port.connected.name }}">{{ port.number }}</span>{% endif %}{% endfor %}</div>
+                <div class="port-image-overlay port-image-overlay-9364-bottom">{% for port in panel.bottom_ports %}{% if port.connected %}<span class="diagram-switch-anchor switch-anchor" style="grid-column:{{ port.overlay_col }};grid-row:{{ port.overlay_row }}" data-link="{{ port.connected.diagram_id }}" data-cluster="{{ port.connected.cluster_key }}" data-member="{{ panel.member }}" title="Port {{ port.number }} · {{ port.connected.name }}">{{ port.number }}</span>{% endif %}{% endfor %}</div>
+              {% elif panel.platform == 'Nexus 3232' %}
+                <div class="port-image-overlay port-image-overlay-3232">{% for port in panel.ports %}{% if port.connected %}<span class="diagram-switch-anchor switch-anchor" style="grid-column:{{ port.overlay_col }};grid-row:{{ port.overlay_row }}" data-link="{{ port.connected.diagram_id }}" data-cluster="{{ port.connected.cluster_key }}" data-member="{{ panel.member }}" title="Port {{ port.number }} · {{ port.connected.name }}">{{ port.number }}</span>{% endif %}{% endfor %}</div>
+              {% else %}
+                <div class="port-image-overlay port-image-overlay-9336">{% for port in panel.ports %}{% if port.connected %}<span class="diagram-switch-anchor switch-anchor" style="grid-column:{{ port.overlay_col }};grid-row:{{ port.overlay_row }}" data-link="{{ port.connected.diagram_id }}" data-cluster="{{ port.connected.cluster_key }}" data-member="{{ panel.member }}" title="Port {{ port.number }} · {{ port.connected.name }}">{{ port.number }}</span>{% endif %}{% endfor %}</div>
+              {% endif %}
+            </div>{% else %}<div class="flex h-20 items-center justify-center">{% if panel.model.back_image %}<img src="{{ panel.model.back_image.url }}" class="max-h-16 max-w-full object-contain" loading="lazy">{% else %}<i class="fa-solid fa-network-wired text-4xl text-slate-300"></i>{% endif %}</div><div class="mt-2 flex justify-center gap-2">{% for port in panel.ports %}{% if port.connected %}<span class="switch-anchor text-[9px] font-black text-slate-700" data-link="{{ port.connected.diagram_id }}" data-cluster="{{ port.connected.cluster_key }}" data-member="{{ panel.member }}">P{{ port.number }}</span>{% endif %}{% endfor %}</div>{% endif %}
+          </div>
+          {% endfor %}
+        </div>
+        <div class="h-10"></div>
+        <div class="topology-device space-y-3">
+          {% for topology_cluster in topology_clusters %}
+          <section class="cluster-topology-row grid grid-cols-[150px_minmax(0,1fr)] items-center gap-3 border-t border-slate-200 pb-3 pt-16" data-cluster-row="{{ topology_cluster.key }}" data-color="{{ topology_cluster.color }}" tabindex="0">
+            <div class="min-w-0 self-start pt-1"><div class="mb-1 h-1.5 w-10 rounded-full" style="background:{{ topology_cluster.color }}"></div><h3 class="truncate text-[11px] font-black text-slate-900" title="{{ topology_cluster.name }}">{{ topology_cluster.name }}</h3><p class="mt-1 text-[11px] font-bold text-slate-400">{{ topology_cluster.storages|length }} HA</p></div>
+            <div class="storage-topology-grid" style="grid-template-columns:repeat({{ topology_cluster.storages|length }},minmax(0,1fr))">
+              {% for storage in topology_cluster.storages %}<section class="storage-topology-card min-w-0 py-1" data-storage-card="{{ storage.pk }}"><div class="mb-1 text-center"><p class="truncate text-[11px] font-black text-slate-900" title="{{ storage.node_name_1 }} / {{ storage.node_name_2 }}">HA {{ forloop.counter }}</p><p class="text-[11px] text-gray-400">{{ storage.product.model_name }}</p></div><div class="grid grid-cols-2 gap-0.5">
+                {% for node in storage.topology_nodes %}<article class="min-w-0 text-center"><div class="mb-1 flex min-h-4 flex-wrap justify-center gap-0.5">{% for connection in node.connections %}<span class="node-anchor controller-port-anchor rounded bg-slate-900 px-1 py-0.5 text-[6px] font-black text-cyan-300" data-link="{{ connection.diagram_id }}" data-cluster="{{ topology_cluster.key }}" data-member="{{ connection.switch_member }}">{{ connection.controller_port }}</span>{% endfor %}</div><div class="flex h-9 items-center justify-center overflow-hidden">{% if storage.product.image %}<img src="{{ storage.product.image.url }}" alt="{{ storage.product.model_name }}" class="max-h-8 max-w-full object-contain" loading="lazy">{% else %}<i class="fa-solid fa-server text-xl text-gray-300"></i>{% endif %}</div><p class="mt-0.5 truncate text-[11px] font-black text-gray-900" title="{{ node.name }}">{{ node.name }}</p><p class="truncate text-[11px] font-mono text-gray-400">{{ node.serial }}</p></article>{% endfor %}
+              </div></section>{% endfor %}
+            </div>
+          </section>
+          {% endfor %}
+        </div>
+      </div>
+    </div>
+    {% else %}<div class="rounded-[2rem] border-2 border-dashed border-gray-200 bg-white py-16 text-center text-gray-400"><i class="fa-solid fa-link-slash mb-4 block text-4xl"></i><p class="font-bold">연결된 클러스터 스토리지가 없습니다.</p></div>{% endif %}
+    {% if unconfigured_storages %}<div class="flex flex-wrap items-center gap-2 rounded-2xl border border-amber-200 bg-amber-50 p-4"><span class="mr-2 text-xs font-black text-amber-800">포트맵 미등록</span>{% for storage in unconfigured_storages %}<a href="{% url 'installbase_update' storage.pk %}" class="rounded-full bg-white px-3 py-1.5 text-[12px] font-black text-amber-700 shadow-sm">{{ storage.cluster_name }}</a>{% endfor %}</div>{% endif %}
+  </section>
+
+  <section class="mt-10 rounded-[2rem] bg-white p-5 shadow-sm sm:p-7" hidden style="display:none">
+    <div class="mb-6"><h2 class="text-xl font-black text-gray-900">스위치 포트 패널</h2><p class="mt-1 text-xs text-gray-500">선택한 구성의 실제 포트 이미지를 사용합니다. 연결된 색상 박스에는 노드명이 표시되며 마우스를 올리면 전체 노드명과 컨트롤러 포트를 볼 수 있습니다.</p></div>
+    <div class="space-y-8">
+      {% for panel in port_panels %}
+      <div>
+        <div class="mb-3 flex items-end justify-between"><div><p class="font-black text-gray-900">#{{ panel.member }} · {{ panel.name }}</p><p class="text-xs text-gray-400">{{ panel.model.model_name|default:'모델 미등록' }}</p></div><span class="rounded-full bg-slate-100 px-3 py-1 text-[12px] font-black text-slate-500">{{ panel.platform|default:'포트 구성 미지정' }}</span></div>
+        {% if panel.image_url %}
+        <div class="overflow-x-auto">
+          <div class="port-image-stage {% if panel.platform == 'SN2100' %}port-image-stage-sn2100{% endif %}">
+            <img src="{{ panel.image_url }}" alt="{{ switch.get_configuration_type_display }} · {{ panel.name }}" loading="lazy">
+            {% if panel.platform == 'SN2100' %}
+              <div class="port-image-overlay port-image-overlay-sn2100">{% for port in panel.ports %}{% if port.connected %}<span class="port-node-label" style="grid-column:{{ port.overlay_col }};grid-row:{{ port.overlay_row }}" title="Port {{ port.number }} · {{ port.connected.name }} · {{ port.connected.port }}">{{ port.label }}</span>{% endif %}{% endfor %}</div>
+            {% elif panel.platform == 'Nexus 9364' %}
+              <div class="port-image-overlay port-image-overlay-9364-top">{% for port in panel.top_ports %}{% if port.connected %}<span class="port-node-label" style="grid-column:{{ port.overlay_col }};grid-row:{{ port.overlay_row }}" title="Port {{ port.number }} · {{ port.connected.name }} · {{ port.connected.port }}">{{ port.label }}</span>{% endif %}{% endfor %}</div>
+              <div class="port-image-overlay port-image-overlay-9364-bottom">{% for port in panel.bottom_ports %}{% if port.connected %}<span class="port-node-label" style="grid-column:{{ port.overlay_col }};grid-row:{{ port.overlay_row }}" title="Port {{ port.number }} · {{ port.connected.name }} · {{ port.connected.port }}">{{ port.label }}</span>{% endif %}{% endfor %}</div>
+            {% elif panel.platform == 'Nexus 3232' %}
+              <div class="port-image-overlay port-image-overlay-3232">{% for port in panel.ports %}{% if port.connected %}<span class="port-node-label" style="grid-column:{{ port.overlay_col }};grid-row:{{ port.overlay_row }}" title="Port {{ port.number }} · {{ port.connected.name }} · {{ port.connected.port }}">{{ port.label }}</span>{% endif %}{% endfor %}</div>
+            {% else %}
+              <div class="port-image-overlay port-image-overlay-9336">{% for port in panel.ports %}{% if port.connected %}<span class="port-node-label" style="grid-column:{{ port.overlay_col }};grid-row:{{ port.overlay_row }}" title="Port {{ port.number }} · {{ port.connected.name }} · {{ port.connected.port }}">{{ port.label }}</span>{% endif %}{% endfor %}</div>
+            {% endif %}
+          </div>
+        </div>
+        {% else %}
+        <div class="overflow-x-auto rounded-2xl bg-slate-900 p-4"><div class="switch-port-grid">{% for port in panel.ports %}<div class="switch-port flex flex-col items-center justify-center rounded-md px-1 py-1 text-center" style="background:{{ port.color }}" title="Port {{ port.number }}{% if port.connected %} · {{ port.connected.name }} / {{ port.connected.port }}{% elif port.is_isl %} · ISL{% endif %}"><span class="text-[11px] font-black">{{ port.number }}</span><span class="max-w-full truncate text-[11px] font-black">{{ port.label|default:'·' }}</span></div>{% endfor %}</div></div>
+        {% endif %}
+      </div>
+      {% endfor %}
+    </div>
+  </section>
+
+  {% if not is_storage %}<section class="mt-8 rounded-[2rem] bg-white p-5 shadow-sm sm:p-7"><h2 class="mb-6 text-xl font-black text-gray-900">Port Map</h2><div class="space-y-9">
+    {% for panel in port_panels %}<section data-port-map-member="{{ panel.member }}"><div class="mb-3 flex items-end justify-between"><div><p class="text-sm font-black text-slate-900">Switch #{{ panel.member }} · {{ panel.name }}</p><p class="mt-1 text-[12px] text-slate-400">{{ panel.model.model_name|default:'모델 미등록' }}</p></div><span class="rounded-full bg-slate-100 px-3 py-1 text-[11px] font-black text-slate-500">{{ panel.connections|length }} connections</span></div>
+      <div class="overflow-x-auto"><table class="min-w-[720px] w-full text-left text-sm"><thead class="border-b border-gray-100 text-[12px] font-black uppercase tracking-wider text-gray-400"><tr><th class="px-4 py-3">노드</th><th class="px-4 py-3">컨트롤러 포트</th><th class="px-4 py-3">연결 스위치 이름</th><th class="px-4 py-3">스위치 포트</th><th class="px-4 py-3">용도</th></tr></thead><tbody>
+        {% for row in panel.connections %}<tr class="border-b border-gray-50"><td class="px-4 py-4">{{ row.node_name }}</td><td class="px-4 py-4 font-mono font-bold text-[#0067c5]">{{ row.controller_port }}</td><td class="px-4 py-4 font-bold text-slate-700">{{ panel.name }}</td><td class="px-4 py-4 font-black">{{ row.switch_port }}</td><td class="px-4 py-4"><span class="rounded-full bg-cyan-50 px-3 py-1 text-[12px] font-black text-cyan-700">{{ connection_usage }}</span></td></tr>{% empty %}<tr><td colspan="5" class="px-4 py-10 text-center text-gray-400">등록된 물리 포트 연결이 없습니다.</td></tr>{% endfor %}
+        {% for port in isl_ports %}<tr class="border-b border-gray-50 bg-green-50/40"><td class="px-4 py-4 font-bold text-green-800">{{ panel.name }}</td><td class="px-4 py-4 font-mono font-black text-green-700">{{ port }}</td><td class="px-4 py-4 font-bold text-green-800">{{ panel.peer_name }}</td><td class="px-4 py-4 font-black text-green-700">{{ port }}</td><td class="px-4 py-4"><span class="rounded-full bg-green-100 px-3 py-1 text-[12px] font-black text-green-700">ISL</span></td></tr>{% endfor %}
+      </tbody></table></div>
+    </section>{% endfor %}
+  </div></section>{% endif %}
+
+</div>
+<script>
+function drawTopologyLines(canvas, clusterKey = canvas.dataset.activeCluster) {
+  const svg = canvas.querySelector('.topology-lines');
+  const box = canvas.getBoundingClientRect();
+  svg.innerHTML = '';
+  if (!clusterKey) return;
+  const clusterRow = canvas.querySelector(`[data-cluster-row="${CSS.escape(clusterKey)}"]`);
+  if (!clusterRow) return;
+  const createPath = (d, color, dashed = false, width = 3) => {
+    const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+    path.setAttribute('d', d);
+    path.setAttribute('fill', 'none');
+    path.setAttribute('stroke', color);
+    path.setAttribute('stroke-width', width);
+    path.setAttribute('stroke-linejoin', 'round');
+    path.setAttribute('stroke-linecap', 'round');
+    path.setAttribute('opacity', '.95');
+    if (dashed) path.setAttribute('stroke-dasharray', '7 5');
+    svg.appendChild(path);
+  };
+  ['1', '2'].forEach(member => {
+    const starts = [...canvas.querySelectorAll(`.switch-anchor[data-cluster="${CSS.escape(clusterKey)}"][data-member="${member}"]`)];
+    const pairs = starts.map(start => ({
+      start,
+      end: canvas.querySelector(`.node-anchor[data-link="${CSS.escape(start.dataset.link)}"]`),
+    })).filter(pair => pair.end);
+    if (!pairs.length) return;
+    const points = pairs.map(pair => {
+      const a = pair.start.getBoundingClientRect();
+      const b = pair.end.getBoundingClientRect();
+      return {
+        x1: a.left + a.width / 2 - box.left,
+        y1: a.bottom - box.top,
+        x2: b.left + b.width / 2 - box.left,
+        y2: b.top - box.top,
+      };
+    });
+    const storageTop = Math.min(...points.map(point => point.y2));
+    const railY = storageTop - (member === '1' ? 44 : 22);
+    const railStart = Math.min(...points.flatMap(point => [point.x1, point.x2])) - 8;
+    const railEnd = Math.max(...points.flatMap(point => [point.x1, point.x2])) + 8;
+    const color = clusterRow.dataset.color || '#0284c7';
+    const dashed = member === '2';
+    createPath(`M ${railStart} ${railY} H ${railEnd}`, color, dashed, 3.5);
+    points.forEach(point => {
+      createPath(`M ${point.x1} ${point.y1} V ${railY}`, color, dashed, 2.5);
+      createPath(`M ${point.x2} ${railY} V ${point.y2}`, color, dashed, 2.5);
+    });
+  });
+}
+
+function selectTopologyCluster(canvas, clusterKey) {
+  canvas.dataset.activeCluster = clusterKey;
+  canvas.querySelectorAll('[data-cluster-row]').forEach(row => {
+    const active = row.dataset.clusterRow === clusterKey;
+    row.classList.toggle('is-active', active);
+    row.classList.toggle('is-muted', !active);
+  });
+  canvas.querySelectorAll('.switch-anchor[data-cluster]').forEach(anchor => {
+    anchor.classList.toggle('is-muted', anchor.dataset.cluster !== clusterKey);
+  });
+  drawTopologyLines(canvas, clusterKey);
+}
+
+function initializeTopology() {
+  document.querySelectorAll('[data-topology]').forEach(canvas => {
+    const rows = [...canvas.querySelectorAll('[data-cluster-row]')];
+    if (!rows.length) return;
+    rows.forEach(row => {
+      const activate = () => selectTopologyCluster(canvas, row.dataset.clusterRow);
+      row.addEventListener('mouseenter', activate);
+      row.addEventListener('focusin', activate);
+      row.addEventListener('click', activate);
+    });
+    canvas.querySelectorAll('img').forEach(image => image.addEventListener('load', () => drawTopologyLines(canvas)));
+    selectTopologyCluster(canvas, rows[0].dataset.clusterRow);
+  });
+}
+
+window.addEventListener('load', initializeTopology);
+window.addEventListener('resize', () => document.querySelectorAll('[data-topology]').forEach(drawTopologyLines));
+</script>
+{% endblock %}

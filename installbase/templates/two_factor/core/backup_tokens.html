@@ -1,0 +1,13 @@
+{% extends "two_factor/_base_focus.html" %}
+{% block content %}
+<h1>백업 코드</h1>
+<p>휴대폰을 쓸 수 없을 때 OTP 대신 입력하는 일회용 코드입니다. 새로 만들면 이전 코드는 모두 못 쓰게 됩니다.</p>
+{% if device.token_set.count %}
+<ul class="codes">{% for token in device.token_set.all %}<li>{{ token.token }}</li>{% endfor %}</ul>
+<p>인쇄하거나 안전한 곳에 적어 두세요. 다른 사람에게 보여 주면 안 됩니다.</p>
+{% else %}
+<p>아직 백업 코드가 없습니다.</p>
+{% endif %}
+<form method="post">{% csrf_token %}<button type="submit">새 백업 코드 만들기</button></form>
+<a href="{% url 'dashboard' %}">Installbase로 돌아가기</a>
+{% endblock %}

@@ -1,0 +1,12 @@
+{% extends 'base.html' %}
+{% block content %}
+<div class="max-w-2xl mx-auto px-6 py-12">
+  <div class="mb-8"><h1 class="text-3xl font-black text-slate-900">{{ title }}</h1><p class="mt-2 text-sm text-slate-400">배송지 이름과 실제 배송 주소를 입력하세요.</p></div>
+  <form method="post" class="rounded-3xl border border-slate-100 bg-white p-8 shadow-sm space-y-6">{% csrf_token %}
+    {% if form.non_field_errors %}<div class="rounded-xl bg-red-50 p-4 text-sm font-bold text-red-700">{{ form.non_field_errors|join:', ' }}</div>{% endif %}
+    <div><label for="id_name" class="block mb-2 text-sm font-bold text-slate-700">배송지 이름 <span class="text-red-500">*</span></label><input id="id_name" name="name" maxlength="150" required value="{{ form.name.value|default:'' }}" placeholder="예: 본사 RMA 접수처" class="w-full rounded-2xl border border-slate-200 bg-slate-50 px-4 py-3.5 text-sm focus:ring-2 focus:ring-cyan-500">{% if form.name.errors %}<p class="mt-2 text-xs font-bold text-red-600">{{ form.name.errors|join:', ' }}</p>{% endif %}</div>
+    <div><label for="id_address" class="block mb-2 text-sm font-bold text-slate-700">배송 주소 <span class="text-red-500">*</span></label><textarea id="id_address" name="address" maxlength="500" required rows="4" placeholder="도로명 주소와 상세 주소" class="w-full rounded-2xl border border-slate-200 bg-slate-50 px-4 py-3.5 text-sm focus:ring-2 focus:ring-cyan-500">{{ form.address.value|default:'' }}</textarea>{% if form.address.errors %}<p class="mt-2 text-xs font-bold text-red-600">{{ form.address.errors|join:', ' }}</p>{% endif %}</div>
+    <div class="flex justify-end gap-3 pt-2"><a href="{% url 'rma_shipping_address_list' %}" class="rounded-xl bg-slate-100 px-6 py-3 text-sm font-bold text-slate-600">취소</a><button class="rounded-xl bg-cyan-600 px-6 py-3 text-sm font-black text-white">저장</button></div>
+  </form>
+</div>
+{% endblock %}

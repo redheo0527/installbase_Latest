@@ -1,0 +1,20 @@
+{% extends 'base.html' %}
+{% block content %}
+<div class="mx-auto max-w-[1350px] px-5 py-8">
+  <header class="mb-7"><p class="text-xs font-black uppercase tracking-[.2em] text-[#0067c5]">Unified Search</p><h1 class="mt-2 text-3xl font-black text-slate-900">통합 검색</h1><p class="mt-2 text-sm text-slate-500">노드·클러스터·시리얼·고객사·IDC·랙·스위치·케이스를 한 번에 찾습니다.</p></header>
+  <form class="mb-7 flex gap-2"><input autofocus name="q" value="{{ query }}" minlength="2" placeholder="검색어를 2자 이상 입력하세요" class="flex-1 rounded-2xl border border-slate-200 bg-white px-5 py-4 text-sm font-bold shadow-sm outline-none focus:border-cyan-400"><button class="rounded-2xl bg-slate-950 px-7 py-4 text-sm font-black text-white"><i class="fa-solid fa-magnifying-glass mr-2"></i>검색</button></form>
+  {% if query %}<p class="mb-5 text-sm font-bold text-slate-500">“{{ query }}” 검색 결과 {{ total_results }}건</p>{% endif %}
+  <div class="grid gap-5 lg:grid-cols-2">
+    {% for category, items in results.items %}{% if items %}<section class="rounded-3xl bg-white p-5 shadow-sm"><h2 class="mb-3 text-sm font-black uppercase tracking-wider text-[#0067c5]">{% if category == 'storages' %}스토리지{% elif category == 'switches' %}스위치{% elif category == 'racks' %}Rack{% elif category == 'idcs' %}IDC{% elif category == 'issues' %}Issue{% else %}RMA{% endif %} · {{ items|length }}</h2><div class="divide-y divide-slate-100">
+      {% for item in items %}
+      {% if category == 'storages' %}<a href="{% url 'installbase_detail' item.pk %}" class="block py-3 hover:text-[#0067c5]"><b>{{ item.cluster_name }}</b><span class="ml-2 text-xs text-slate-400">{{ item.node_name_1 }} · {{ item.serial_number_1 }} · {{ item.customer.name }}</span></a>
+      {% elif category == 'switches' %}<a href="{% url 'clusterswitch_connections' item.pk %}" class="block py-3 hover:text-[#0067c5]"><b>{{ item.switch_name_1|default:'Switch #1' }} / {{ item.switch_name_2|default:'Switch #2' }}</b><span class="ml-2 text-xs text-slate-400">{{ item.customer.name|default:'고객사 미지정' }}</span></a>
+      {% elif category == 'racks' %}<a href="{% url 'rack_detail' item.pk %}" class="block py-3 hover:text-[#0067c5]"><b>{{ item.space_number|default:item.name }}</b><span class="ml-2 text-xs text-slate-400">{{ item.customer.name }} · {{ item.idc_location.name|default:item.location }}</span></a>
+      {% elif category == 'idcs' %}<a href="{% url 'idc_location_list' %}?customer={{ item.customer_id }}&edit={{ item.pk }}" class="block py-3 hover:text-[#0067c5]"><b>{{ item.name }}</b><span class="ml-2 text-xs text-slate-400">{{ item.customer.name }} · {{ item.address }}</span></a>
+      {% elif category == 'issues' %}<a href="{% url 'issue_detail' item.pk %}" class="block py-3 hover:text-[#0067c5]"><b>{{ item.title }}</b><span class="ml-2 text-xs text-slate-400">{{ item.case_number|default:'케이스 없음' }}</span></a>{% else %}<a href="{% url 'rma_update' item.pk %}" class="block py-3 hover:text-[#0067c5]"><b>{{ item.rma_number }}</b><span class="ml-2 text-xs text-slate-400">{{ item.case_number.case_number|default:'케이스 없음' }}</span></a>{% endif %}
+      {% endfor %}
+    </div></section>{% endif %}{% endfor %}
+  </div>
+  {% if query and not total_results %}<div class="rounded-3xl border-2 border-dashed border-slate-200 py-16 text-center text-slate-400"><i class="fa-solid fa-magnifying-glass mb-3 block text-3xl"></i>검색 결과가 없습니다.</div>{% endif %}
+</div>
+{% endblock %}

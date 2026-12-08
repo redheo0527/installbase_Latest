@@ -1,0 +1,231 @@
+{% extends 'base.html' %}
+
+{% block content %}
+<div class="ib-page">
+    <section class="ib-phero">
+        <div class="tx">
+            <p class="crumb"><a href="{% url 'issue_list' %}">이슈</a> / 이슈 상세</p>
+            <h1>{{ issue.title }}</h1>
+            <p>{{ issue.target_cluster.cluster_name|default:"-" }}{% if issue.case_number %} · 케이스 {{ issue.case_number }}{% endif %}</p>
+        </div>
+        <div class="acts">
+            <a href="{% url 'issue_list' %}" class="ib-btn">목록으로</a>
+            <a href="{% url 'issue_update' issue.pk %}" class="ib-btn primary">수정</a>
+        </div>
+    </section>
+
+    <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+        <div class="lg:col-span-2 space-y-6">
+            <!-- 이슈 기본 정보 -->
+            <div class="ib-card visible p-6 sm:p-8">
+                <h3 class="text-xl font-bold text-gray-800 mb-6">이슈 정보</h3>
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                    <div>
+                        <p class="text-xs font-bold text-gray-400 uppercase mb-2">대상 클러스터</p>
+                        <p class="text-lg font-semibold text-gray-800">{{ issue.target_cluster.cluster_name|default:"-" }}</p>
+                    </div>
+                    <div>
+                        <p class="text-xs font-bold text-gray-400 uppercase mb-2">대상 노드</p>
+                        <div class="text-lg font-semibold text-gray-800">
+                            {% if issue.target_node %}
+                                {% if issue.target_node_number == 1 and issue.target_node.node_name_1 %}
+                                <div>{{ issue.target_node.node_name_1 }}</div>
+                                {% elif issue.target_node_number == 2 and issue.target_node.node_name_2 %}
+                                <div>{{ issue.target_node.node_name_2 }}</div>
+                                {% else %}
+                                <div class="flex flex-col gap-1">
+                                    {% if issue.target_node.node_name_1 %}
+                                    <div>{{ issue.target_node.node_name_1 }}</div>
+                                    {% endif %}
+                                    {% if issue.target_node.node_name_2 %}
+                                    <div>{{ issue.target_node.node_name_2 }}</div>
+                                    {% endif %}
+                                </div>
+                                {% endif %}
+                            {% else %}
+                                -
+                            {% endif %}
+                        </div>
+                    </div>
+                    <div>
+                        <p class="text-xs font-bold text-gray-400 uppercase mb-2">이슈 타입</p>
+                        <span class="ib-pill">
+                            {{ issue.get_issue_type_display }}
+                        </span>
+                    </div>
+                    <div>
+                        <p class="text-xs font-bold text-gray-400 uppercase mb-2">진행 상태</p>
+                        {% if issue.status == '진행중' %}
+                        <span class="ib-pill warn">진행중</span>
+                        {% elif issue.status == '종료' %}
+                        <span class="ib-pill">종료</span>
+                        {% else %}
+                        <span class="ib-pill">{{ issue.status }}</span>
+                        {% endif %}
+                    </div>
+                    <div>
+                        <p class="text-xs font-bold text-gray-400 uppercase mb-2">이슈 발생일</p>
+                        <p class="text-lg font-semibold text-gray-800">{{ issue.issue_date|date:"Y-m-d" }}</p>
+                    </div>
+                    <div>
+                        <p class="text-xs font-bold text-gray-400 uppercase mb-2">이슈 종료일</p>
+                        <p class="text-lg font-semibold text-gray-800">{{ issue.end_date|date:"Y-m-d"|default:"-" }}</p>
+                    </div>
+                    <div>
+                        <p class="text-xs font-bold text-gray-400 uppercase mb-2">케이스 번호</p>
+                        <p class="text-lg font-semibold text-gray-800 font-mono">{{ issue.case_number|default:"-" }}</p>
+                    </div>
+                    <div>
+                        <p class="text-xs font-bold text-gray-400 uppercase mb-2">이슈 진행자</p>
+                        <div class="flex items-center gap-3">
+                            {% if issue.assigned_engineer %}
+                                {% with engineer_profile=issue.assigned_engineer.profile|default:None %}
+                                {% if engineer_profile %}
+                                    {% with rank_data=engineer_profile.get_rank_data %}
+                                    <div class="avatar-container relative">
+                                        {% if engineer_profile.avatar_seed %}
+                                            <img src="/avatar/?seed={{ engineer_profile.avatar_seed }}" 
+                                                 alt="Avatar" 
+                                                 class="w-10 h-10 rounded-xl border-2 transition-all shadow-md relative z-10"
+                                                 style="border-color: {{ rank_data.border_color }};">
+                                        {% else %}
+                                            <img src="/avatar/?seed={{ issue.assigned_engineer.username }}" 
+                                                 alt="Avatar" 
+                                                 class="w-10 h-10 rounded-xl border-2 transition-all shadow-md relative z-10"
+                                                 style="border-color: {{ rank_data.border_color }};">
+                                        {% endif %}
+                                        {% if rank_data.glow_opacity != '0' %}
+                                        <div class="avatar-glow {{ rank_data.glow_color }} {{ rank_data.animation }}"
+                                             style="opacity: 0.{{ rank_data.glow_opacity }}; filter: blur(5px);"></div>
+                                        {% endif %}
+                                        {% if rank_data.badge %}
+                                        <div class="avatar-badge text-[10px]">{{ rank_data.badge }}</div>
+                                        {% endif %}
+                                    </div>
+                                    {% endwith %}
+                                {% else %}
+                                    <img src="/avatar/?seed={{ issue.assigned_engineer.username }}" 
+                                         alt="Avatar" 
+                                         class="w-10 h-10 rounded-xl border-2 border-gray-200 transition-all shadow-md">
+                                {% endif %}
+                                {% endwith %}
+                                <p class="text-lg font-semibold text-gray-800">
+                                    {{ issue.assigned_engineer.last_name }}{{ issue.assigned_engineer.first_name|default:issue.assigned_engineer.username }}
+                                </p>
+                            {% else %}
+                                <p class="text-lg font-semibold text-gray-800">-</p>
+                            {% endif %}
+                        </div>
+                    </div>
+                </div>
+                
+                <div class="mt-6">
+                    <p class="text-xs font-bold text-gray-400 uppercase mb-2">이슈 내용</p>
+                    <div class="ib-inner p-4 text-gray-700 whitespace-pre-wrap">{{ issue.content }}</div>
+                </div>
+            </div>
+            
+            <!-- RMA 섹션 -->
+            <div class="ib-card visible p-6 sm:p-8">
+                <div class="flex justify-between items-center mb-6">
+                    <h3 class="text-xl font-bold text-gray-800">RMA 정보</h3>
+                    <a href="{% url 'rma_create' %}?case_number={{ issue.pk }}" 
+                       class="ib-btn primary">
+                        <i class="fa-solid fa-plus mr-2"></i>RMA 등록
+                    </a>
+                </div>
+                
+                {% if rmas %}
+                <div class="space-y-4">
+                    {% for rma in rmas %}
+                    <div class="ib-inner p-5 sm:p-6">
+                        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                            <div>
+                                <p class="text-xs font-bold text-gray-400 uppercase mb-1">RMA 번호</p>
+                                <p class="text-lg font-semibold text-gray-800 font-mono">{{ rma.rma_number }}</p>
+                            </div>
+                            <div>
+                                <p class="text-xs font-bold text-gray-400 uppercase mb-1">파트 넘버</p>
+                                <p class="text-lg font-semibold text-gray-800 font-mono">{{ rma.part.part_number }}</p>
+                            </div>
+                            <div>
+                                <p class="text-xs font-bold text-gray-400 uppercase mb-1">파트 수량</p>
+                                <p class="text-lg font-semibold text-gray-800">{{ rma.part_quantity }}</p>
+                            </div>
+                            <div>
+                                <p class="text-xs font-bold text-gray-400 uppercase mb-1">반납 필요 여부</p>
+                                {% if rma.return_required == 'required' %}
+                                <span class="ib-pill warn">반납 필요</span>
+                                {% else %}
+                                <span class="ib-pill">반납 불필요</span>
+                                {% endif %}
+                            </div>
+                            <div>
+                                <p class="text-xs font-bold text-gray-400 uppercase mb-1">배송 지역</p>
+                                <p class="text-sm font-semibold text-gray-800">{{ rma.delivery_region }}</p>
+                            </div>
+                            <div>
+                                <p class="text-xs font-bold text-gray-400 uppercase mb-1">배송 일자</p>
+                                <p class="text-sm font-semibold text-gray-800">{{ rma.delivery_date|date:"Y-m-d"|default:"-" }}</p>
+                            </div>
+                            <div>
+                                <p class="text-xs font-bold text-gray-400 uppercase mb-1">반납 지역</p>
+                                <p class="text-sm font-semibold text-gray-800">{{ rma.return_region|default:"-" }}</p>
+                                {% if rma.return_address %}<p class="mt-1 text-xs text-gray-500">{{ rma.return_address }}</p>{% endif %}
+                            </div>
+                            <div>
+                                <p class="text-xs font-bold text-gray-400 uppercase mb-1">반납 일자</p>
+                                <p class="text-sm font-semibold text-gray-800">{{ rma.return_date|date:"Y-m-d"|default:"-" }}</p>
+                            </div>
+                            <div>
+                                <p class="text-xs font-bold text-gray-400 uppercase mb-1">지연 배송 여부</p>
+                                {% if rma.is_delayed == 'delayed' %}
+                                <span class="ib-pill neg">지연배송</span>
+                                {% elif rma.is_delayed == 'normal' %}
+                                <span class="ib-pill pos">정상배송</span>
+                                {% else %}
+                                <span class="ib-pill">배송 미완료</span>
+                                {% endif %}
+                            </div>
+                            <div>
+                                <p class="text-xs font-bold text-gray-400 uppercase mb-1">반납 여부</p>
+                                {% if rma.return_status == 'returned' %}
+                                <span class="ib-pill pos">반납</span>
+                                {% else %}
+                                <span class="ib-pill">미반납</span>
+                                {% endif %}
+                            </div>
+                        </div>
+                    </div>
+                    {% endfor %}
+                </div>
+                {% else %}
+                <div class="text-center py-12 text-gray-400">
+                    <i class="fa-solid fa-box text-4xl mb-4 block"></i>
+                    <p>등록된 RMA가 없습니다.</p>
+                </div>
+                {% endif %}
+            </div>
+        </div>
+        
+        <div class="space-y-6">
+            <!-- 빠른 액션 -->
+            <div class="ib-card visible p-6">
+                <h4 class="text-lg font-bold text-gray-800 mb-4">빠른 액션</h4>
+                <div class="space-y-3">
+                    <a href="{% url 'rma_create' %}?case_number={{ issue.pk }}" 
+                       class="ib-btn primary w-full">
+                        <i class="fa-solid fa-plus mr-2"></i>RMA 등록
+                    </a>
+                    {% if issue.target_node %}
+                    <a href="{% url 'installbase_detail' issue.target_node.pk %}" 
+                       class="ib-btn w-full">
+                        <i class="fa-solid fa-server mr-2"></i>노드 상세 보기
+                    </a>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

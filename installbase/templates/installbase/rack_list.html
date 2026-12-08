@@ -1,0 +1,106 @@
+{% extends 'base.html' %}
+{% block content %}
+<style>
+.rk-bar{display:flex;flex-wrap:wrap;align-items:center;gap:10px}.rk-bar .ib-search{flex:1 1 280px;width:auto;border:1px solid var(--ib-line-2);background:var(--ib-panel);color:var(--ib-muted)}.rk-bar .ib-search input{color:var(--ib-text)}.rk-chips{display:flex;flex-wrap:wrap;gap:8px}.rk-total{margin-left:auto;font-size:13px;color:var(--ib-muted)}
+.rk-body{display:grid;grid-template-columns:250px minmax(0,1fr);min-width:0;gap:16px;align-items:start}.rk-nav{position:sticky;top:16px;max-height:calc(100vh - 32px);overflow:auto;padding:8px}.rk-nav h2{padding:6px 10px 8px;font-size:12px;color:var(--ib-faint)}
+.rk-nav button{display:flex;width:100%;align-items:center;justify-content:space-between;gap:8px;padding:8px 10px;border-radius:8px;text-align:left;font-size:13px;color:var(--ib-text)}.rk-nav button:hover{background:var(--ib-panel-2)}.rk-nav button[hidden],.rk-nav-cust[hidden],.rk-table tr[hidden]{display:none}.rk-nav-cust{padding:12px 10px 4px;font-size:12px;font-weight:600;color:var(--ib-muted)}.rk-nav-cust:first-child{padding-top:0}.rk-nav button span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.rk-nav button small{flex:none;font-size:12px;color:var(--ib-muted)}
+.rk-list,.rk-cust{display:flex;flex-direction:column;gap:16px;min-width:0}.rk-list{gap:28px}.rk-cust[hidden]{display:none}
+.rk-cust-head{display:flex;align-items:center;gap:12px}.rk-cust-head h2{font-size:18px;font-weight:700;color:var(--ib-text)}.rk-cust-head em{font-size:13px;font-style:normal;color:var(--ib-muted)}
+.rk-logo{display:grid;flex:none;width:96px;height:44px;place-items:center;border:1px solid var(--ib-line);border-radius:10px;background:var(--ib-panel);overflow:hidden}.rk-logo img{width:100%;height:100%;padding:6px 10px;object-fit:contain}.rk-logo b{color:var(--ib-blue);font-size:18px}
+.rk-chip-logo{height:18px;max-width:44px;object-fit:contain;border-radius:3px;background:#fff}.rk-idc{scroll-margin-top:16px}.rk-idc-ic{margin-right:7px;color:var(--ib-faint);font-size:.9em}.rk-idc .ib-card-head{flex-wrap:wrap;gap:4px 12px}.rk-idc .ib-card-head p{font-size:12px;color:var(--ib-muted)}.rk-scroll{overflow-x:auto}
+.rk-table{table-layout:fixed}.rk-table th:nth-child(1){width:30%}.rk-table th:nth-child(2){width:28%}.rk-table th:nth-child(3){width:17%}.rk-table th:nth-child(4){width:9%}.rk-table th:nth-child(5){width:8%}.rk-table th:nth-child(6){width:110px}
+.rk-table td{height:52px;padding-top:8px;padding-bottom:8px}.rk-table td.svc{font-weight:600}.rk-table td.svc.none{font-weight:400;color:var(--ib-muted)}.rk-table .sub{display:block;margin-top:2px;font-size:12px;font-weight:400;color:var(--ib-muted)}.rk-table tbody tr[data-href]:hover{background:var(--ib-panel-2)}.rk-table .go{color:var(--ib-blue);font-size:13px;font-weight:600;white-space:nowrap}
+@media(max-width:900px){.rk-body{grid-template-columns:1fr}.rk-nav{position:static;max-height:none}.rk-nav div{display:flex;gap:6px;overflow-x:auto}.rk-nav button{width:auto;flex:none;border:1px solid var(--ib-line);white-space:nowrap}.rk-nav h2,.rk-nav .rk-nav-cust{display:none}.rk-total{margin-left:0}}
+@media(max-width:640px){.rk-table thead{display:none}.rk-table,.rk-table tbody{display:block}.rk-table tr{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 12px;padding:12px 16px;border-top:1px solid var(--ib-line)}.rk-table td{height:auto;padding:0!important;border:0}.rk-table td.svc{grid-column:1/-1}.rk-table td.num{text-align:left}.rk-table td:nth-child(4),.rk-table td:nth-child(5){color:var(--ib-muted);font-size:13px}.rk-table td:last-child{grid-row:1;grid-column:2;text-align:right}.rk-table td.svc{grid-column:1}}
+</style>
+<div class="ib-page ib-stack">
+  <section class="ib-phero"><div class="tx"><h1 >Rack 구성도</h1><p >고객사·데이터센터별 Rack 구성도를 한 화면에서 찾아 조회합니다.</p></div><img class="art" src="/media/ui/img/product/AFX_2K.png" alt=""><div class="acts"><a href="{% url 'rack_list' %}{% if not show_archived %}?status=archived{% endif %}" class="ib-btn">{% if show_archived %}활성 Rack{% else %}보관함{% endif %}</a>{% if not show_archived %}<a href="{% url 'rack_create' %}" class="ib-btn primary"><i class="fa-solid fa-plus" aria-hidden="true"></i> Rack 생성</a>{% endif %}</div></section>
+  {% if messages %}{% for message in messages %}<div class="rounded-lg bg-blue-50 p-3 text-sm text-blue-800">{{ message }}</div>{% endfor %}{% endif %}
+  {% if show_archived %}
+  <section class="grid gap-4 md:grid-cols-2 xl:grid-cols-3">{% for group in rack_groups %}<article class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm"><p class="text-xs font-bold text-slate-400">{{ group.rack.customer.name }} · {{ group.rack.idc_location.name|default:group.rack.location }}</p><h2 class="mt-2 text-xl font-black">{{ group.service_name }}</h2><p class="mt-1 text-xs font-bold text-slate-500">Rack {{ group.title }}</p><p class="mt-2 text-sm text-slate-500">Rack {{ group.members|length }}대 · 배치 {{ group.placement_count }}대</p><div class="mt-4 grid grid-cols-2 gap-2"><form method="post" action="{% url 'rack_restore' group.rack.pk %}">{% csrf_token %}<button class="w-full rounded-xl bg-emerald-50 px-3 py-3 text-sm font-black text-emerald-700 hover:bg-emerald-100"><i class="fa-solid fa-rotate-left mr-2"></i>구성도 복구</button></form><form method="post" action="{% url 'rack_permanent_delete' group.rack.pk %}" onsubmit="return confirm('이 Rack 구성도를 완전히 삭제할까요? 보관된 배치 정보도 삭제되며 복구할 수 없습니다.')">{% csrf_token %}<input type="hidden" name="confirmation" value="permanent"><button class="w-full rounded-xl bg-rose-50 px-3 py-3 text-sm font-black text-rose-700 hover:bg-rose-100"><i class="fa-solid fa-trash-can mr-2"></i>완전 삭제</button></form></div></article>{% empty %}<div class="col-span-full rounded-xl border border-dashed border-slate-300 bg-white p-12 text-center text-slate-500">보관된 Rack이 없습니다.</div>{% endfor %}</section>
+  {% elif customer_groups %}
+  <div id="rackExplorer" class="ib-stack">
+    <div class="rk-bar">
+      <label class="ib-search"><i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i><input id="rackSearch" type="search" placeholder="서비스명, Rack 번호, 데이터센터, 층으로 검색" aria-label="Rack 구성도 검색"></label>
+      <div class="rk-chips" role="group" aria-label="고객사"><button type="button" class="ib-chip" data-customer-filter="" aria-pressed="true">전체</button>{% for customer_group in customer_groups %}<button type="button" class="ib-chip" data-customer-filter="{{ customer_group.customer.pk }}" aria-pressed="false">{% if customer_group.customer.logo %}<img class="rk-chip-logo" src="{{ customer_group.customer.logo.url }}" alt="">{% endif %}{{ customer_group.customer.name }}</button>{% endfor %}</div>
+      <span class="rk-total" aria-live="polite">구성도 <b id="rackCount">{{ rack_groups|length }}</b>개</span>
+    </div>
+    <div class="rk-body">
+      <nav class="ib-card rk-nav" aria-label="데이터센터 바로가기"><h2>데이터센터</h2><div>{% for customer_group in customer_groups %}<p class="rk-nav-cust" data-nav-customer="{{ customer_group.customer.pk }}">{{ customer_group.customer.name }}</p>{% for idc_group in customer_group.idcs %}<button type="button" data-jump="rk-{{ customer_group.customer.pk }}-{{ idc_group.key }}" data-nav-of="{{ customer_group.customer.pk }}" title="{{ customer_group.customer.name }} · {{ idc_group.name }}"><span><i class="fa-solid fa-building rk-idc-ic" aria-hidden="true"></i>{{ idc_group.name }}</span><small data-nav-count>{{ idc_group.rack_groups|length }}</small></button>{% endfor %}{% endfor %}</div></nav>
+      <div class="rk-list">
+        {% for customer_group in customer_groups %}<div class="rk-cust" data-customer-block>
+        <div class="rk-cust-head"><span class="rk-logo">{% if customer_group.customer.logo %}<img src="{{ customer_group.customer.logo.url }}" alt="{{ customer_group.customer.name }} 로고" loading="lazy">{% else %}<b aria-hidden="true">{{ customer_group.customer.name|slice:':1' }}</b>{% endif %}</span><h2>{{ customer_group.customer.name }}</h2><em data-customer-count></em></div>
+        {% for idc_group in customer_group.idcs %}
+        <section class="ib-card rk-idc" id="rk-{{ customer_group.customer.pk }}-{{ idc_group.key }}" data-idc-section data-customer="{{ customer_group.customer.pk }}">
+          <div class="ib-card-head"><div><h2><i class="fa-solid fa-building rk-idc-ic" aria-hidden="true"></i>{{ idc_group.name }}<em data-section-count>{{ idc_group.rack_groups|length }}개</em></h2><p>{{ customer_group.customer.name }}{% if idc_group.address %} · {{ idc_group.address }}{% endif %}</p></div></div>
+          <div class="rk-scroll"><table class="ib-table rk-table">
+            <thead><tr><th scope="col">서비스</th><th scope="col">Rack</th><th scope="col">층 · 유형</th><th scope="col" class="num">높이</th><th scope="col" class="num">배치 장비</th><th scope="col"><span class="sr-only">조회</span></th></tr></thead>
+            <tbody>{% for service_group in idc_group.services %}{% for group in service_group.rack_groups %}{% with rack=group.rack %}
+              <tr data-href="{% url 'rack_detail' rack.pk %}" data-rack-card="{{ rack.pk }}" data-search="{{ group.service_name }} {{ group.title }} {{ idc_group.name }} {{ customer_group.customer.name }}{% for member in group.members %} {{ member.floor }}{% endfor %}">
+                <td class="svc{% if group.service_name == '서비스 미지정' %} none{% endif %}">{{ group.service_name }}</td>
+                <td class="rk">{{ group.title }}{% if group.is_multi %} <span class="ib-pill">멀티랙 {{ group.members|length }}대</span>{% endif %}</td>
+                <td>{{ rack.floor|default:'층수 미입력' }} · {{ rack.get_rack_type_display }}</td>
+                <td class="num">{{ group.height_label }}</td>
+                <td class="num">{{ group.placement_count }}대</td>
+                <td class="num"><a class="go" href="{% url 'rack_detail' rack.pk %}">구성도 조회</a></td>
+              </tr>
+            {% endwith %}{% endfor %}{% endfor %}</tbody>
+          </table></div>
+        </section>
+        {% endfor %}</div>{% endfor %}
+        <div id="rackEmpty" class="ib-card ib-empty" hidden>검색된 Rack 구성도가 없습니다.</div>
+      </div>
+    </div>
+  </div>
+  {% else %}<div class="rounded-xl border border-dashed border-slate-300 bg-white p-12 text-center text-slate-500">등록된 Rack이 없습니다. <a href="{% url 'rack_create' %}" class="font-bold text-blue-700 underline">Rack 생성</a></div>{% endif %}
+</div>
+{% if customer_groups and not show_archived %}<script>
+(() => {
+  const root = document.getElementById('rackExplorer'), search = document.getElementById('rackSearch');
+  const chips = [...root.querySelectorAll('[data-customer-filter]')], sections = [...root.querySelectorAll('[data-idc-section]')];
+  const navs = new Map([...root.querySelectorAll('[data-jump]')].map(button => [button.dataset.jump, button]));
+  const params = new URLSearchParams(location.search);
+  let customer = params.get('customer') || '';
+  search.value = params.get('q') || '';
+  const apply = () => {
+    const words = search.value.trim().toLowerCase().split(/\s+/).filter(Boolean);
+    let total = 0;
+    sections.forEach(section => {
+      let shown = 0;
+      const customerMatch = !customer || section.dataset.customer === customer;
+      section.querySelectorAll('tr[data-search]').forEach(row => {
+        const text = row.dataset.search.toLowerCase();
+        row.hidden = !(customerMatch && words.every(word => text.includes(word)));
+        shown += !row.hidden;
+      });
+      section.hidden = !shown;
+      section.querySelector('[data-section-count]').textContent = `${shown}개`;
+      const nav = navs.get(section.id);
+      nav.hidden = !shown;
+      nav.querySelector('[data-nav-count]').textContent = shown;
+      total += shown;
+    });
+    root.querySelectorAll('[data-nav-customer]').forEach(label => {
+      label.hidden = ![...root.querySelectorAll(`[data-nav-of="${label.dataset.navCustomer}"]`)].some(button => !button.hidden);
+    });
+    root.querySelectorAll('[data-customer-block]').forEach(block => {
+      const shown = [...block.querySelectorAll('tr[data-search]')].filter(row => !row.hidden).length;
+      block.hidden = !shown;
+      block.querySelector('[data-customer-count]').textContent = `구성도 ${shown}개`;
+    });
+    chips.forEach(chip => chip.setAttribute('aria-pressed', String(chip.dataset.customerFilter === customer)));
+    document.getElementById('rackCount').textContent = total;
+    document.getElementById('rackEmpty').hidden = total > 0;
+    // 상세 화면에서 뒤로 와도 고른 고객사·검색어가 남도록 주소에 적어 둔다
+    const next = new URLSearchParams();
+    if (customer) next.set('customer', customer);
+    if (search.value.trim()) next.set('q', search.value.trim());
+    history.replaceState(null, '', next.toString() ? `?${next}` : location.pathname);
+  };
+  chips.forEach(chip => chip.addEventListener('click', () => { customer = chip.dataset.customerFilter; apply(); }));
+  search.addEventListener('input', apply);
+  navs.forEach((button, id) => button.addEventListener('click', () => document.getElementById(id).scrollIntoView({behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start'})));
+  apply();
+})();
+</script>{% endif %}
+{% endblock %}

@@ -1,0 +1,46 @@
+{% extends 'base.html' %}
+{% block title %}정기점검 리포트 조회{% endblock %}
+{% block content %}
+<style>
+    .rv-meta { display: flex; flex-wrap: wrap; gap: 6px 14px; margin-top: 6px; font-size: 14px; color: rgba(255, 255, 255, .82); }
+    .rv-chip { display: inline-flex; align-items: center; height: 24px; padding: 0 10px; border-radius: 12px; font-size: 12.5px; font-weight: 600; background: rgba(255, 255, 255, .16); color: #fff; }
+    .rv-chip.on { background: #0a7a53; }
+    .rv-note { margin: 0 0 10px; font-size: 13px; color: var(--ib-muted); }
+    #rvFrame { display: block; width: 100%; min-height: 70vh; border: 0; border-radius: 12px; background: #d6dbe2; }
+</style>
+<div class="ib-page">
+    <section class="ib-phero">
+        <div class="tx">
+            <h1>{{ insp.title|default:"(제목 없음)" }}</h1>
+            <div class="rv-meta">
+                <span class="rv-chip{% if signed %} on{% endif %}">{{ insp.get_status_display }}</span>
+                {% if insp.doc_no %}<span>{{ insp.doc_no }}</span>{% endif %}
+                {% if period %}<span>{{ period }}</span>{% endif %}
+                {% if insp.inspected_at %}<span>점검일 {{ insp.inspected_at|date:"Y.m.d" }}</span>{% endif %}
+                {% if signed %}<span>서명본 수령 {{ insp.signed_received_at|date:"Y.m.d" }}</span>{% endif %}
+            </div>
+        </div>
+        <div class="acts">
+            <a class="ib-btn" href="{% url 'inspection_home' %}">목록으로</a>
+            {% if editable %}<a class="ib-btn" href="{% url 'inspection_edit' insp.pk %}">리포트 수정</a>{% endif %}
+            {% if signed %}<a class="ib-btn" href="{% url 'inspection_signed_file' insp.pk %}" target="_blank" rel="noopener">서명본 원본</a>{% endif %}
+            {% if signed %}<form method="post" action="{% url 'inspection_signed_delete' insp.pk %}" id="rvDel" style="margin:0">{% csrf_token %}<button type="submit" class="ib-btn danger">서명본 삭제</button></form>{% endif %}
+            {% if pdf_ready %}<a class="ib-btn primary" id="rvDl" href="{% url 'inspection_download' insp.pk %}">내려받기 (PDF)</a>
+            {% else %}<button type="button" class="ib-btn primary" disabled title="서버에 PDF 프로그램을 설치하면 쓸 수 있습니다">내려받기 (PDF)</button>{% endif %}
+        </div>
+    </section>
+    <p class="rv-note">{% if signed %}서명본을 받은 리포트라 고칠 수 없습니다. 내려받으면 첫 장(표지)이 서명본 스캔으로 바뀝니다.{% else %}서명본을 받기 전까지는 '리포트 수정'으로 고칠 수 있습니다.{% endif %}</p>
+    <iframe id="rvFrame" title="리포트" src="{% url 'inspection_preview' insp.pk %}?embed=1"></iframe>
+</div>
+<script>
+(() => {
+    const f = document.getElementById('rvFrame');
+    const fit = () => { try { f.style.height = f.contentDocument.documentElement.scrollHeight + 'px'; } catch (_) {} };
+    f.addEventListener('load', () => { fit(); setTimeout(fit, 400); });
+    const del = document.getElementById('rvDel');
+    del && del.addEventListener('submit', (e) => { if (!confirm('서명본을 삭제할까요?\n서버에 올린 스캔 파일이 지워지고, 리포트는 점검완료 상태로 돌아가 다시 고칠 수 있습니다.')) e.preventDefault(); });
+    const dl = document.getElementById('rvDl');  // PDF를 만드는 데 10초쯤 걸린다
+    dl && dl.addEventListener('click', () => { dl.textContent = 'PDF 만드는 중… (10초쯤)'; setTimeout(() => { dl.textContent = '내려받기 (PDF)'; }, 12000); });
+})();
+</script>
+{% endblock %}

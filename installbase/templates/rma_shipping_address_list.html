@@ -1,0 +1,17 @@
+{% extends 'base.html' %}
+{% block content %}
+<div class="max-w-7xl mx-auto px-6 py-10">
+  <div class="flex flex-col md:flex-row md:items-end md:justify-between gap-4 mb-8">
+    <div><h1 class="text-3xl font-black text-slate-900 flex items-center gap-3"><i class="fa-solid fa-truck-fast text-cyan-500"></i>RMA 배송주소 관리</h1><p class="mt-2 text-sm font-medium text-slate-400">RMA 발송에 사용하는 별도 배송지를 관리합니다. IDC 주소는 RMA 등록 화면에서 함께 표시됩니다.</p></div>
+    <a href="{% url 'rma_shipping_address_create' %}" class="inline-flex items-center justify-center gap-2 rounded-2xl bg-cyan-600 px-5 py-3 text-sm font-black text-white shadow-lg shadow-cyan-100 hover:bg-cyan-700"><i class="fa-solid fa-plus"></i>신규 주소 등록</a>
+  </div>
+  {% if messages %}<div class="space-y-2 mb-6">{% for message in messages %}<div class="rounded-xl bg-emerald-50 px-4 py-3 text-sm font-bold text-emerald-700">{{ message }}</div>{% endfor %}</div>{% endif %}
+  <div class="rounded-3xl border border-slate-100 bg-white shadow-sm overflow-hidden">
+    <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 border-b border-slate-100 p-6">
+      <div><h2 class="font-black text-slate-800">등록된 RMA 배송지</h2><p class="text-xs text-slate-400 mt-1">총 {{ addresses|length }}개</p></div>
+      <form method="get" class="flex gap-2"><input name="q" value="{{ query }}" placeholder="이름 또는 주소 검색" class="w-64 rounded-xl border border-slate-200 px-4 py-2.5 text-sm"><button class="rounded-xl bg-slate-800 px-4 py-2.5 text-sm font-bold text-white">검색</button></form>
+    </div>
+    {% if addresses %}<div class="overflow-x-auto"><table class="w-full text-left text-sm"><thead class="bg-slate-50 text-slate-500"><tr><th class="px-6 py-4">배송지 이름</th><th class="px-6 py-4">배송 주소</th><th class="px-6 py-4 text-right">관리</th></tr></thead><tbody class="divide-y divide-slate-100">{% for item in addresses %}<tr class="hover:bg-slate-50"><td class="px-6 py-5 font-black text-slate-800">{{ item.name }}</td><td class="px-6 py-5 text-slate-600">{{ item.address }}</td><td class="px-6 py-5"><div class="flex justify-end gap-2"><a href="{% url 'rma_shipping_address_update' item.pk %}" class="rounded-xl bg-blue-50 px-3 py-2 font-bold text-blue-700"><i class="fa-solid fa-pen-to-square mr-1"></i>수정</a><form method="post" action="{% url 'rma_shipping_address_delete' item.pk %}" onsubmit="return confirm('이 배송주소를 삭제하시겠습니까? 기존 RMA 배송 기록은 유지됩니다.');">{% csrf_token %}<button class="rounded-xl bg-red-50 px-3 py-2 font-bold text-red-700"><i class="fa-solid fa-trash-can mr-1"></i>삭제</button></form></div></td></tr>{% endfor %}</tbody></table></div>{% else %}<div class="py-20 text-center text-slate-400"><i class="fa-solid fa-location-dot text-4xl mb-4"></i><p class="font-bold">등록된 RMA 배송주소가 없습니다.</p></div>{% endif %}
+  </div>
+</div>
+{% endblock %}

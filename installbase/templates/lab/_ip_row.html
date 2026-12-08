@@ -1,0 +1,9 @@
+{# 장비 등록 화면의 접속 IP 한 줄 #}
+<div class="ld-ip-row">
+  <label class="lc-field"><span class="lc-label">역할</span>{{ r.label }}</label>
+  <label class="lc-field"><span class="lc-label">IP</span>{{ r.ip }}</label>
+  <label class="ld-check">{{ r.ssh }}<span>SSH</span></label>
+  <label class="ld-check">{{ r.web }}<span>웹</span></label>
+  <button type="button" class="lb-btn ld-ip-del" data-ip-remove aria-label="이 줄 삭제" title="이 줄 삭제"><svg aria-hidden="true" width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="2"><path d="M2.5 2.5l7 7M9.5 2.5l-7 7"/></svg></button>
+  {% if r.errors %}<p class="lc-err ld-ip-err" role="alert">{% for f in r %}{% for e in f.errors %}{{ f.label }}: {{ e }} {% endfor %}{% endfor %}{% for e in r.non_field_errors %}{{ e }} {% endfor %}</p>{% endif %}
+</div>

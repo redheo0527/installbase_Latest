@@ -1,0 +1,161 @@
+{% extends 'base.html' %}
+{% load aiq_format %}
+
+{% block content %}
+<link rel="stylesheet" href="/media/ui/aiq.css?v=3">
+<div class="ib-page">
+    <section class="ib-phero ib-clhero">
+        <div class="tx">
+            <span class="aiq-logo"><img src="/media/ui/img/brand/active-iq.png" alt="Active IQ"></span>
+            <h1>{% if cluster_obj %}{{ cluster_obj.display_name|default:cluster_obj.cluster_name }}{% else %}{{ cluster_name }}{% endif %}</h1>
+            {% if cluster_obj.synced_at %}<p>마지막 동기화 {{ cluster_obj.synced_at|date:"Y.m.d H:i" }}</p>{% endif %}
+        </div>
+        <div class="acts">
+            {% if installbase_pk %}
+            <a class="ib-btn" href="{% url 'installbase_detail' installbase_pk %}">장비 상세</a>
+            <form method="post" action="{% url 'active_iq_cluster_view_update' %}">
+                {% csrf_token %}
+                <input type="hidden" name="installbase" value="{{ installbase_pk }}">
+                <button type="submit" class="ib-btn primary">Active IQ 동기화</button>
+            </form>
+            {% else %}
+            <a class="ib-btn" href="{% url 'installbase_list' %}">스토리지 목록</a>
+            {% endif %}
+        </div>
+        {% if cluster_obj %}
+        <dl class="ib-facts">
+            <div><dt>ONTAP</dt><dd>{{ cluster_obj.os_version|default:"—" }}</dd></div>
+            <div><dt>관리 IP</dt><dd>{{ cluster_obj.management_ip_address|default:"—" }}</dd></div>
+            <div><dt>HA</dt><dd>{{ ha_pairs|length }}<small>쌍</small></dd></div>
+            <div><dt>노드</dt><dd>{{ totals.nodes }}<small>대</small></dd></div>
+            <div><dt>LIF</dt><dd>{{ lif_deduped|length }}<small>개</small></dd></div>
+        </dl>
+        {% endif %}
+    </section>
+
+    {% if not cluster_obj %}
+    <section class="ib-card aiq-none">
+        <b>저장된 Active IQ 데이터가 없습니다.</b>
+        {% if installbase_pk %}<p>상단의 Active IQ 동기화 버튼으로 데이터를 가져올 수 있습니다.</p>{% else %}<p>장비 상세에서 Active IQ가 활성화된 장비로 접근해 주세요.</p>{% endif %}
+    </section>
+    {% else %}
+
+    <div class="ib-kpis aiq-kpis">
+        <div class="ib-kpi">
+            <p class="lb">Aggregate 사용률</p>
+            <p class="val">{% if totals.used_percent is not None %}{{ totals.used_percent }}<small>%</small>{% else %}—{% endif %}</p>
+            <p class="note">전체 {{ totals.allocated|aiq_kib }} · 용량 가중 평균</p>
+            {% if totals.used_percent is not None %}<span class="aiq-kpi-meter"><i style="width:{{ totals.used_percent }}%"></i></span>{% endif %}
+        </div>
+        <div class="ib-kpi"><p class="lb">디스크</p><p class="val">{{ totals.disks }}<small>개</small></p><p class="note">HA별 두 노드 합산</p></div>
+        <div class="ib-kpi"><p class="lb">볼륨</p><p class="val">{{ totals.volumes }}<small>개</small></p><p class="note">클러스터 전체</p></div>
+        <div class="ib-kpi"><p class="lb">노드</p><p class="val">{{ totals.nodes }}<small>대</small></p><p class="note">HA {{ ha_pairs|length }}쌍</p></div>
+    </div>
+
+    {% if ha_pairs|length > 1 %}
+    <div class="aiq-hatabs" role="tablist">
+        {% for pair in ha_pairs %}<button type="button" class="aiq-hatab" role="tab" data-ha="{{ forloop.counter }}" aria-selected="{% if forloop.first %}true{% else %}false{% endif %}"><b>HA {{ forloop.counter }}</b>{{ pair.disk_total }}개</button>{% endfor %}
+    </div>
+    {% endif %}
+
+    {% for pair in ha_pairs %}
+    <div data-ha-panel="{{ forloop.counter }}" {% if not forloop.first %}hidden{% endif %}>
+        <section class="aiq-pair {% if not pair.node_b %}solo{% endif %}">
+            <div class="aiq-node"><b>{{ pair.node_a.host_name|default:"—" }}</b><span>SN <code>{{ pair.node_a.serial_number|default:"—" }}</code></span></div>
+            {% if pair.node_b %}
+            <div class="aiq-link">HA</div>
+            <div class="aiq-node"><b>{{ pair.node_b.host_name|default:"—" }}</b><span>SN <code>{{ pair.node_b.serial_number|default:"—" }}</code></span></div>
+            {% endif %}
+        </section>
+
+        <div class="aiq-grid">
+            <section class="ib-card">
+                <div class="ib-card-head"><h2>Aggregate<em>{{ pair.aggregates|length }}개</em></h2><span>전체 {{ pair.allocated|aiq_kib }}</span></div>
+                <div class="aiq-bars">
+                    {% for item in pair.aggregates %}
+                    <article class="aiq-bar">
+                        <header><b title="{{ item.host }}">{{ item.row.name|default:"—" }}</b><span>{{ item.row.allocated_kb|aiq_kib }} · <em>{% if item.percent is not None %}{{ item.row.used_capacity_percentage }}%{% else %}—{% endif %}</em></span></header>
+                        <div class="aiq-track"><i class="{{ item.tone }}" style="width:{{ item.bar }}%"></i></div>
+                    </article>
+                    {% empty %}<p class="ib-empty">Aggregate 데이터가 없습니다.</p>{% endfor %}
+                </div>
+            </section>
+            <section class="ib-card">
+                <div class="ib-card-head"><h2>디스크</h2><span>HA 합계</span></div>
+                <p class="aiq-disk-total">{{ pair.disk_total }}<small>개</small></p>
+                <table class="ib-table tight"><thead><tr><th>모델</th><th>유형</th><th class="num">수량</th><th class="hide-m">펌웨어</th></tr></thead><tbody class="static">
+                    {% for row in pair.drives %}<tr><td class="aiq-mono">{{ row.drive_model|default:"—" }}</td><td>{{ row.drive_type|default:"—" }}</td><td class="num">{{ row.count|default:"—" }}</td><td class="hide-m aiq-mono">{{ row.firmware_version|default:"—" }}</td></tr>
+                    {% empty %}<tr><td colspan="4" class="ib-empty">디스크 데이터가 없습니다.</td></tr>{% endfor %}
+                </tbody></table>
+                <p class="aiq-sub">Shelf</p>
+                <table class="ib-table tight"><thead><tr><th>유형</th><th>모듈</th><th class="hide-m">펌웨어</th></tr></thead><tbody class="static">
+                    {% for row in pair.shelves %}<tr><td>{{ row.shelf_type|default:"—" }}</td><td>{{ row.shelf_module_name|default:"—" }}</td><td class="hide-m aiq-mono">{{ row.firmware_version|default:"—" }}</td></tr>
+                    {% empty %}<tr><td colspan="3" class="ib-empty">Shelf 데이터가 없습니다.</td></tr>{% endfor %}
+                </tbody></table>
+            </section>
+        </div>
+
+        <section class="ib-card aiq-card">
+            <div class="ib-card-head"><h2>볼륨<em>{{ pair.volumes|length }}개</em></h2><label class="aiq-find"><input type="search" data-filter placeholder="볼륨 또는 Aggregate 검색" aria-label="볼륨 검색"></label></div>
+            <div class="aiq-scroll">
+                <table class="ib-table tight"><thead><tr><th>볼륨</th><th class="hide-m">Aggregate</th><th class="hide-m">노드</th><th class="num">크기</th><th class="num hide-m">가용</th><th class="num">사용률</th></tr></thead><tbody class="static">
+                    {% for item in pair.volumes %}<tr data-q="{{ item.row.name|lower }} {{ item.row.aggregate_name|lower }}"><td>{{ item.row.name|default:"—" }}</td><td class="hide-m">{{ item.row.aggregate_name|default:"—" }}</td><td class="hide-m">{{ item.host|default:"—" }}</td><td class="num">{{ item.row.size_kb|aiq_kib }}</td><td class="num hide-m">{{ item.row.available_kb|aiq_kib }}</td><td class="num"><div class="aiq-cell-bar"><span>{% if item.percent is not None %}{{ item.row.used_capacity_percentage }}%{% else %}—{% endif %}</span><div class="aiq-track"><i class="{{ item.tone }}" style="width:{{ item.bar }}%"></i></div></div></td></tr>
+                    {% empty %}<tr><td colspan="6" class="ib-empty">볼륨 데이터가 없습니다.</td></tr>{% endfor %}
+                </tbody></table>
+            </div>
+        </section>
+
+        <section class="ib-card aiq-card">
+            <div class="ib-card-head"><h2>포트</h2></div>
+            <div class="aiq-ports">
+                {% for node in pair.ports %}
+                <div>
+                    <h3>{{ node.host|default:"—" }}<span>연결 {{ node.up }} / {{ node.rows|length }}</span></h3>
+                    <div class="aiq-port-list">
+                        {% for item in node.rows %}<span class="aiq-port {% if item.up %}up{% endif %}" title="{{ item.row.port_status }}"><i></i><b>{{ item.row.port_address|default:"—" }}</b>{% if item.row.port_role %}{{ item.row.port_role }}{% endif %}{% if item.row.operational_speed_gbps %} · {{ item.row.operational_speed_gbps }}G{% endif %}</span>
+                        {% empty %}<span class="ib-muted">포트 데이터가 없습니다.</span>{% endfor %}
+                    </div>
+                </div>
+                {% endfor %}
+            </div>
+        </section>
+    </div>
+    {% endfor %}
+
+    <section class="ib-card aiq-card">
+        <div class="ib-card-head"><h2>Logical Interface<em>{{ lif_deduped|length }}개</em></h2><label class="aiq-find"><input type="search" data-filter placeholder="LIF, IP, vServer 검색" aria-label="LIF 검색"></label></div>
+        <div class="aiq-scroll">
+            {% regroup lif_deduped by vserver_name as lif_by_vs %}
+            <table class="ib-table tight"><thead><tr><th>LIF</th><th>IP</th><th>상태</th><th class="hide-m">프로토콜</th><th class="hide-m">Home</th><th class="hide-m">Current</th><th class="hide-m">Failover</th></tr></thead><tbody class="static">
+                {% for group in lif_by_vs %}
+                <tr class="aiq-vs" data-group><td colspan="7">{{ group.grouper|default:"(이름 없음)" }}</td></tr>
+                {% for row in group.list %}<tr data-q="{{ row.name|lower }} {{ row.ip_address|lower }} {{ group.grouper|lower }}"><td>{{ row.name|default:"—" }}</td><td class="aiq-mono">{{ row.ip_address|default:"—" }}</td><td><span class="ib-pill {% if row.operation_status|lower == 'up' %}pos{% elif row.operation_status %}neg{% endif %}">{{ row.operation_status|default:"—" }}</span></td><td class="hide-m">{{ row.data_protocols|default:"—" }}</td><td class="hide-m">{{ row.home_node|default:"—" }} / {{ row.home_port|default:"—" }}</td><td class="hide-m">{{ row.current_node|default:"—" }} / {{ row.current_port|default:"—" }}</td><td class="hide-m">{{ row.failover_policy|default:"—" }}</td></tr>{% endfor %}
+                {% empty %}<tr><td colspan="7" class="ib-empty">Logical Interface 데이터가 없습니다.</td></tr>{% endfor %}
+            </tbody></table>
+        </div>
+    </section>
+    {% endif %}
+</div>
+
+<script>
+    (() => {
+        document.addEventListener('click', (e) => {
+            const tab = e.target.closest('[data-ha]');
+            if (!tab) return;
+            document.querySelectorAll('[data-ha]').forEach((b) => b.setAttribute('aria-selected', b === tab));
+            document.querySelectorAll('[data-ha-panel]').forEach((p) => { p.hidden = p.dataset.haPanel !== tab.dataset.ha; });
+        });
+        document.addEventListener('input', (e) => {
+            if (!e.target.matches('[data-filter]')) return;
+            const q = e.target.value.trim().toLowerCase();
+            const body = e.target.closest('section').querySelector('tbody');
+            body.querySelectorAll('tr[data-q]').forEach((r) => { r.hidden = !r.dataset.q.includes(q); });
+            body.querySelectorAll('tr[data-group]').forEach((g) => {
+                let next = g.nextElementSibling, shown = false;
+                while (next && !next.hasAttribute('data-group')) { shown = shown || !next.hidden; next = next.nextElementSibling; }
+                g.hidden = !shown;
+            });
+        });
+    })();
+</script>
+{% endblock %}

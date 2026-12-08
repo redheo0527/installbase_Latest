@@ -1,0 +1,334 @@
+<div id="disk-shelf-configuration" class="md:col-span-3 space-y-4">
+  {{ form.internal_disks_payload }}
+  <section id="internal-disk-panel" class="mt-4 rounded-[2rem] border border-purple-100 bg-purple-50/30 p-6" style="display:none">
+    <div class="mb-4 flex flex-wrap items-center justify-between gap-3">
+      <h4 class="flex items-center gap-2 text-sm font-bold text-gray-800"><i class="fa-solid fa-hard-drive text-xs text-purple-500"></i> 내장 디스크 구성</h4>
+      <div class="flex flex-wrap gap-2">
+        <button type="button" data-open-disk-model class="text-xs font-bold text-purple-700">+ 신규 디스크 모델</button>
+        <button type="button" id="add-internal-disk" class="rounded-lg border border-purple-200 bg-white px-3 py-2 text-xs font-bold text-purple-700 disabled:opacity-50">+ 디스크 모델 추가</button>
+      </div>
+    </div>
+    <p id="internal-disk-capacity" class="mb-3 text-xs text-slate-500" aria-live="polite"></p>
+    {% for error in form.internal_disks_payload.errors %}<p class="my-2 text-sm text-rose-600" role="alert">{{ error }}</p>{% endfor %}
+    <div id="internal-disk-rows" class="space-y-2"></div>
+    <p id="internal-disk-empty" class="rounded-xl border border-dashed border-purple-200 bg-white p-4 text-center text-sm text-slate-500">등록된 내장 디스크가 없습니다.</p>
+  </section>
+{% if shelf_owner %}<p class="mt-4 rounded-2xl border border-purple-100 bg-purple-50/30 p-5 text-sm text-slate-600">AFX Shelf는 클러스터 전체에 연결되므로 첫 HA 쌍(<a class="font-bold text-purple-700" href="{% url 'installbase_detail' shelf_owner.pk %}">{{ shelf_owner.node_name_1|default:shelf_owner.serial_number_1 }}</a>)에서 관리합니다.</p>{% endif %}
+<section class="mt-4 rounded-[2rem] border border-purple-100 bg-purple-50/30 p-6" {% if shelf_owner %}hidden{% endif %}>
+    <div class="flex items-end justify-between gap-3">
+      <div><h4 class="flex items-center gap-2 text-sm font-bold text-gray-800"><i class="fa-solid fa-server text-xs text-purple-500"></i> Shelf 구성</h4><p class="mt-1 text-xs text-slate-500">Shelf ID는 두 자리 숫자입니다. 디스크 모델별 장착 수를 입력하세요.</p></div>
+      <div class="flex flex-wrap gap-2">
+        <button type="button" data-add-product-type="shelf" class="text-xs font-bold text-purple-700">+ 신규 Shelf 모델</button>
+        <button type="button" id="add-shelf-row" class="shrink-0 rounded-lg border border-purple-200 bg-white px-3 py-2 text-xs font-bold text-purple-700 hover:bg-purple-50">+ Shelf 추가</button>
+      </div>
+    </div>
+  {{ form.shelves_payload }}
+  <p class="mt-3 text-xs text-slate-500">디스크 모델별 장착 수를 입력하세요. <button type="button" data-open-disk-model class="font-bold text-purple-700">+ 신규 디스크 모델</button></p>
+  {% for error in form.shelves_payload.errors %}<p class="mt-3 text-sm text-rose-600" role="alert">{{ error }}</p>{% endfor %}
+  <div id="shelf-rows" class="mt-5 space-y-4"></div>
+  <p id="shelf-empty" class="mt-5 rounded-lg border border-dashed border-slate-300 bg-white/70 p-5 text-center text-sm text-slate-500">등록된 Shelf가 없습니다.</p>
+</section>
+</div>
+{{ controller_products|json_script:"controller-product-data" }}
+{{ shelf_products|json_script:"shelf-product-data" }}
+{{ disk_models|json_script:"disk-model-data" }}
+{{ initial_shelves|json_script:"initial-shelf-data" }}
+{{ initial_internal_disks|json_script:"initial-internal-disk-data" }}
+<script>
+(() => {
+  const controllerProducts = JSON.parse(document.getElementById('controller-product-data').textContent);
+  const shelfProducts = JSON.parse(document.getElementById('shelf-product-data').textContent);
+  const diskModels = JSON.parse(document.getElementById('disk-model-data').textContent);
+  let shelves = JSON.parse(document.getElementById('initial-shelf-data').textContent);
+  let internalDisks = JSON.parse(document.getElementById('initial-internal-disk-data').textContent);
+  const shelfRows = document.getElementById('shelf-rows');
+  const shelfEmpty = document.getElementById('shelf-empty');
+  const shelfPayload = document.getElementById('id_shelves_payload');
+  const productSelect = document.getElementById('id_product');
+  const internalPayload = document.getElementById('id_internal_disks_payload');
+  const internalPanel = document.getElementById('internal-disk-panel');
+  const internalRows = document.getElementById('internal-disk-rows');
+  const addInternalDisk = document.getElementById('add-internal-disk');
+  const internalDiskCapacity = document.getElementById('internal-disk-capacity');
+  const sortDiskModels = () => diskModels.sort((left, right) => {
+    const typeOrder = String(left.part_type || '').localeCompare(String(right.part_type || ''), 'ko', {sensitivity: 'base', numeric: true});
+    return typeOrder || String(left.part_number || '').localeCompare(String(right.part_number || ''), 'ko', {sensitivity: 'base', numeric: true});
+  });
+  sortDiskModels();
+  if (internalPayload.value) {
+    try {
+      const submitted = JSON.parse(internalPayload.value);
+      if (Array.isArray(submitted)) internalDisks = submitted.filter(disk => disk && typeof disk === 'object');
+    } catch (error) {
+      // Server validation errors are shown in the form error summary.
+    }
+  }
+  if (shelfPayload.value) {
+    try {
+      const submitted = JSON.parse(shelfPayload.value);
+      if (Array.isArray(submitted)) shelves = submitted.filter(shelf => shelf && typeof shelf === 'object').map(shelf => ({
+        product_id: shelf.product_id || '',
+        shelf_id: String(shelf.shelf_id || ''),
+        disks: Array.isArray(shelf.disks) ? shelf.disks.filter(disk => disk && typeof disk === 'object') : []
+      }));
+    } catch (error) {
+      // The server displays the invalid payload error above the editor.
+    }
+  }
+
+  function syncPayload() {
+    internalPayload.value = JSON.stringify(internalLimit() > 0 ? internalDisks : []);
+    shelfPayload.value = JSON.stringify(shelves.map(shelf => ({
+      product_id: Number(shelf.product_id) || '',
+      shelf_id: shelf.shelf_id || '',
+      disks: shelf.disks.map(disk => ({part_id: Number(disk.part_id) || '', quantity: Number(disk.quantity) || 0}))
+    })));
+    window.dispatchEvent(new Event('shelves-change'));  // 스토리지 스위치 편집기가 Shelf 목록을 다시 읽는다
+  }
+
+  function internalLimit() {
+    const product = controllerProducts.find(item => String(item.id) === productSelect.value);
+    return product ? Number(product.max_disk_count) : 0;
+  }
+
+  function diskOptionLabel(part) {
+    return `${part.part_number} - ${part.part_type} - ${part.description || '설명 없음'}`;
+  }
+
+  function updateInternalCapacity() {
+    const limit = internalLimit();
+    const total = internalDisks.reduce((sum, disk) => sum + (Number(disk.quantity) || 0), 0);
+    internalDiskCapacity.textContent = `장착 ${total} / 최대 ${limit}장 · 모델별 수량의 합계로 자동 계산됩니다.`;
+    internalDiskCapacity.classList.toggle('text-rose-600', total > limit);
+    addInternalDisk.disabled = !limit || !diskModels.length || total >= limit;
+    internalRows.querySelectorAll('.internal-disk-quantity').forEach((input, index) => {
+      input.max = Math.max(0, limit - total + (Number(internalDisks[index].quantity) || 0));
+    });
+  }
+
+  function renderInternalDisks() {
+    const active = internalLimit() > 0;
+    internalPanel.style.display = active ? '' : 'none';
+    internalRows.replaceChildren();
+    document.getElementById('internal-disk-empty').classList.toggle('hidden', internalDisks.length > 0);
+    internalDisks.forEach((disk, index) => {
+      const row = document.createElement('div');
+      row.className = 'grid grid-cols-1 items-end gap-2 rounded-xl border border-purple-100 bg-white p-3 sm:grid-cols-[minmax(0,1fr)_120px_auto]';
+      const modelLabel = document.createElement('label');
+      modelLabel.className = 'text-xs font-bold text-slate-600';
+      modelLabel.append(document.createTextNode('디스크 모델'));
+      const model = document.createElement('select');
+      model.className = 'mt-1 w-full rounded-lg border border-slate-300 bg-white p-3 text-sm';
+      model.required = true;
+      model.disabled = !active;
+      model.add(new Option('디스크 모델 선택', ''));
+      diskModels.forEach(part => model.add(new Option(diskOptionLabel(part), part.id)));
+      model.value = String(disk.part_id || '');
+      model.addEventListener('change', () => { disk.part_id = model.value; syncPayload(); });
+      modelLabel.appendChild(model);
+      const quantityLabel = document.createElement('label');
+      quantityLabel.className = 'text-xs font-bold text-slate-600';
+      quantityLabel.append(document.createTextNode('장착 수량'));
+      const quantity = document.createElement('input');
+      quantity.className = 'internal-disk-quantity mt-1 w-full rounded-lg border border-slate-300 p-3 text-sm';
+      quantity.type = 'number';
+      quantity.min = '1';
+      quantity.step = '1';
+      quantity.required = true;
+      quantity.disabled = !active;
+      quantity.value = disk.quantity ?? '';
+      quantity.addEventListener('input', () => {
+        disk.quantity = Number(quantity.value) || 0;
+        updateInternalCapacity();
+        syncPayload();
+      });
+      quantityLabel.appendChild(quantity);
+      const remove = document.createElement('button');
+      remove.type = 'button';
+      remove.className = 'rounded-md px-3 py-3 text-sm font-semibold text-rose-700 hover:bg-rose-50';
+      remove.textContent = '삭제';
+      remove.addEventListener('click', () => { internalDisks.splice(index, 1); renderInternalDisks(); });
+      row.append(modelLabel, quantityLabel, remove);
+      internalRows.appendChild(row);
+    });
+    updateInternalCapacity();
+    syncPayload();
+  }
+
+  function updateShelfCapacity(card, shelf) {
+    const product = shelfProducts.find(item => String(item.id) === String(shelf.product_id));
+    const limit = product ? Number(product.max_disk_count) : 0;
+    const total = shelf.disks.reduce((sum, disk) => sum + (Number(disk.quantity) || 0), 0);
+    const capacity = card.querySelector('.shelf-capacity');
+    capacity.textContent = product ? `장착 ${total}EA / 최대 ${limit}EA` : 'Shelf 모델을 선택하세요.';
+    capacity.classList.toggle('text-rose-600', total > limit);
+    capacity.classList.toggle('text-slate-500', total <= limit);
+    card.querySelector('.add-shelf-disk').disabled = !product || !diskModels.length || total >= limit;
+    card.querySelectorAll('.shelf-disk-quantity').forEach((input, index) => {
+      const otherTotal = total - (Number(shelf.disks[index].quantity) || 0);
+      input.max = Math.max(0, limit - otherTotal);
+    });
+  }
+
+  function renderShelves() {
+    shelfRows.replaceChildren();
+    shelfEmpty.classList.toggle('hidden', shelves.length > 0);
+    shelves.forEach((shelf, shelfIndex) => {
+      const card = document.createElement('article');
+      card.className = 'rounded-xl border border-slate-200 bg-white p-3';
+      const heading = document.createElement('div');
+      heading.className = 'mb-3 flex flex-wrap items-center justify-between gap-2';
+      const titleGroup = document.createElement('div');
+      titleGroup.className = 'flex flex-wrap items-center gap-2';
+      const title = document.createElement('h4');
+      title.className = 'text-sm font-bold text-slate-800';
+      title.textContent = `Shelf ${shelf.shelf_id || '--'}`;
+      const capacity = document.createElement('span');
+      capacity.className = 'shelf-capacity rounded-full bg-slate-50 px-2.5 py-1 text-[11px] font-bold';
+      titleGroup.append(title, capacity);
+      const actions = document.createElement('div');
+      actions.className = 'flex items-center gap-1';
+      const addDisk = document.createElement('button');
+      addDisk.type = 'button';
+      addDisk.className = 'add-shelf-disk rounded-lg border border-purple-200 bg-white px-2.5 py-1.5 text-[11px] font-bold text-purple-700 hover:bg-purple-50 disabled:cursor-not-allowed disabled:opacity-50';
+      addDisk.textContent = '+ 디스크 모델';
+      addDisk.addEventListener('click', () => {
+        shelf.disks.push({part_id: '', quantity: 1});
+        renderShelves();
+      });
+      const removeShelf = document.createElement('button');
+      removeShelf.type = 'button';
+      removeShelf.className = 'rounded-md px-2.5 py-1.5 text-[11px] font-semibold text-rose-700 hover:bg-rose-50';
+      removeShelf.textContent = 'Shelf 삭제';
+      removeShelf.addEventListener('click', () => {
+        shelves.splice(shelfIndex, 1);
+        renderShelves();
+      });
+      actions.append(addDisk, removeShelf);
+      heading.append(titleGroup, actions);
+      const fields = document.createElement('div');
+      fields.className = 'grid grid-cols-1 items-start gap-2 lg:grid-cols-[96px_minmax(180px,260px)_minmax(280px,1fr)]';
+      const idWrap = document.createElement('label');
+      idWrap.className = 'text-xs font-bold text-slate-600';
+      idWrap.append(document.createTextNode('Shelf ID'));
+      const idInput = document.createElement('input');
+      idInput.type = 'text';
+      idInput.inputMode = 'numeric';
+      idInput.pattern = '[0-9]{2}';
+      idInput.required = true;
+      idInput.maxLength = 2;
+      idInput.placeholder = '01';
+      idInput.value = shelf.shelf_id || '';
+      idInput.className = 'mt-1 w-full rounded-lg border border-slate-300 px-3 py-2.5 text-sm';
+      idInput.addEventListener('input', () => {
+        shelf.shelf_id = idInput.value;
+        title.textContent = `Shelf ${shelf.shelf_id || '--'}`;
+        syncPayload();
+      });
+      idWrap.appendChild(idInput);
+      const modelWrap = document.createElement('label');
+      modelWrap.className = 'text-xs font-bold text-slate-600';
+      modelWrap.append(document.createTextNode('Shelf 모델'));
+      const modelSelect = document.createElement('select');
+      modelSelect.required = true;
+      modelSelect.className = 'mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-sm';
+      const modelPlaceholder = new Option('Shelf 모델을 선택하세요', '');
+      modelSelect.add(modelPlaceholder);
+      shelfProducts.forEach(product => modelSelect.add(new Option(`${product.model_name} · 최대 ${product.max_disk_count}장`, product.id)));
+      modelSelect.value = shelf.product_id ? String(shelf.product_id) : '';
+      modelSelect.addEventListener('change', () => {
+        shelf.product_id = modelSelect.value;
+        updateShelfCapacity(card, shelf);
+        syncPayload();
+      });
+      modelWrap.appendChild(modelSelect);
+      const diskColumn = document.createElement('div');
+      diskColumn.className = 'min-w-0';
+      const diskList = document.createElement('div');
+      diskList.className = 'space-y-2';
+      shelf.disks.forEach((disk, diskIndex) => {
+        const diskRow = document.createElement('div');
+        diskRow.className = 'grid grid-cols-1 items-end gap-2 sm:grid-cols-[minmax(0,1fr)_92px_auto]';
+        const diskWrap = document.createElement('label');
+        diskWrap.className = 'min-w-0 text-xs font-bold text-slate-600';
+        diskWrap.append(document.createTextNode('디스크 모델'));
+        const diskSelect = document.createElement('select');
+        diskSelect.required = true;
+        diskSelect.className = 'mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-sm font-medium text-slate-800';
+        diskSelect.add(new Option('디스크 모델 선택', ''));
+        diskModels.forEach(model => diskSelect.add(new Option(diskOptionLabel(model), model.id)));
+        diskSelect.value = disk.part_id ? String(disk.part_id) : '';
+        diskSelect.addEventListener('change', () => {
+          disk.part_id = diskSelect.value;
+          syncPayload();
+        });
+        diskWrap.appendChild(diskSelect);
+        const quantityWrap = document.createElement('label');
+        quantityWrap.className = 'text-xs font-bold text-slate-600';
+        quantityWrap.append(document.createTextNode('장착 수량 (EA)'));
+        const quantity = document.createElement('input');
+        quantity.type = 'number';
+        quantity.min = '1';
+        quantity.required = true;
+        quantity.step = '1';
+        quantity.value = disk.quantity ?? '';
+        quantity.className = 'shelf-disk-quantity mt-1 w-full rounded-lg border border-slate-300 px-3 py-2.5 text-sm font-medium text-slate-800';
+        quantity.addEventListener('input', () => {
+          disk.quantity = Number(quantity.value) || 0;
+          updateShelfCapacity(card, shelf);
+          syncPayload();
+        });
+        quantityWrap.appendChild(quantity);
+        const removeDisk = document.createElement('button');
+        removeDisk.type = 'button';
+        removeDisk.className = 'rounded-md px-2 py-2.5 text-xs font-semibold text-rose-700 hover:bg-rose-50';
+        removeDisk.textContent = '삭제';
+        removeDisk.addEventListener('click', () => {
+          shelf.disks.splice(diskIndex, 1);
+          renderShelves();
+        });
+        diskRow.append(diskWrap, quantityWrap, removeDisk);
+        diskList.appendChild(diskRow);
+      });
+      const diskEmpty = document.createElement('p');
+      diskEmpty.className = 'rounded-lg border border-dashed border-purple-200 px-3 py-2.5 text-center text-xs text-slate-500';
+      diskEmpty.textContent = '장착된 디스크가 없습니다. 디스크 모델을 추가하세요.';
+      diskEmpty.classList.toggle('hidden', shelf.disks.length > 0);
+      diskColumn.append(diskList, diskEmpty);
+      fields.append(idWrap, modelWrap, diskColumn);
+      card.append(heading, fields);
+      shelfRows.appendChild(card);
+      updateShelfCapacity(card, shelf);
+    });
+    syncPayload();
+  }
+
+  document.getElementById('add-shelf-row').addEventListener('click', () => {
+    if (!shelfProducts.length) {
+      document.getElementById('shelf-empty').textContent = '먼저 Product 관리에서 Shelf 모델을 등록하세요.';
+      return;
+    }
+    shelves.push({product_id: '', shelf_id: '', disks: [{part_id: '', quantity: 1}]});
+    renderShelves();
+  });
+  addInternalDisk.addEventListener('click', () => { internalDisks.push({part_id: '', quantity: 1}); renderInternalDisks(); });
+  productSelect.addEventListener('change', renderInternalDisks);
+  window.addEventListener('shelf-product-created', event => {
+    shelfProducts.push(event.detail);
+    shelves.push({product_id: event.detail.id, shelf_id: '', disks: [{part_id: '', quantity: 1}]});
+    renderShelves();
+  });
+  window.addEventListener('controller-product-created', event => {
+    controllerProducts.push(event.detail);
+    renderInternalDisks();
+  });
+  window.addEventListener('disk-model-created', event => {
+    diskModels.push(event.detail);
+    sortDiskModels();
+    renderShelves();
+    renderInternalDisks();
+  });
+  renderInternalDisks();
+  renderShelves();
+})();
+</script>

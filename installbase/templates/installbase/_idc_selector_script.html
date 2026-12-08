@@ -1,0 +1,72 @@
+<script>
+document.addEventListener('DOMContentLoaded', () => {
+  const customer = document.getElementById('id_customer');
+  const country = document.getElementById('id_country');
+  const idc = document.getElementById('id_idc_location');
+  const address = document.getElementById('idc-address') || document.getElementById('idc-address-preview');
+  if (!customer || !idc || !address) return;
+  const form = idc.closest('form');
+  const initialCustomerId = customer.value;
+  const initialCountry = country ? country.value : '';
+  const initialIdcId = idc.value;
+  const initialOptions = [...idc.options].map(option => option.cloneNode(true));
+  let requestId = 0, loading = false, loadFailed = false;
+
+  function showAddress() {
+    const selected = idc.options[idc.selectedIndex];
+    const text = selected ? [selected.dataset.address, selected.dataset.detail].filter(Boolean).join(' / ') : '';
+    address.textContent = text ? '주소: ' + text : '';
+  }
+
+  async function loadIdcs() {
+    const currentRequest = ++requestId, customerId = customer.value;
+    const countryCode = country ? country.value : '';
+    loading = false; loadFailed = false; idc.disabled = false;
+    if (customerId === initialCustomerId && countryCode === initialCountry) {
+      idc.replaceChildren(...initialOptions.map(option => option.cloneNode(true)));
+      idc.value = initialIdcId;
+      showAddress();
+      return;
+    }
+    idc.replaceChildren(new Option('IDC를 선택하세요', ''));
+    address.textContent = '';
+    if (!customerId || (country && !countryCode)) return;
+    loading = true; idc.disabled = true;
+    address.textContent = 'IDC 목록을 불러오는 중입니다.';
+    try {
+      const params = new URLSearchParams({customer_id: customerId});
+      if (countryCode) params.set('country', countryCode);
+      const response = await fetch('{% url "idc_locations_ajax" %}?' + params.toString());
+      if (!response.ok) throw new Error('IDC 목록 조회 실패');
+      const data = await response.json();
+      if (currentRequest !== requestId || customer.value !== customerId) return;
+      if (!Array.isArray(data.locations)) throw new Error('IDC 목록 형식 오류');
+      data.locations.forEach(item => {
+        const option = new Option(item.label || item.name, String(item.id));
+        option.dataset.address = item.address || '';
+        option.dataset.detail = item.detail || '';
+        idc.add(option);
+      });
+      idc.value = '';
+      showAddress();
+    } catch (error) {
+      if (currentRequest !== requestId) return;
+      loadFailed = true;
+      address.textContent = 'IDC 목록을 불러오지 못했습니다. 고객사를 다시 선택하세요.';
+    } finally {
+      if (currentRequest === requestId) { loading = false; idc.disabled = false; }
+    }
+  }
+  customer.addEventListener('change', loadIdcs);
+  if (country) country.addEventListener('change', loadIdcs);
+  idc.addEventListener('change', showAddress);
+  form.addEventListener('submit', event => {
+    if (loading || loadFailed) {
+      event.preventDefault();
+      address.textContent = loading ? 'IDC 목록을 불러온 뒤 저장하세요.' : 'IDC 목록을 불러오지 못했습니다. 고객사를 다시 선택하세요.';
+    }
+  });
+  // The server renders the selected primary key. Never replace it by matching a name.
+  showAddress();
+});
+</script>

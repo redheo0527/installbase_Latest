@@ -1,0 +1,29 @@
+{# 접속 전 OTP 창(시안 LabVM·LabDevice의 OTP 창). lab.js가 data-otp-open 버튼으로 연다 #}
+<div class="lb-overlay" id="lbOtp" hidden>
+  <section class="lb-dialog" role="dialog" aria-modal="true" aria-labelledby="lbOtpTitle">
+    <div class="lb-otp-ask">
+      <div class="lb-otp-icon"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 16 16" fill="none" stroke="#FF6B2C" stroke-width="1.6"><rect x="3" y="7" width="10" height="7" rx="1.5"/><path d="M5.5 7V5a2.5 2.5 0 0 1 5 0v2"/></svg></div>
+      <div>
+        <h3 id="lbOtpTitle">접속 인증</h3>
+        <p class="lb-otp-text"><span data-otp-target></span> 접속 전 Google OTP 6자리를 입력하세요.</p>
+      </div>
+      <form class="lb-otp-form" novalidate>
+        <label class="sr-only" for="lbOtpCode">OTP 코드</label>
+        <input class="lb-input lb-otp-code" id="lbOtpCode" type="text" inputmode="numeric" maxlength="6" autocomplete="one-time-code" placeholder="000000" required>
+        <p class="lb-otp-err" role="alert"></p>
+        <div class="lb-dialog-btns">
+          <button type="button" class="lb-btn big" data-otp-close>취소</button>
+          <button type="submit" class="lb-btn big dark" disabled>인증하고 접속</button>
+        </div>
+      </form>
+    </div>
+    <div class="lb-otp-ok" hidden>
+      <div class="lb-ok-head"><span class="lb-ok-dot"></span><b data-otp-ok-title>인증 완료</b></div>
+      <div class="lb-addr"><span data-otp-target></span><span data-otp-addr></span></div>
+      <p class="lb-otp-text" data-otp-ok-text></p>
+      {# 원격 접속: 설치 프로그램(프로토콜 연결) 없이도 쓸 수 있게 명령을 보여 준다 #}
+      <div class="lb-cmd" data-otp-cmd-wrap hidden><code class="mono" data-otp-cmd></code><button type="button" class="lb-btn" data-otp-copy>복사</button></div>
+      <a class="lb-btn big accent" data-otp-go href="#">열기</a>
+    </div>
+  </section>
+</div>

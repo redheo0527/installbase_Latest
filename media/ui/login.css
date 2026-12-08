@@ -1,0 +1,45 @@
+/* 확장 프로그램(보안·AI 등)이 body에 요소를 끼워 넣으면 격자에 둘째 줄이 생겨 화면이 짧아진다. 첫 줄이 높이를 다 갖고, 끼어든 줄은 0으로 */
+.ib-login { position: fixed; top: 0; left: 0; width: 100vw; height: 100vh; display: grid; grid-template-columns: minmax(0, 1fr) 440px; grid-template-rows: minmax(0, 1fr); grid-auto-rows: 0; margin: 0; background: #0a2a56; }
+.ib-wall { position: relative; overflow: hidden; perspective: 1200px; -webkit-mask-image: linear-gradient(to bottom, transparent, #000 10%, #000 90%, transparent); mask-image: linear-gradient(to bottom, transparent, #000 10%, #000 90%, transparent); }
+.ib-wall-in { position: absolute; top: -5%; right: 14%; width: 70%; min-width: 440px; transform: rotateY(-20deg) rotateX(6deg); }
+.ib-wall-track { display: grid; gap: 6px; animation: ibwall 46s linear infinite; }
+.ib-wall-track img { width: 100%; border-radius: 3px; box-shadow: 0 8px 22px rgba(16, 32, 56, .16); }
+@keyframes ibwall { to { transform: translateY(-50%); } }
+.ib-login-form { display: flex; flex-direction: column; justify-content: center; gap: 16px; padding: 48px; background: #fff; border-left: 1px solid var(--ib-line); }
+.ib-login-form h1 { display: flex; align-items: center; gap: 10px; margin: 0 0 8px; font-size: 26px; line-height: 34px; font-weight: 700; }
+.ib-login-form h1 svg { fill: var(--ib-blue); }
+.ib-login-form label { display: grid; gap: 8px; font-weight: 500; }
+.ib-login-form input { height: 44px; padding: 0 14px; border-radius: 10px; border: 1px solid var(--ib-line-2); background: var(--ib-panel); font: 15px "IBM Plex Sans KR","Pretendard", sans-serif; box-sizing: border-box; width: 100%; }
+.ib-login-form button { height: 44px; border: 0; border-radius: 10px; background: var(--ib-blue); color: #fff; font: 600 15px "IBM Plex Sans KR","Pretendard", sans-serif; cursor: pointer; }
+.ib-login-form a { font-size: 13px; color: var(--ib-muted); text-align: center; }
+.ib-login-form .err { margin: 0; color: var(--ib-red); font-weight: 600; }
+.ib-login-form.bad { animation: ibshake 320ms var(--ib-ease); }
+@keyframes ibshake { 25% { transform: translateX(-6px); } 75% { transform: translateX(6px); } }
+@media (max-width: 800px) { .ib-login { grid-template-columns: minmax(0, 1fr); } .ib-wall { display: none; } .ib-login-form { padding: 24px; border: 0; } }
+
+.ib-login-brand { display: flex; align-items: center; gap: 14px; margin-bottom: 4px; }
+.ib-login-brand img { width: auto; }
+.ib-login-brand .etech { height: 44px; }
+.ib-login-brand .netapp { height: 44px; }
+.ib-login-brand i { width: 1px; height: 32px; background: var(--ib-line-2); }
+
+.ib-login-form > * { animation: ib-rise 460ms var(--ib-ease) backwards; }
+.ib-login-form > :nth-child(2) { animation-delay: 60ms; } .ib-login-form > :nth-child(3) { animation-delay: 110ms; } .ib-login-form > :nth-child(4) { animation-delay: 160ms; } .ib-login-form > :nth-child(5) { animation-delay: 210ms; } .ib-login-form > :nth-child(6) { animation-delay: 250ms; } .ib-login-form > :nth-child(7) { animation-delay: 290ms; }
+.ib-wall { animation: ib-view 700ms ease-out; }
+.ib-login-form button { transition: transform 160ms var(--ib-ease), background-color 120ms ease; }
+.ib-login-form button:active { transform: scale(.98); }
+@media (prefers-reduced-motion: reduce) { .ib-login-form > * { animation-name: ib-view; } }
+
+/* OTP 화면: 로그인 패널 안에 설명·QR·코드 목록이 들어간다 */
+.ib-login-form { justify-content: safe center; overflow-y: auto; }
+.ib-login-form form { display: flex; flex-direction: column; gap: 16px; }
+.ib-login-form p { margin: 0; line-height: 1.65; color: var(--ib-muted); }
+.ib-login-form code { font: 600 14px ui-monospace, Menlo, Consolas, monospace; color: var(--ib-text); word-break: break-all; }
+.ib-login-form .qr { width: 200px; height: 200px; align-self: center; border: 1px solid var(--ib-line-2); border-radius: 10px; background: #fff; }
+.ib-login-form a.btn { display: grid; place-items: center; height: 44px; border-radius: 10px; background: var(--ib-blue); color: #fff; font-size: 15px; font-weight: 600; text-decoration: none; }
+.ib-login-form button.sub { height: auto; background: none; color: var(--ib-muted); font-size: 13px; font-weight: 500; text-decoration: underline; }
+.ib-login-form .codes { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 0; padding: 14px; list-style: none; border: 1px solid var(--ib-line-2); border-radius: 10px; background: var(--ib-panel); font: 600 15px ui-monospace, Menlo, Consolas, monospace; text-align: center; }
+.ib-login-form label.check { display: flex; align-items: center; gap: 10px; }
+.ib-login-form input[type=checkbox] { flex: none; }
+.ib-login-form input[type=number] { -moz-appearance: textfield; appearance: textfield; }
+.ib-login-form input[type=number]::-webkit-inner-spin-button, .ib-login-form input[type=number]::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }

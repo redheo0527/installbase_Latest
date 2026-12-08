@@ -1,0 +1,87 @@
+{# VM 상세(오른쪽). 트리에서 VM을 누르면 lab.js가 이 부분만 받아 바꾼다 #}
+<div class="lb-detail" id="lbDetail" data-moid="{{ sel.moid }}" data-power="{% if sel.is_template %}tpl{% else %}{{ sel.power }}{% endif %}" data-title="LAB · {{ sel.name|default:'가상 머신' }}">
+{% if sel %}
+<section class="lb-hero lb-rise">
+  <div class="lb-hero-top">
+    <div class="lb-hero-id">
+      <div class="lb-chips">
+        <span class="lb-chip state {{ sel_state }}"><span class="d {% if sel_state == 'on' %}lb-blink{% endif %}"></span>{{ sel_state_label }}</span>
+        <span class="lb-chip">{% if sel.is_template %}Template{% else %}Virtual Machine{% endif %}</span>
+        {% if sel.guest_os %}<span class="lb-chip">{{ sel.guest_os }}</span>{% endif %}
+        {% if sel.is_protected %}<span class="lb-chip lock"><svg aria-hidden="true" width="11" height="11" viewBox="0 0 16 16" fill="none" stroke="#17181B" stroke-width="2"><rect x="3" y="7" width="10" height="7" rx="1.5"/><path d="M5.5 7V5a2.5 2.5 0 0 1 5 0v2"/></svg>보호 VM · 전원 · 설정 변경 불가</span>{% endif %}
+      </div>
+      <h2 class="lb-name">{{ sel.name }}</h2>
+      <p class="lb-hero-sub lb-one">{{ sel.host.name|default:'—' }} · IP <span class="mono">{{ sel.ip|default:'—' }}</span> · VMware Tools {{ sel.get_tools_display }}</p>
+    </div>
+    <div class="lb-hero-act">
+      {% if sel.is_template %}
+      <div class="row" id="lbPower" data-url="{% url 'lab_vm_template' sel.moid %}" data-task-url="{% url 'lab_task' 0 %}">
+        <a class="lb-btn accent big" href="{% url 'lab_create' %}?tpl={{ sel.moid }}">이 템플릿으로 VM 생성</a>
+        <button type="button" class="lb-btn ghost big" data-power="to_vm" data-reload data-confirm="템플릿을 일반 VM으로 되돌립니다. 이 템플릿으로는 더 이상 복제할 수 없습니다." {% if sel.is_protected %}disabled{% endif %}>VM으로 되돌리기</button>
+      </div>
+      {% else %}
+      <div class="row">
+        {# 콘솔은 LAB 화면 안 새 탭(lab.js)에서 열고, 그 탭에서 OTP를 받는다. Ctrl·가운데 클릭은 브라우저 새 창 #}
+        <a class="lb-btn go-web big" href="{% url 'lab_console' sel.moid %}" target="_blank" rel="noopener" data-console="{{ sel.moid }}" data-console-label="{{ sel.name }}" {% if sel.power != 'on' %}aria-disabled="true" tabindex="-1" title="전원이 켜진 VM만 콘솔에 접속할 수 있습니다"{% endif %}>
+          <svg aria-hidden="true" width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="1.5" y="2.5" width="13" height="9" rx="1.5"/><path d="M4.5 6l2 1.5-2 1.5M8 9h3"/></svg>콘솔 접속</a>
+        {# 원격은 OTP → 임시 포트 중계. 막힘은 화면 편의이고 서버(remote_refusal)가 vCenter 값으로 다시 판단한다 #}
+        <button type="button" class="lb-btn go-ssh big" data-otp-open="remote" data-otp-url="{% url 'lab_vm_remote' sel.moid %}" data-target="{{ sel.moid }}" data-target-label="{{ sel.name }}" {% if sel.power != 'on' or sel.tools != 'running' or not sel.ip %}disabled title="전원이 켜져 있고 VMware Tools·IP가 보이는 VM만 원격 접속할 수 있습니다"{% endif %}>
+          <svg aria-hidden="true" width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="#fff" stroke-width="1.8"><path d="M6 3H3v10h10v-3M9 2h5v5M14 2 7.5 8.5"/></svg>원격 접속 · {% if sel.is_windows %}RDP{% else %}SSH{% endif %}</button>
+      </div>
+      {% endif %}
+      <p class="lb-hint" id="lbStatus" role="status" aria-live="polite">{{ sel_hint }}</p>
+    </div>
+  </div>
+
+  {% if not sel.is_template %}
+  <div class="lb-power" aria-label="전원 · 설정" id="lbPower" data-url="{% url 'lab_vm_power' sel.moid %}" data-task-url="{% url 'lab_task' 0 %}">
+    {# 버튼 막힘은 화면 편의일 뿐이고 서버(power_refusal·template_refusal)에서 다시 막는다 #}
+    <button type="button" class="lb-btn pw" data-power="on" {% if sel.power == 'on' or sel.is_protected %}disabled{% endif %}><svg aria-hidden="true" width="12" height="12" viewBox="0 0 12 12" fill="#5BD69A"><path d="M3 1.5v9l7-4.5z"/></svg>전원 켜기</button>
+    <button type="button" class="lb-btn pw" data-power="off" data-confirm="전원을 강제로 끕니다. 저장하지 않은 작업은 사라집니다." {% if sel.power != 'on' or sel.is_protected %}disabled{% endif %}><svg aria-hidden="true" width="12" height="12" viewBox="0 0 12 12" fill="#FF8A80"><rect x="2" y="2" width="8" height="8" rx="1"/></svg>전원 끄기</button>
+    <button type="button" class="lb-btn pw" data-power="reset" data-confirm="VM을 강제로 재시작합니다." {% if sel.power != 'on' or sel.is_protected %}disabled{% endif %}><svg aria-hidden="true" width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="#E9EAEC" stroke-width="2"><path d="M13.5 8a5.5 5.5 0 1 1-1.6-3.9M13.5 2.5v3h-3"/></svg>재시작</button>
+    <button type="button" class="lb-btn pw" data-power="suspend" {% if sel.power != 'on' or sel.is_protected %}disabled{% endif %}><svg aria-hidden="true" width="12" height="12" viewBox="0 0 12 12" fill="#F2C14E"><rect x="2.5" y="2" width="2.5" height="8"/><rect x="7" y="2" width="2.5" height="8"/></svg>일시중지</button>
+    <button type="button" class="lb-btn pw" data-power="guest_shutdown" data-confirm="게스트 OS를 정상 종료합니다." {% if sel.power != 'on' or sel.is_protected or sel.tools != 'running' %}disabled{% endif %}>Guest 종료</button>
+    <button type="button" class="lb-btn pw" data-power="guest_reboot" data-confirm="게스트 OS를 정상 재부팅합니다." {% if sel.power != 'on' or sel.is_protected or sel.tools != 'running' %}disabled{% endif %}>Guest 재부팅</button>
+    <span class="sp"></span>
+    <button type="button" class="lb-btn pw line" data-edit-url="{% url 'lab_vm_edit' sel.moid %}" {% if sel.is_protected %}disabled{% endif %}><svg aria-hidden="true" width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="#fff" stroke-width="1.8"><path d="M11 2.5 13.5 5 6 12.5H3.5V10z"/></svg>설정 수정</button>
+    <button type="button" class="lb-btn pw line" data-power="to_template" data-url="{% url 'lab_vm_template' sel.moid %}" data-reload data-confirm="이 VM을 템플릿으로 바꿉니다. 템플릿은 전원을 켤 수 없고, 필요하면 VM으로 되돌릴 수 있습니다." {% if sel.power != 'off' or sel.is_protected %}disabled title="전원이 꺼진 VM만 변환할 수 있습니다"{% endif %}>템플릿으로 변환</button>
+    <button type="button" class="lb-btn pw line" data-power="clone_tpl" data-url="{% url 'lab_vm_template' sel.moid %}" data-reload data-ask="새 템플릿 이름 (영문 · 숫자 · - · _)" data-ask-default="{{ sel.name|slugify }}-tpl" {% if sel.is_protected %}disabled{% endif %}>복제해서 템플릿 만들기</button>
+  </div>
+  {% endif %}
+
+  <div class="lb-stats">
+    <div><div class="k">vCPU</div><div class="v">{{ sel.cpu }}</div></div>
+    <div><div class="k">메모리</div><div class="v">{{ sel.memory_gb }} GB</div></div>
+    <div><div class="k">디스크</div><div class="v">{{ sel.disk_gb }} GB</div></div>
+    <div><div class="k">CPU 사용</div><div class="v">{% if sel.cpu_pct is not None %}{{ sel.cpu_pct }}%{% else %}—{% endif %}</div><div class="lb-bar"><i style="width: {{ sel.cpu_pct|default:0 }}%"></i></div></div>
+    <div><div class="k">메모리 사용</div><div class="v">{% if sel.mem_pct is not None %}{{ sel.mem_pct }}%{% else %}—{% endif %}</div><div class="lb-bar mem"><i style="width: {{ sel.mem_pct|default:0 }}%"></i></div></div>
+    <div><div class="k">데이터스토어</div><div class="v sm lb-one" title="{{ sel.datastores }}">{{ sel.datastores|default:'—' }}</div></div>
+  </div>
+</section>
+
+<div class="lb-two">
+  <section class="lb-card lb-rise" style="animation-delay: .08s">
+    <h3>하드웨어</h3>
+    {% for k, v in sel.hardware %}
+    <div class="lb-row"><span class="k">{{ k }}</span><span class="v lb-one" title="{{ v }}">{{ v }}</span></div>
+    {% endfor %}
+    {% if sel.annotation %}<div class="lb-row"><span class="k">메모</span><span class="v">{{ sel.annotation|linebreaksbr }}</span></div>{% endif %}
+  </section>
+  <section class="lb-card lb-rise" style="animation-delay: .14s">
+    <div class="lb-card-head"><h3>최근 작업 · 접속 기록</h3><span>감사 로그</span></div>
+    {% for l in logs %}
+    <div class="lb-row lb-log">
+      <span class="ld {{ l.result }}" aria-label="{{ l.get_result_display }}"></span>
+      <span class="what lb-one"><b>{{ l.action }}</b> <span>· {{ l.target }}</span></span>
+      <span class="who">{% if l.actor %}{{ l.actor.get_full_name|default:l.actor.username }}{% else %}시스템{% endif %}</span>
+      <span class="at">{{ l.created_at|date:'m-d H:i' }}</span>
+    </div>
+    {% empty %}
+    <p class="lb-empty">아직 기록이 없습니다.</p>
+    {% endfor %}
+  </section>
+</div>
+{% else %}
+<div class="lb-blank"><b>표시할 VM이 없습니다</b>vCenter 계정을 설정하고 동기화하면 ESXi와 VM이 나타납니다.</div>
+{% endif %}
+</div>

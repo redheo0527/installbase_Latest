@@ -1,0 +1,9 @@
+30 0 * * * /srv/django/venv/bin/python /srv/django/config/manage.py update_warranty_dates >> /var/log/ib_warranty_update_log/warranty_update$(/usr/bin/date "+\%Y\%m\%d_\%H\%M\%S").log 2>&1
+30 0 * * * ls -t /var/log/ib_warranty_update_log/*.log | tail -n +201 | xargs -I {} rm -f {}
+0,30 * * * * /srv/django/config/installbase/refresh_token.sh >> /var/log/ib_warranty_update_log/token_refresh.log 2>&1
+0 5 * * * /srv/django/venv/bin/python /srv/django/config/manage.py sync_active_iq_clusters >> /var/log/active_iq_sync.log 2>&1
+0 6 * * * cd /srv/django/config && /srv/django/venv/bin/python manage.py sync_active_iq_health >> /var/log/active_iq_health.log 2>&1
+15 2 * * * runuser -u postgres -- pg_dump -Fc boarddb > /srv/django/backups/db/boarddb-$(date +\%Y\%m\%d).dump 2>> /var/log/ib_db_backup.log && find /srv/django/backups/db -name "boarddb-*.dump" -mtime +14 -delete
+0 3 * * 0 cd /srv/django/config && runuser -u nginx -- /srv/django/venv/bin/python manage.py clearsessions >> /var/log/ib_clearsessions.log 2>&1
+*/5 * * * * cd /srv/django/config && runuser -u nginx -- /srv/django/venv/bin/python manage.py sync_lab_vcenter >> /var/log/ib_lab_sync.log 2>&1
+25 2 * * * mkdir -p -m 700 /srv/django/backups/files && tar -czf /srv/django/backups/files/private-$(date +\%Y\%m\%d).tar.gz -C /srv/django/config private 2>> /var/log/ib_file_backup.log && find /srv/django/backups/files -name "private-*.tar.gz" -mtime +14 -delete

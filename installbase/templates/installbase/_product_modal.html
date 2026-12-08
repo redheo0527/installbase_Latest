@@ -1,0 +1,84 @@
+<div id="product-modal" class="fixed inset-0 modal-backdrop hidden items-center justify-center z-[100] p-4">
+  <div class="bg-white rounded-3xl p-8 w-full max-w-md shadow-2xl">
+    <h3 class="text-xl font-black mb-5">신규 장비 모델</h3>
+    <form id="product-ajax-form" class="space-y-4">
+      {% csrf_token %}
+      <label>장비 구분<select name="device_type"><option value="controller">Controller</option><option value="shelf">Shelf</option></select></label>
+      <label id="product-lineup-wrap">라인업<select name="lineup" required><option value="AFF">AFF</option><option value="FAS">FAS</option><option value="AFX">AFX</option></select></label>
+      <label>모델명<input name="model_name" maxlength="100" required></label>
+      <label>장비 Unit<input type="number" name="unit_height" min="1" max="100" value="1" required></label>
+      <label><span id="product-max-disk-label">최대 내장 디스크 수</span><input type="number" name="max_disk_count" min="0" max="200" value="0" required></label>
+      <div id="controller-hardware-rule-fields" class="space-y-4 rounded-2xl border border-cyan-100 bg-cyan-50/40 p-4">
+        <label>노드 구성<select name="controller_node_count"><option value="2">2노드 HA</option><option value="1">단일 노드</option></select></label>
+        <label>노드당 클러스터 포트<input name="cluster_ports" placeholder="예: e3a, e3b"></label>
+        <label>노드당 FabricPool 포트 수<input type="number" name="fabric_pool_ports_per_node" min="0" max="16" value="2"></label>
+        <label>노드당 Storage 포트 수<input type="number" name="storage_ports_per_node" min="0" max="32" value="0"></label>
+      </div>
+      <label>모델 이미지<input type="file" name="image" accept="image/*"></label>
+      <p id="product-modal-error" class="text-sm text-rose-700" role="alert"></p>
+      <div class="flex gap-3">
+        <button type="button" id="close-product-modal" class="flex-1 p-3 rounded-xl bg-gray-100 font-bold">취소</button>
+        <button type="submit" class="flex-1 p-3 rounded-xl bg-cyan-600 text-white font-bold">등록</button>
+      </div>
+    </form>
+  </div>
+</div>
+<script>
+(() => {
+  const modal = document.getElementById('product-modal');
+  const form = document.getElementById('product-ajax-form');
+  const error = document.getElementById('product-modal-error');
+  const deviceType = form.elements.device_type;
+  function updateType() {
+    const controller = deviceType.value === 'controller';
+    document.getElementById('product-lineup-wrap').style.display = controller ? '' : 'none';
+    form.elements.lineup.disabled = !controller;
+    form.elements.lineup.required = controller;
+    document.getElementById('controller-hardware-rule-fields').style.display = controller ? '' : 'none';
+    ['controller_node_count', 'cluster_ports', 'fabric_pool_ports_per_node', 'storage_ports_per_node'].forEach(name => {
+      form.elements[name].disabled = !controller;
+    });
+    document.getElementById('product-max-disk-label').textContent = controller ? '최대 내장 디스크 수' : 'Shelf 최대 디스크 수';
+  }
+  function close() { modal.classList.add('hidden'); modal.classList.remove('flex'); }
+  document.querySelectorAll('[data-add-product-type]').forEach(button => {
+    button.addEventListener('click', () => {
+      deviceType.value = button.dataset.addProductType;
+      error.textContent = '';
+      updateType();
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    });
+  });
+  deviceType.addEventListener('change', updateType);
+  form.elements.lineup.addEventListener('change', () => {
+    form.elements.controller_node_count.value = '2';
+  });
+  document.getElementById('close-product-modal').addEventListener('click', close);
+  form.addEventListener('submit', async event => {
+    event.preventDefault();
+    const submit = form.querySelector('[type="submit"]');
+    submit.disabled = true;
+    error.textContent = '';
+    try {
+      const response = await fetch('{% url "add_product_ajax" %}', {method: 'POST', body: new FormData(form)});
+      const product = await response.json();
+      if (!response.ok) throw new Error(product.error || '등록에 실패했습니다.');
+      if (product.device_type === 'controller') {
+        const select = document.getElementById('id_product');
+        select.add(new Option(product.name, product.id, true, true));
+      }
+      window.dispatchEvent(new CustomEvent(product.device_type + '-product-created', {detail: product}));
+      if (product.device_type === 'controller') document.getElementById('id_product').dispatchEvent(new Event('change'));
+      close();
+      form.reset();
+      updateType();
+    } catch (failure) {
+      error.textContent = failure.message || '등록 요청에 실패했습니다.';
+    } finally {
+      submit.disabled = false;
+    }
+  });
+  updateType();
+})();
+</script>

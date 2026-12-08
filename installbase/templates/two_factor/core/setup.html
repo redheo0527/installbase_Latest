@@ -1,0 +1,19 @@
+{% extends "two_factor/_base_focus.html" %}
+{% block content %}
+<h1>OTP 등록</h1>
+{% if wizard.steps.current == 'generator' %}
+<p>Google Authenticator 앱에서 <strong>+</strong> → <strong>QR 코드 스캔</strong>을 눌러 아래 그림을 찍으세요.</p>
+<img class="qr" src="{{ QR_URL }}" alt="OTP 등록용 QR 코드">
+<p>스캔이 안 되면 <strong>설정 키 입력</strong>을 골라 이 값을 넣으세요.<br><code>{{ secret_key }}</code></p>
+{% else %}
+<p>Installbase는 로그인할 때 비밀번호와 함께 Google OTP 6자리 코드를 확인합니다.</p>
+<p>휴대폰에 <strong>Google Authenticator</strong> 앱을 설치한 뒤 다음을 누르세요. 등록은 한 번만 하면 됩니다.</p>
+{% endif %}
+<form method="post"{% if wizard.form.errors %} class="bad"{% endif %}>{% csrf_token %}{{ wizard.management_form }}
+{% if wizard.form.errors %}<p class="err" role="alert">코드가 맞지 않습니다. 앱에 지금 보이는 6자리를 입력하세요.</p>{% endif %}
+{% for field in wizard.form.visible_fields %}<label>{% if wizard.steps.current == 'generator' %}앱에 표시된 6자리 코드{% else %}{{ field.label }}{% endif %}{{ field }}</label>{% endfor %}
+{% for field in wizard.form.hidden_fields %}{{ field }}{% endfor %}
+<button type="submit">{% if wizard.steps.current == 'generator' %}등록{% else %}다음{% endif %}</button>
+</form>
+<form method="post" action="{% url 'logout' %}" style="display:inline">{% csrf_token %}<button type="submit" class="sub">로그아웃</button></form>
+{% endblock %}

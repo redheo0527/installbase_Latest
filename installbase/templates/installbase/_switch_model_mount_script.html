@@ -1,0 +1,25 @@
+<script>
+(() => {
+  const form = document.getElementById('switch-model-ajax-form');
+  const name = form.elements.model_name;
+  const mode = form.elements.rack_mount_mode;
+  const height = form.elements.unit_height;
+  let autoTwin = false;
+  function updateMount() {
+    const sn2100 = /(^|[^A-Z0-9])SN2100([^A-Z0-9]|$)/i.test(name.value);
+    if (sn2100) { mode.value = 'twin_1u'; autoTwin = true; }
+    else if (autoTwin) { mode.value = 'individual'; autoTwin = false; }
+    mode.disabled = sn2100;
+    const twin = mode.value === 'twin_1u';
+    height.readOnly = twin;
+    if (twin) height.value = '1';
+    document.getElementById('switch-mount-help').textContent = twin
+      ? '트윈레일킷으로 두 대를 가로로 나란히 배치하며, 세트 전체가 1U를 사용합니다.'
+      : '스위치 #1과 #2를 각 모델의 Unit 높이로 서로 다른 랙에 배치할 수 있습니다.';
+  }
+  name.addEventListener('input', updateMount);
+  mode.addEventListener('change', updateMount);
+  form.addEventListener('reset', () => setTimeout(updateMount, 0));
+  updateMount();
+})();
+</script>

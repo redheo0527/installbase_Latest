@@ -1,0 +1,59 @@
+{% extends 'base.html' %}
+{% block title %}정기점검 수행 현황{% endblock %}
+{% block content %}
+<style>
+    .st-year { height: 36px; padding: 0 10px; border: 1px solid var(--ib-line); border-radius: 10px; background: var(--ib-panel); color: var(--ib-text); font-size: 14px; }
+    .st-wrap { overflow-x: auto; }
+    .st-table td, .st-table th { white-space: nowrap; }
+    .st-table .n { text-align: right; font-variant-numeric: tabular-nums; }
+    .st-table .z { color: var(--ib-faint); }
+    .st-table .bad { color: var(--ib-red); font-weight: 600; }
+    .st-table tfoot td { font-weight: 700; border-top: 2px solid var(--ib-line-2); }
+    .st-note { margin: 0 20px 10px; font-size: 13px; color: var(--ib-muted); }
+    @media print { .ib-phero .acts, .ib-nav, header, aside { display: none !important; } }
+</style>
+<div class="ib-page">
+    <section class="ib-phero">
+        <div class="tx"><h1>정기점검 수행 현황</h1><p>{{ year }}년 점검일 기준 · 점검 완료 저장한 리포트를 작성자별로 셉니다</p></div>
+        <div class="acts">
+            <form method="get"><select class="st-year" name="y" aria-label="연도" onchange="this.form.submit()">{% for y in years %}<option value="{{ y }}"{% if y == year %} selected{% endif %}>{{ y }}년</option>{% endfor %}</select></form>
+            <button type="button" class="ib-btn" onclick="window.print()">인쇄</button>
+            <a class="ib-btn" href="{% url 'inspection_home' %}">정기점검으로</a>
+        </div>
+    </section>
+
+    <section class="ib-card">
+        <div class="ib-card-head"><h2>작성자별 수행<em>리포트 {{ total.reports }}건</em></h2></div>
+        <p class="st-note">월별 숫자는 그 달에 점검한 리포트 수입니다. 지연은 점검일이 점검 기간 마지막 날(예: 12월 점검 → 12월 31일)보다 늦은 리포트입니다. 2026년 점검 기간은 지연으로 세지 않습니다.</p>
+        {% if rows %}
+        <div class="st-wrap"><table class="ib-table st-table">
+            <thead><tr><th>작성자</th>{% for m in month_nums %}<th class="n">{{ m }}월</th>{% endfor %}<th class="n">리포트</th><th class="n">클러스터</th><th class="n">지연</th><th class="n">평균 지연</th><th class="n">서명본 수령</th></tr></thead>
+            <tbody>
+            {% for p in rows %}
+            <tr><td><b>{{ p.name }}</b></td>{% for n in p.months %}<td class="n{% if not n %} z{% endif %}">{{ n }}</td>{% endfor %}
+                <td class="n"><b>{{ p.reports }}</b></td><td class="n">{{ p.clusters }}</td>
+                <td class="n{% if p.late %} bad{% else %} z{% endif %}">{{ p.late }}</td><td class="n{% if not p.late %} z{% endif %}">{% if p.late %}{{ p.avg_late }}일{% else %}—{% endif %}</td>
+                <td class="n">{{ p.signed }} / {{ p.reports }}</td></tr>
+            {% endfor %}
+            </tbody>
+            <tfoot><tr><td>합계</td>{% for n in total.months %}<td class="n">{{ n }}</td>{% endfor %}<td class="n">{{ total.reports }}</td><td class="n">{{ total.clusters }}</td><td class="n">{{ total.late }}</td><td></td><td class="n">{{ total.signed }} / {{ total.reports }}</td></tr></tfoot>
+        </table></div>
+        {% else %}<div class="ib-empty">{{ year }}년에 점검 완료한 리포트가 없습니다.</div>{% endif %}
+    </section>
+
+    <section class="ib-card">
+        <div class="ib-card-head"><h2>지연된 리포트<em>{{ late|length }}건</em></h2></div>
+        {% if late %}
+        <div class="st-wrap"><table class="ib-table st-table">
+            <thead><tr><th>리포트</th><th>문서번호</th><th>점검 기간</th><th>기한</th><th>점검일</th><th class="n">지연</th><th>작성자</th></tr></thead>
+            <tbody>
+            {% for r in late %}
+            <tr><td><a href="{% url 'inspection_edit' r.insp.pk %}"><b>{{ r.insp.title|default:"(제목 없음)" }}</b></a></td><td>{{ r.insp.doc_no|default:"—" }}</td><td>{{ r.period }}</td>
+                <td>{{ r.due|date:"Y.m.d" }}</td><td>{{ r.insp.inspected_at|date:"Y.m.d" }}</td><td class="n bad">{{ r.days }}일</td><td>{{ r.name }}</td></tr>
+            {% endfor %}
+            </tbody>
+        </table></div>
+        {% else %}<div class="ib-empty">지연된 리포트가 없습니다.</div>{% endif %}
+    </section>
+</div>
+{% endblock %}

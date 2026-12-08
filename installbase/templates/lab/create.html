@@ -1,0 +1,202 @@
+{% extends 'base.html' %}
+{% block title %}LAB · VM 생성{% endblock %}
+{% block content %}
+<link rel="stylesheet" href="/media/ui/lab/lab.css?v=20">
+<div class="lb">
+<div class="lb-wrap lc-wrap">
+
+<div class="lc-crumb">
+  <nav aria-label="경로"><a href="{% url 'lab_vm' %}">LAB</a> / <a href="{% url 'lab_vm' %}">가상 머신</a> / <b>VM 생성</b></nav>
+  <a href="{% url 'lab_vm' %}">취소하고 돌아가기</a>
+</div>
+
+<section class="lc-hero lb-rise">
+  <div class="lc-hero-top">
+    <div>
+      <div class="lc-sub">vCenter 6.7{% if hosts.0.cluster %} · {{ hosts.0.cluster }}{% endif %}</div>
+      <h1>새 가상 머신</h1>
+    </div>
+    <span class="lc-mode" data-mode-label>{% if mode == 'iso' %}ISO로 새로 설치{% else %}템플릿에서 복제{% endif %}</span>
+  </div>
+  <ol class="lc-steps" aria-label="진행 단계">
+    <li data-step-ind="1" class="cur"><i></i><div><span class="n">1</span><span class="lc-stepname">방식 · 이름</span></div></li>
+    <li data-step-ind="2"><i></i><div><span class="n">2</span><span class="lc-stepname">위치</span></div></li>
+    <li data-step-ind="3"><i></i><div><span class="n">3</span><span class="lc-stepname">하드웨어</span></div></li>
+    <li data-step-ind="4"><i></i><div><span class="n">4</span><span class="lc-stepname">네트워크</span></div></li>
+    <li data-step-ind="5"><i></i><div><span class="n">5</span><span class="lc-stepname">검토</span></div></li>
+  </ol>
+</section>
+
+{% if error %}
+<div class="lb-blank"><b>vCenter 목록을 읽지 못했습니다</b>{{ error }}<br><a href="?refresh=1">다시 시도</a></div>
+{% else %}
+
+<section class="lc-work" id="lcWork" hidden aria-live="polite">
+  <div class="lc-work-head">
+    <svg aria-hidden="true" class="lc-spin" data-work-spin width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#FF6B2C" stroke-width="2.4"><path d="M21 12a9 9 0 1 1-6.2-8.6"/></svg>
+    <h2 data-work-title>생성 중</h2>
+  </div>
+  <div class="lc-progress" role="progressbar" aria-label="진행률" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><i data-work-bar></i></div>
+  <div class="lc-work-lines mono">
+    <span data-work-step>· vCenter 작업 요청</span>
+    <span data-work-where></span>
+    <span data-work-hw></span>
+    <span>· 완료 후 인벤토리 반영 · 감사 로그 기록</span>
+  </div>
+  <p class="lc-fail" data-work-error role="alert" hidden></p>
+  <div class="lc-work-act">
+    <a class="lb-btn lc-dark" data-work-open hidden>만든 VM 보기</a>
+    <a class="lb-btn" href="{% url 'lab_vm' %}">인벤토리로 이동</a>
+    <button type="button" class="lb-btn" data-work-again>하나 더 만들기</button>
+    <button type="button" class="lb-btn" data-work-retry hidden>입력 화면으로 돌아가기</button>
+  </div>
+</section>
+
+<form id="lcForm" class="lc-body" method="post" action="{% url 'lab_create' %}" novalidate
+      data-task-url="{% url 'lab_task' 0 %}" data-vm-url="{% url 'lab_vm_detail' 'MOID' %}">
+{% csrf_token %}
+<section class="lc-form">
+
+  <div class="lc-pane" data-pane="1">
+    <h2>어떻게 만들까요?</h2>
+    <div class="lc-two" role="radiogroup" aria-label="생성 방식">
+      <label class="lc-choice">
+        <input type="radio" name="mode" value="tpl" required {% if mode == 'tpl' %}checked{% endif %} {% if not templates %}disabled{% endif %}>
+        <svg aria-hidden="true" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#17181B" stroke-width="1.6"><rect x="3" y="3" width="12" height="12" rx="2" stroke-dasharray="3 2"/><rect x="9" y="9" width="12" height="12" rx="2"/></svg>
+        <b>템플릿에서 복제</b>
+        <span>{% if templates %}OS가 설치된 템플릿을 복제합니다. 몇 분 안에 쓸 수 있습니다.{% else %}복제할 수 있는 템플릿이 없습니다.{% endif %}</span>
+      </label>
+      <label class="lc-choice">
+        <input type="radio" name="mode" value="iso" required {% if mode == 'iso' %}checked{% endif %}>
+        <svg aria-hidden="true" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#17181B" stroke-width="1.6"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="2.5"/></svg>
+        <b>ISO로 새로 설치</b>
+        <span>빈 VM을 만들고 데이터스토어의 ISO를 연결합니다. 콘솔에서 OS를 직접 설치합니다.</span>
+      </label>
+    </div>
+    <span class="lc-err" data-err="mode"></span>
+    <label class="lc-field" data-only="tpl"><span class="lc-label">템플릿</span>
+      <select class="lb-input" name="template" required data-msg="템플릿을 고르세요.">
+        {% for t in templates %}<option value="{{ t.moid }}" data-cpu="{{ t.cpu }}" data-mem="{{ t.memory_gb }}" data-disk="{{ t.disk_gb }}" {% if t.moid == pick %}selected{% endif %}>{{ t.name }}{% if t.guest_os %} · {{ t.guest_os }}{% endif %}</option>{% endfor %}
+      </select><span class="lc-err" data-err="template"></span></label>
+    <label class="lc-field" data-only="iso"><span class="lc-label">Guest OS</span>
+      <select class="lb-input" name="guest_id" required data-msg="Guest OS를 고르세요.">
+        {% for value, label in guest_os %}<option value="{{ value }}">{{ label }}</option>{% endfor %}
+      </select><span class="lc-err" data-err="guest_id"></span></label>
+    <label class="lc-field"><span class="lc-label">VM 이름</span>
+      <input class="lb-input mono" type="text" name="name" required maxlength="80" pattern="[A-Za-z0-9][A-Za-z0-9_\-]{0,79}" autocomplete="off" spellcheck="false" placeholder="lab-rocky9-01"
+             data-msg="영문 · 숫자 · - · _ 만, 80자 이하로 입력하세요(첫 글자는 영문·숫자).">
+      <span class="lc-help">영문 · 숫자 · - · _ 만 사용, 중복 이름 불가</span><span class="lc-err" data-err="name"></span></label>
+  </div>
+
+  <div class="lc-pane" data-pane="2" hidden>
+    <h2>어디에 둘까요?</h2>
+    <div class="lc-field"><span class="lc-label" id="lcHostLabel">ESXi 호스트</span>
+      <div class="lc-two" role="radiogroup" aria-labelledby="lcHostLabel">
+        {% for h in hosts %}
+        <label class="lc-card">
+          <input type="radio" name="host" value="{{ h.moid }}" data-label="{{ h.name }}" required {% if forloop.first %}checked{% endif %} data-msg="ESXi 호스트를 고르세요.">
+          <b>{{ h.name }}</b>
+          <span>VM {{ h.vm_count }}대 · CPU {{ h.cpu_pct|default:'—' }}% · 메모리 {{ h.mem_pct|default:'—' }}%</span>
+          <div class="lc-meter"><i style="width: {{ h.mem_pct|default:0 }}%"></i></div>
+        </label>
+        {% endfor %}
+      </div><span class="lc-err" data-err="host"></span></div>
+    <div class="lc-field"><span class="lc-label" id="lcDsLabel">데이터스토어</span>
+      <div class="lc-list" role="radiogroup" aria-labelledby="lcDsLabel">
+        {% for d in opts.datastores %}
+        <label class="lc-row">
+          <input type="radio" name="datastore" value="{{ d.moid }}" data-label="{{ d.name }}" data-free="{{ d.free_gb }}" required {% if forloop.first %}checked{% endif %} data-msg="데이터스토어를 고르세요.">
+          <b>{{ d.name }}</b>
+          <div class="lc-meter"><i style="width: {{ d.used_pct }}%"></i></div>
+          <span class="mono">여유 {{ d.free_gb }} GB / {{ d.cap_gb }} GB</span>
+        </label>
+        {% endfor %}
+      </div><span class="lc-err" data-err="datastore"></span></div>
+    <div class="lc-two">
+      <label class="lc-field"><span class="lc-label">폴더</span>
+        <select class="lb-input" name="folder" required>{% for f in opts.folders %}<option value="{{ f.moid }}">{{ f.name }}</option>{% endfor %}</select>
+        <span class="lc-err" data-err="folder"></span></label>
+      <label class="lc-field"><span class="lc-label">리소스 풀</span>
+        <select class="lb-input" name="pool" required>{% for p in opts.pools %}<option value="{{ p.moid }}">{{ p.name }}</option>{% endfor %}</select>
+        <span class="lc-err" data-err="pool"></span></label>
+    </div>
+  </div>
+
+  <div class="lc-pane" data-pane="3" hidden>
+    <h2>하드웨어</h2>
+    <div class="lc-field"><span class="lc-label" id="lcCpuLabel">vCPU · <b class="mono" data-show="cpu"></b></span>
+      <div class="lc-opts" role="radiogroup" aria-labelledby="lcCpuLabel">
+        {% for v in cpu_choices %}<label class="lc-opt"><input type="radio" name="cpu" value="{{ v }}" required {% if v == 2 %}checked{% endif %}><span>{{ v }}</span></label>{% endfor %}
+      </div><span class="lc-err" data-err="cpu"></span></div>
+    <div class="lc-field"><span class="lc-label" id="lcMemLabel">메모리 · <b class="mono" data-show="mem"></b> GB</span>
+      <div class="lc-opts" role="radiogroup" aria-labelledby="lcMemLabel">
+        {% for v in mem_choices %}<label class="lc-opt"><input type="radio" name="mem" value="{{ v }}" required {% if v == 4 %}checked{% endif %}><span>{{ v }}</span></label>{% endfor %}
+      </div><span class="lc-err" data-err="mem"></span></div>
+    <div class="lc-three">
+      <label class="lc-field"><span class="lc-label">디스크 (GB)</span>
+        <input class="lb-input mono" type="number" name="disk" value="60" min="{{ min_disk }}" max="{{ max_disk }}" required data-msg="디스크: {{ min_disk }}~{{ max_disk }} GB 사이로 입력하세요.">
+        <span class="lc-help" data-only="tpl" data-disk-help></span><span class="lc-err" data-err="disk"></span></label>
+      <label class="lc-field" data-only="iso"><span class="lc-label">프로비저닝</span>
+        <select class="lb-input" name="provisioning">{% for k, v in provisioning.items %}<option value="{{ k }}">{{ v }}</option>{% endfor %}</select>
+        <span class="lc-err" data-err="provisioning"></span></label>
+      <label class="lc-field" data-only="iso"><span class="lc-label">SCSI 컨트롤러</span>
+        <select class="lb-input" name="scsi">{% for k, v in scsi.items %}<option value="{{ k }}">{{ v.0 }}</option>{% endfor %}</select>
+        <span class="lc-help">Windows 설치는 LSI Logic SAS가 편합니다</span><span class="lc-err" data-err="scsi"></span></label>
+    </div>
+    <label class="lc-field" data-only="iso"><span class="lc-label">ISO 이미지</span>
+      <select class="lb-input mono" name="iso" required data-msg="ISO 이미지를 고르세요.">
+        {% for i in opts.isos %}<option value="{{ i }}">{{ i }}</option>{% empty %}<option value="">ISO 파일이 없습니다</option>{% endfor %}
+      </select><span class="lc-err" data-err="iso"></span></label>
+    <p class="lc-note" data-only="tpl">템플릿에서 복제하면 디스크 형식과 네트워크 어댑터 종류는 템플릿을 따릅니다. 디스크는 늘릴 수만 있습니다.</p>
+  </div>
+
+  <div class="lc-pane" data-pane="4" hidden>
+    <h2>네트워크</h2>
+    <div class="lc-two">
+      <label class="lc-field"><span class="lc-label">포트그룹</span>
+        <select class="lb-input" name="network" required>{% for n in opts.networks %}<option value="{{ n.moid }}" {% if n.name == 'VM Network' %}selected{% endif %}>{{ n.name }}</option>{% endfor %}</select>
+        <span class="lc-err" data-err="network"></span></label>
+      <label class="lc-field" data-only="iso"><span class="lc-label">어댑터</span>
+        <select class="lb-input" name="nic">{% for k, v in nic.items %}<option value="{{ k }}">{{ v.0 }}</option>{% endfor %}</select>
+        <span class="lc-err" data-err="nic"></span></label>
+    </div>
+    <p class="lc-note">호스트명 · IP는 VM이 부팅된 뒤 콘솔에서 직접 설정합니다(Guest 커스터마이즈 사용 안 함).</p>
+    <label class="lc-check"><input type="checkbox" name="power_on" value="1" checked>생성 후 전원 켜기</label>
+  </div>
+
+  <div class="lc-pane" data-pane="5" hidden>
+    <h2>검토</h2>
+    <div class="lc-review" id="lcReview"></div>
+    <p class="lc-ok">제출하면 서버에서 이름 중복 · 데이터스토어 여유 공간 · CPU/메모리 한도를 다시 확인합니다.</p>
+    <p class="lc-fail" id="lcFail" role="alert" hidden></p>
+  </div>
+
+  <div class="lc-nav">
+    <button type="button" class="lb-btn big" data-prev disabled>이전</button>
+    <span></span>
+    <button type="button" class="lb-btn big lc-dark" data-next>다음</button>
+  </div>
+</section>
+
+<aside class="lc-side lb-rise" aria-label="요약">
+  <div class="lc-side-k">요약</div>
+  <b class="lc-side-name" data-show="name">이름 없음</b>
+  <div class="lc-side-stats">
+    <div><span>vCPU</span><b data-show="cpu"></b></div>
+    <div><span>메모리</span><b><span data-show="mem"></span>G</b></div>
+    <div><span>디스크</span><b><span data-show="disk"></span>G</b></div>
+  </div>
+  <div class="lc-side-rows">
+    <span><i>방식</i> · <span data-show="mode"></span></span>
+    <span><i>호스트</i> · <span data-show="host"></span></span>
+    <span><i>데이터스토어</i> · <span data-show="datastore"></span></span>
+    <span><i>네트워크</i> · <span data-show="network"></span></span>
+  </div>
+  <p class="lc-side-k">CPU 최대 {{ max_cpu }} · 메모리 최대 {{ max_mem }} GB (서버에서 검증)</p>
+</aside>
+</form>
+{% endif %}
+</div>
+</div>
+<script src="/media/ui/lab/lab-create.js?v=3" defer></script>
+{% endblock %}

@@ -1,0 +1,49 @@
+{% extends 'base.html' %}
+
+{% block content %}
+<div class="ib-page">
+    <section class="ib-phero">
+        <div class="tx"><h1>삭제된 스위치</h1><p>삭제 처리된 스위치 {{ switches|length }}쌍, 삭제일시 순</p></div>
+        <img class="art" src="/media/ui/img/product/AFX_2K.png" alt="">
+    </section>
+
+    <form class="ib-tools" method="get">
+        <span class="count">{{ switches|length }}건</span>
+        <input type="text" class="ib-tool-search" name="q" value="{{ query|default:'' }}" placeholder="이 목록에서 검색" aria-label="목록 검색어">
+        {% if query %}<a class="ib-link" href="?">초기화</a>{% endif %}
+        <a class="ib-link" href="{% url 'clusterswitch_list' %}">일반 목록으로</a>
+    </form>
+
+    <div class="ib-card visible">
+        <table class="ib-table">
+            <thead><tr>
+                <th class="hide-m">장비</th>
+                <th>Switch #1</th>
+                <th class="hide-m">Switch #2</th>
+                <th class="hide-m">구성</th>
+                <th class="hide-m">백계약 종료</th>
+                <th class="num">삭제일시</th>
+                <th class="num">관리</th>
+            </tr></thead>
+            <tbody>
+                {% for switch in switches %}
+                <tr>
+                    <td class="hide-m">{% if switch.switch_model_1.front_image %}<img class="ib-dev" src="{{ switch.switch_model_1.front_image.url }}" alt="{{ switch.switch_model_1.model_name }}" loading="lazy">{% endif %}</td>
+                    <td><span class="ib-id">{{ switch.switch_name_1|default:"—" }}</span><span class="ib-sub ib-mono">{{ switch.serial_number_1 }}{% if switch.ip_address_1 %} · {{ switch.ip_address_1 }}{% endif %}</span></td>
+                    <td class="hide-m"><span class="ib-id">{{ switch.switch_name_2|default:"—" }}</span><span class="ib-sub ib-mono">{{ switch.serial_number_2 }}{% if switch.ip_address_2 %} · {{ switch.ip_address_2 }}{% endif %}</span></td>
+                    <td class="hide-m"><span class="ib-pill">{% if switch.switch_type == 'cluster' %}Cluster{% elif switch.switch_type == 'fabric_pool' %}Fabric Pool{% elif switch.switch_type == 'storage' %}Storage{% else %}—{% endif %}</span><span class="ib-sub">{{ switch.switch_model_1.model_name|default:"" }}</span></td>
+                    <td class="hide-m">{{ switch.contract_end_date|date:"Y.m.d"|default:"—" }}</td>
+                    <td class="num">{{ switch.deleted_at|date:"Y.m.d H:i" }}</td>
+                    <td class="num"><span class="ib-row-acts">
+                        <form method="post" action="{% url 'clusterswitch_restore' switch.pk %}" onsubmit="return confirm('이 스위치의 삭제를 취소하시겠습니까?');">{% csrf_token %}<button type="submit" title="삭제 취소" aria-label="삭제 취소"><i class="fa-solid fa-rotate-left"></i></button></form>
+                        {% if user.is_staff or user.is_superuser %}<form method="post" action="{% url 'deleted_purge' 'clusterswitch' switch.pk %}" onsubmit="return confirm('완전 삭제하면 되돌릴 수 없습니다. 정말 지울까요?');">{% csrf_token %}<button type="submit" class="danger" title="완전 삭제" aria-label="완전 삭제"><i class="fa-solid fa-trash"></i></button></form>{% endif %}
+                    </span></td>
+                </tr>
+                {% empty %}
+                <tr><td colspan="7" class="ib-empty">{% if query %}검색된 결과가 없습니다.{% else %}삭제된 스위치가 없습니다.{% endif %}</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endblock %}

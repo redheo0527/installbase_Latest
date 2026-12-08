@@ -1,0 +1,1166 @@
+{% extends 'base.html' %}
+{% load ui_tags engineer_tags %}
+
+{% block content %}
+<style>
+    .info-card { background: var(--ib-panel) !important; border-radius: 14px; border: 1px solid var(--ib-line) !important; padding: 18px; position: relative; }
+
+    /* 텍스트 스타일 */
+    .label-text { font-size: 12px; font-weight: 500; color: var(--ib-muted); margin-bottom: 2px; }
+    .value-text { font-size: 14px; font-weight: 600; color: var(--ib-text); }
+    .ib-page .info-card h4 { font-size: 16px !important; line-height: 24px; font-weight: 600 !important; color: var(--ib-text) !important; }
+    .ib-page .info-card .font-black { font-weight: 600 !important; }
+    .ib-page .info-card .italic { font-style: normal !important; }
+    .ib-page .info-card .tracking-widest, .ib-page .info-card .uppercase { letter-spacing: 0 !important; text-transform: none !important; }
+    .ib-page .info-card .text-2xl, .ib-page .info-card .text-3xl { font-size: 18px !important; line-height: 24px !important; }
+
+    /* 슬롯 정보 공백 해결 */
+    .pre-wrap { white-space: pre-wrap; word-break: break-all; display: block; }
+
+    /* 장비 상세: 그래파이트 시안 (claude.ai 'Installbase 메인 랜딩' › 장비 상세 리디자인) */
+    .ib-scroll:has(.dt) { background:#F1F0ED; }
+    .dt { --g-ink:#17181B; --g-mute:#62666E; --g-line:#E4E2DD; --g-line-2:#ECEAE5; --g-line-3:#F0EEE9; --g-soft:#F7F6F3; --g-dark:#17181B; --g-accent:#FF6B2C; --g-green:#146C3E; --g-amber:#93450B; --g-num:"Space Grotesk","IBM Plex Sans KR",sans-serif;
+          display:flex; flex-direction:column; gap:20px; color:var(--g-ink); }
+    .dt .mono { font-family:"JetBrains Mono",monospace; }
+    .dt-rise { animation:dtRise .7s cubic-bezier(.2,.7,.2,1) both; animation-delay:var(--delay,0s); }
+    .dt-crumb { display:flex; flex-wrap:wrap; align-items:center; gap:8px; margin:0; font-size:13px; color:var(--g-mute); }
+    .dt-crumb a { color:var(--g-mute); } .dt-crumb b { font-weight:600; color:var(--g-ink); }
+
+    .dt-hero { position:relative; display:flex; flex-direction:column; gap:26px; overflow:hidden; padding:clamp(20px,2.6vw,32px); border-radius:22px; background:var(--g-dark); color:#E9EAEC; }
+    .dt-hero-grid { display:grid; grid-template-columns:minmax(0,1.1fr) minmax(0,1fr); gap:28px; align-items:center; }
+    .dt-hero-grid.one { grid-template-columns:minmax(0,1fr); }
+    .dt-hero-tx { display:flex; flex-direction:column; gap:14px; min-width:0; }
+    .dt-chips { display:flex; flex-wrap:wrap; align-items:center; gap:8px; }
+    .dt-chip { display:inline-flex; align-items:center; gap:6px; padding:3px 10px; border-radius:999px; background:#26282D; font-size:12px; color:#E9EAEC; }
+    .dt-chip.line { border:1px solid #34363C; background:none; color:#A9ACB3; }
+    .dt-chip.ok { background:rgba(30,158,90,.16); color:#5BD69A; font-weight:600; }
+    .dt-chip.bad { background:rgba(217,45,32,.18); color:#FF8A80; font-weight:600; }
+    .dt-chip.ok i, .dt-chip.bad i { width:6px; height:6px; border-radius:50%; background:currentColor; animation:dtBlink 1.5s steps(2,jump-none) infinite; }
+    .dt-chip .ib-flag { display:inline-flex; width:16px; height:11px; overflow:hidden; border-radius:2px; }
+    .dt-chip .ib-flag:empty { display:none; }
+    .dt-chip .ib-flag img { width:100%; height:100%; object-fit:cover; }
+    .dt-hero h1 { margin:0; font-family:var(--g-num); font-size:clamp(28px,2.6vw,48px); line-height:1.05; font-weight:700; letter-spacing:-.035em; color:#fff; overflow-wrap:anywhere; }
+    .dt-hero-tx > p { margin:0; font-size:15px; color:#A9ACB3; }
+    .dt-acts { display:flex; flex-wrap:wrap; gap:8px; margin-top:6px; }
+    .dt-btn { display:inline-flex; align-items:center; gap:8px; height:44px; padding:0 16px; border:1px solid #3A3D44; border-radius:12px; background:none; color:#fff !important; font:inherit; font-weight:600; cursor:pointer; transition:transform .2s, background-color .2s; }
+    .dt-btn.primary { border:0; padding:0 18px; background:var(--g-accent); color:var(--g-ink) !important; font-weight:700; }
+    .dt-btn.aiq { border-color:#fff; background:#fff; }
+    .dt-btn img { height:18px; }
+    @media (hover:hover) and (pointer:fine) { .dt-btn:hover { transform:translateY(-1px); background:rgba(255,255,255,.06); } .dt-btn.primary:hover { background:#FF7F47; } }
+    .dt-chassis { display:flex; flex-direction:column; gap:14px; min-width:0; }
+    .dt-box { position:relative; overflow:hidden; padding:12px; border:1px solid #2A2C31; border-radius:14px; background:#0F1013; }
+    .dt-box header { display:flex; justify-content:space-between; margin-bottom:10px; font-family:"JetBrains Mono",monospace; font-size:11px; color:#8E929A; }
+    .dt-bays { display:grid; grid-template-columns:repeat(6,minmax(0,1fr)); gap:6px; }
+    .dt-bays span { display:flex; align-items:flex-end; justify-content:space-between; height:34px; padding:5px 6px; box-sizing:border-box; border:1px solid #2A2C31; border-radius:5px; background:#1D1F24; }
+    .dt-bays span::before { content:''; width:40%; height:3px; border-radius:2px; background:#34363C; }
+    .dt-bays span::after { content:''; width:5px; height:5px; border-radius:50%; background:#3FE0A0; box-shadow:0 0 6px #3FE0A0; animation:dtBlink 1.5s steps(2,jump-none) infinite; animation-delay:var(--d); }
+    .dt-box .sweep { position:absolute; inset:0 auto 0 0; width:22%; background:linear-gradient(90deg,rgba(255,255,255,0),rgba(255,255,255,.06),rgba(255,255,255,0)); animation:dtSweep 3.2s ease-in-out infinite; }
+    .dt-ha-link { display:flex; align-items:center; }
+    .dt-ha-node { flex:0 1 180px; min-width:0; padding:12px 14px; border-radius:12px; background:#fff; color:var(--g-ink); }
+    .dt-ha-node small { display:flex; align-items:center; gap:6px; font-size:12px; color:var(--g-mute); }
+    .dt-ha-node small::before { content:''; width:7px; height:7px; border-radius:50%; background:#1E9E5A; }
+    .dt-ha-node b { display:block; overflow:hidden; font-family:"JetBrains Mono",monospace; font-weight:600; text-overflow:ellipsis; white-space:nowrap; }
+    .dt-ha-wire { flex:1 1 60px; min-width:40px; display:flex; flex-direction:column; align-items:center; gap:6px; color:var(--g-accent); }
+    .dt-ha-wire i { display:block; width:100%; height:2px; background:linear-gradient(90deg,currentColor 50%,transparent 50%) 0 0 / 14px 2px repeat-x; animation:dtFlow .9s steps(14) infinite; }
+    .dt-ha-wire span { font-size:11px; color:#A9ACB3; white-space:nowrap; }
+    .dt-ha-wire.warn { color:#F5B042; }
+    .dt-stats { display:grid; grid-template-columns:repeat(6,minmax(0,1fr)); gap:1px; margin:0; overflow:hidden; border-radius:14px; background:#2A2C31; }
+    .dt-stats div { min-width:0; padding:14px 16px; background:#1D1F24; }
+    .dt-stats dt { font-size:12px; color:#8E929A; }
+    .dt-stats dd { margin:2px 0 0; overflow:hidden; font-family:var(--g-num); font-size:20px; font-weight:700; color:#fff; text-overflow:ellipsis; white-space:nowrap; }
+    .dt-stats dd small { margin-left:4px; font-family:"IBM Plex Sans KR",sans-serif; font-size:12px; font-weight:500; color:#8E929A; }
+
+    .dt-two #ibFabric { display:none; }
+    .dt-main { display:grid; grid-template-columns:minmax(0,1.9fr) minmax(320px,1fr); gap:20px; align-items:start; }
+    .dt-col { display:flex; flex-direction:column; gap:20px; min-width:0; }
+    .dt-card { padding:20px; border:1px solid var(--g-line); border-radius:18px; background:#fff; }
+    .dt-card > h2, .dt-card-head h2 { margin:0; font-size:16px; font-weight:600; }
+    .dt-card-head { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:8px 12px; margin-bottom:14px; }
+    .dt-card-head h2 em { margin-left:6px; font-family:"JetBrains Mono",monospace; font-size:13px; font-style:normal; font-weight:500; color:var(--g-mute); }
+    .dt-card-head .tools { display:flex; flex-wrap:wrap; align-items:center; gap:6px; }
+    .dt-card-head .tools > span { margin-right:4px; font-family:var(--g-num); font-size:13px; color:var(--g-mute); }
+    .dt-sbtn { display:inline-flex; align-items:center; min-height:34px; padding:0 12px; border:1px solid var(--g-line); border-radius:9px; background:#fff; font:inherit; font-size:12.5px; font-weight:600; color:var(--g-ink); cursor:pointer; transition:background-color .2s; }
+    .dt-sbtn:hover { background:var(--g-soft); }
+    .dt-sbtn.danger { color:#B42318; border-color:#F3C9C4; }
+    /* HA 장을 종이처럼 겹쳐 쌓는다. 위치는 JS가 --y로 주고, 겹친 장은 이름 줄(60px)만 보이게 자른다 */
+    .dt-stack { position:relative; height:60px; }
+    .dt-sheet { position:absolute; inset:0 0 auto; transform:translateY(var(--y,0)); clip-path:inset(0 0 calc(100% - 60px) 0 round 18px); border:1px solid var(--g-line); border-radius:18px; background:#fff; }
+    .dt-stack.ready .dt-sheet { transition:transform .62s cubic-bezier(.22,.8,.24,1) var(--d,0ms), clip-path .62s cubic-bezier(.22,.8,.24,1) var(--d,0ms); }
+    .dt-sheet.open { clip-path:inset(0 0 0 0 round 18px); }
+    .dt-sheet.under::after { content:""; position:absolute; inset:34px 0 auto; height:16px; background:linear-gradient(transparent, rgba(23,24,27,.09)); pointer-events:none; }
+    .dt-sheet > header { display:flex; align-items:center; justify-content:space-between; gap:12px; height:58px; padding:0 14px 0 20px; }
+    .dt-sheet.open > header { flex-wrap:wrap; height:auto; min-height:58px; padding:10px 14px 10px 20px; }
+    .dt-sheet-tab { display:flex; flex:1 1 auto; align-items:center; gap:10px; min-width:0; height:100%; padding:0; border:0; background:none; font:inherit; color:var(--g-ink); text-align:left; white-space:nowrap; cursor:pointer; }
+    .dt-sheet.open .dt-sheet-tab { flex:0 1 auto; cursor:default; }
+    .dt-sheet-tab b { font-size:16px; font-weight:600; }
+    .dt-sheet-tab em { font-family:"JetBrains Mono",monospace; font-size:13px; font-style:normal; font-weight:500; color:var(--g-mute); }
+    .dt-sheet-tab .nm { display:flex; gap:14px; min-width:0; overflow:hidden; font-family:"JetBrains Mono",monospace; font-size:13.5px; font-weight:600; }
+    .dt-sheet-tab .nm span { overflow:hidden; text-overflow:ellipsis; }
+    .dt-sheet-tab .nm span + span::before { content:"/"; margin-right:14px; color:#C9C6BF; }
+    .dt-sheet.open .dt-sheet-tab .nm { display:none; }
+    .dt-sheet:not(.open) > header:hover { background:var(--g-soft); }
+    .dt-sheet > header .tools { display:none; flex-wrap:wrap; align-items:center; gap:6px; }
+    .dt-sheet > header .tools > span { margin-right:4px; font-family:var(--g-num); font-size:13px; color:var(--g-mute); }
+    .dt-sheet.open > header .tools { display:flex; }
+    .dt-sheet-body .dt-nodes { padding:0 14px 14px; }
+    .dt-sheet-body .dt-node { animation:none; }
+    .dt-nodes { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:14px; }
+    .dt-nodes.one { grid-template-columns:minmax(0,1fr); }
+    .dt-osline { display:flex; flex-wrap:wrap; align-items:center; gap:6px 14px; padding:9px 12px; border-radius:10px; background:var(--g-soft); font-size:12.5px; color:var(--g-mute); }
+    .dt-osline b { color:var(--g-ink); font-weight:600; }
+    .dt-osline > span { white-space:nowrap; }
+    .dt-node { display:flex; flex-direction:column; gap:14px; min-width:0; padding:18px; border:1px solid var(--g-line); border-radius:18px; background:#fff; animation:dtRise .7s cubic-bezier(.2,.7,.2,1) both; animation-delay:var(--delay,0s); }
+    .dt-node.bad { border-color:#F3C9C4; }
+    .dt-node header { display:flex; align-items:center; justify-content:space-between; gap:10px; }
+    .dt-node .id { display:flex; align-items:center; gap:12px; min-width:0; }
+    .dt-node .no { flex:0 0 40px; height:40px; display:grid; place-items:center; border-radius:11px; background:var(--g-ink); color:#fff; font-family:var(--g-num); font-weight:700; }
+    .dt-node .id > span:last-child { min-width:0; }
+    .dt-node .id small { display:block; font-size:12px; color:var(--g-mute); }
+    .dt-node .id b { display:block; overflow:hidden; font-family:"JetBrains Mono",monospace; font-size:16px; font-weight:600; text-overflow:ellipsis; white-space:nowrap; }
+    .dt-up { display:inline-flex; align-items:center; gap:6px; flex:none; padding:3px 9px; border-radius:999px; background:#E6F4EC; font-size:12px; font-weight:600; color:var(--g-green); }
+    .dt-up::before { content:''; width:6px; height:6px; border-radius:50%; background:currentColor; }
+    .dt-up.bad { background:#FDE7E5; color:#B42318; }
+    .dt-serial { display:flex; align-items:center; justify-content:space-between; gap:10px; min-height:44px; padding:0 12px; border:1px solid var(--g-line-2); border-radius:10px; background:var(--g-soft); font:inherit; color:var(--g-ink); cursor:pointer; transition:background-color .2s, border-color .2s; }
+    .dt-serial:hover { border-color:#CFCBC3; }
+    .dt-serial span { font-size:12px; color:var(--g-mute); }
+    .dt-serial b { font-family:"JetBrains Mono",monospace; font-weight:600; }
+    .dt-serial em { font-size:12px; font-style:normal; font-weight:600; color:var(--g-mute); }
+    .dt-serial.done em { color:var(--g-green); }
+    .dt-ips { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; }
+    .dt-ip { display:flex; flex-direction:column; align-items:flex-start; gap:2px; min-height:56px; padding:8px 12px; box-sizing:border-box; border:1px solid var(--g-line-2); border-radius:10px; }
+    .dt-ip span { font-size:12px; color:var(--g-mute); }
+    .dt-ip b { font-family:"JetBrains Mono",monospace; font-size:13px; font-weight:600; overflow-wrap:anywhere; }
+    .dt-ip .dt-ver { font-size:12px; color:var(--g-mute); }
+    a.dt-ip { border-style:dashed; border-color:#CFCBC3; transition:background-color .2s; }
+    a.dt-ip:hover { background:var(--g-soft); }
+    a.dt-ip b { font-family:inherit; color:var(--g-amber); }
+    .dt-ports { display:flex; flex-direction:column; gap:6px; font-size:12px; color:var(--g-mute); }
+    .dt-ports div { display:flex; flex-wrap:wrap; align-items:center; gap:6px; }
+    .dt-node .ni { display:block; padding:8px 10px; border-radius:8px; background:#FDE7E5; font-size:12.5px; font-weight:600; color:#B42318; }
+    .dt-term-head { display:flex; flex-wrap:wrap; align-items:baseline; justify-content:space-between; gap:8px; }
+    .dt-term-head span { font-size:13px; color:var(--g-mute); }
+    .dt-term-head b { font-family:var(--g-num); font-size:22px; color:var(--g-ink); }
+    .dt-track { position:relative; padding:22px 0 6px; }
+    .dt-track > div { height:10px; overflow:hidden; border-radius:5px; background:#EEECE7; }
+    .dt-track > div i { display:block; height:100%; border-radius:5px; background:var(--g-ink); transform-origin:left; animation:dtGrow 1.4s cubic-bezier(.2,.7,.2,1) both .5s; }
+    .dt-today { position:absolute; top:0; display:flex; flex-direction:column; align-items:center; transform:translateX(-50%); }
+    .dt-today b { padding:0 6px; border-radius:5px; background:var(--g-accent); font-size:11px; font-weight:700; color:var(--g-ink); }
+    .dt-today i { width:2px; height:22px; background:var(--g-accent); }
+    .dt-tiles { display:grid; grid-template-columns:repeat(auto-fit,minmax(140px,1fr)); gap:10px; margin-top:12px; }
+    .dt-tiles div { padding:10px 12px; border-radius:10px; background:var(--g-soft); }
+    .dt-tiles span { display:block; font-size:12px; color:var(--g-mute); }
+    .dt-tiles b { font-family:var(--g-num); font-weight:700; }
+    .dt-slots { display:grid; grid-template-columns:repeat(auto-fit,minmax(240px,1fr)); gap:12px; }
+    .dt-slot { display:flex; align-items:center; gap:14px; padding:14px; border:1px solid var(--g-line-2); border-radius:14px; }
+    .dt-slot > i { flex:0 0 48px; height:48px; display:grid; place-items:center; border-radius:12px; background:var(--g-ink); color:#fff; font-size:18px; }
+    .dt-slot span { display:block; min-width:0; }
+    .dt-slot small { display:block; font-size:12px; color:var(--g-mute); }
+    .dt-slot small b { color:var(--g-green); }
+    .dt-slot small b.bad { color:#B42318; }
+    .dt-slot strong { display:block; font-family:"JetBrains Mono",monospace; font-weight:600; }
+    .dt-check-head { display:flex; align-items:center; gap:16px; margin-bottom:14px; }
+    .dt-ring { position:relative; flex:0 0 76px; height:76px; }
+    .dt-ring svg { transform:rotate(-90deg); }
+    .dt-ring circle { fill:none; stroke-width:8; }
+    .dt-ring .track { stroke:#EEECE7; }
+    .dt-ring .fill { stroke:var(--g-ink); stroke-linecap:round; stroke-dasharray:194.8; stroke-dashoffset:var(--off); animation:dtRing 1.6s cubic-bezier(.2,.7,.2,1) both .3s; }
+    .dt-ring b { position:absolute; inset:0; display:grid; place-items:center; font-family:var(--g-num); font-size:20px; }
+    .dt-check-head p { margin:2px 0 0; font-size:13px; color:var(--g-mute); }
+    .dt-checks li { display:flex; align-items:center; gap:10px; min-height:44px; padding:0 4px; border-top:1px solid var(--g-line-3); }
+    .dt-checks li > i { flex:0 0 22px; height:22px; display:grid; place-items:center; border-radius:50%; background:#FDF0E1; font-size:11px; color:#fff; }
+    .dt-checks li > i::after { content:''; width:6px; height:6px; border-radius:50%; background:#B54708; }
+    .dt-checks li.ok > i { background:#1E9E5A; }
+    .dt-checks li.ok > i::after { content:'✓'; width:auto; height:auto; background:none; font-style:normal; font-weight:700; font-family:system-ui,sans-serif; } /* ✓ 한 글자 때문에 2MB Pretendard를 받지 않도록 */
+    .dt-checks li span { flex:1; min-width:0; }
+    .dt-checks li b { font-size:13px; font-weight:600; color:var(--g-amber); }
+    .dt-checks li.ok b { color:var(--g-green); }
+    .dt-place { display:flex; align-items:center; gap:12px; margin-bottom:12px; padding:12px; border-radius:12px; background:var(--g-soft); }
+    .dt-place > i { flex:0 0 40px; height:40px; display:grid; place-items:center; border-radius:10px; background:var(--g-ink); color:#fff; }
+    .dt-place span { min-width:0; }
+    .dt-place strong { display:block; font-weight:600; }
+    .dt-place small { display:block; font-family:"JetBrains Mono",monospace; font-size:12px; color:var(--g-mute); }
+    .dt-place a { margin-left:auto; font-size:12px; font-weight:600; white-space:nowrap; }
+    .dt-kv { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:0 24px; margin:0; }
+    .dt-kv div { padding:9px 0; border-top:1px solid var(--g-line-3); }
+    .dt-kv dt, .dt-long dt { font-size:12px; color:var(--g-mute); }
+    .dt-kv dd { margin:0; font-weight:600; overflow-wrap:anywhere; }
+    .dt-kv dd.warn { color:var(--g-amber); }
+    .dt-kv dd img { height:18px; }
+    .dt-englink { display:inline-block; margin-top:4px; font-size:12.5px; font-weight:500; color:var(--ib-blue); }
+    .dt-people { display:flex; flex-wrap:wrap; align-items:center; gap:4px; margin-top:4px !important; font-size:13px; font-weight:500 !important; }
+    .dt-people i { width:26px; height:26px; display:grid; place-items:center; border-radius:50%; background:var(--g-ink); font-size:11px; font-style:normal; font-weight:700; color:#fff; }
+    .dt-people i:nth-of-type(2) { background:#4A4D55; } .dt-people i:nth-of-type(3) { background:#7A7D85; }
+    .dt-long { margin:0; }
+    .dt-long div { padding:10px 0 0; border-top:1px solid var(--g-line-3); }
+    .dt-long dd { margin:0 0 10px; font-size:13px; white-space:pre-wrap; overflow-wrap:anywhere; }
+
+    .dt-tabcard { overflow:hidden; border:1px solid var(--g-line); border-radius:18px; background:#fff; }
+    .dt .ib-tabs { display:flex; flex-wrap:nowrap; gap:4px; margin:0; padding:10px 12px; overflow-x:auto; border-bottom:1px solid var(--g-line-2); }
+    .dt .ib-tab { flex:0 0 auto; height:auto; min-height:40px; padding:0 14px; border-radius:10px; font-weight:600; color:#4A4D55; transition:background-color .2s; }
+    .dt .ib-tab::after { display:none !important; }
+    .dt .ib-tab[aria-selected="true"] { background:var(--g-ink); color:#fff; }
+    .dt .ib-tab:not([aria-selected="true"]):hover { background:var(--g-soft); }
+    .dt .ib-tabpanel > .ib-card, .dt .ib-tabpanel > .info-card { margin:0; border:0 !important; border-radius:0; box-shadow:none !important; background:#fff !important; }
+
+    /* 장비 상세 통합 시안: Active IQ 값과 HA 선택 */
+    .dt-top { display:flex; flex-wrap:wrap; align-items:center; gap:8px 16px; }
+    .dt-top .dt-crumb { min-width:0; }
+    .dt-jump { display:flex; gap:4px; max-width:100%; margin-left:auto; overflow-x:auto; }
+    .dt-jump a { flex:0 0 auto; padding:6px 10px; border-radius:8px; background:#fff; border:1px solid var(--g-line); font-size:12px; font-weight:600; color:var(--g-ink); }
+    .dt-jump a:hover { border-color:var(--g-ink); }
+    .dt-chip.aiq { background:#fff; color:var(--g-ink); font-weight:700; }
+    .dt-hero-tx > p .mono { color:#E9EAEC; }
+    .dt-acts form { margin:0; }
+    .dt-btn .spin { display:none; }
+    .dt-btn.busy .spin { display:inline-block; animation:dtSpin .8s linear infinite; }
+    .dt-btn.busy .still { display:none; }
+    .dt-tiles { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:8px; }
+    .dt-tile { display:flex; flex-direction:column; gap:6px; min-width:0; padding:9px; border:1.5px solid #34363C; border-radius:12px; background:#1D1F24; font:inherit; text-align:left; color:#E9EAEC; cursor:pointer; transition:transform .2s, border-color .2s, background-color .2s; }
+    .dt-tile:hover { transform:translateY(-1px); }
+    .dt-tile[aria-pressed="true"] { border-color:var(--g-accent); background:#24262C; }
+    .dt-tile > span:first-child { display:flex; align-items:center; gap:6px; }
+    .dt-tile > span:first-child b { font-size:12px; color:#fff; }
+    .dt-tile > span:first-child small { margin-left:auto; font-family:"JetBrains Mono",monospace; font-size:10px; color:#A9ACB3; }
+    .dt-tile .tn { display:flex; align-items:center; gap:6px; min-width:0; padding:5px 7px; border-radius:7px; background:#fff; color:var(--g-ink); }
+    .dt-tile .tn::before { content:''; flex:0 0 6px; height:6px; border-radius:50%; background:#1E9E5A; animation:dtBlink 1.5s steps(2,jump-none) infinite; }
+    .dt-tile .tn.bad::before { background:#D92D20; }
+    .dt-tile .tn span { overflow:hidden; font-family:"JetBrains Mono",monospace; font-size:10.5px; font-weight:600; text-overflow:ellipsis; white-space:nowrap; }
+    .dt-tile .led { display:grid; grid-template-columns:repeat(24,minmax(0,1fr)); gap:1px; margin-top:2px; }
+    .dt-tile .led i { height:6px; border-radius:1px; background:#3FE0A0; opacity:.5; animation:dtFlick .9s steps(4,jump-none) infinite; animation-delay:var(--d); }
+    .dt-flowline { display:flex; align-items:center; gap:10px; margin-top:10px; color:var(--g-accent); }
+    .dt-flowline i { flex:1; height:2px; background:linear-gradient(90deg,currentColor 50%,transparent 50%) 0 0 / 14px 2px repeat-x; animation:dtFlow .8s steps(14) infinite; }
+    .dt-flowline i:last-child { animation-direction:reverse; }
+    .dt-flowline span { font-size:10px; font-weight:700; color:#A9ACB3; white-space:nowrap; }
+    .dt-flowline.warn { color:#F5B042; }
+    .dt-stats.aiq { grid-template-columns:repeat(9,minmax(0,1fr)); }
+    .dt-stats.aiq div { padding:12px 14px; }
+    .dt-stats.aiq dt { overflow:hidden; font-size:11px; text-overflow:ellipsis; white-space:nowrap; }
+    .dt-stats.aiq dd { font-size:16px; }
+    .dt-stats dt small { font-size:9px; opacity:.7; }
+    .dt-habar { display:flex; flex-wrap:wrap; align-items:center; gap:10px 14px; }
+    .dt-habar:empty { display:none; }
+    .dt-seg { display:flex; gap:4px; max-width:100%; padding:4px; overflow-x:auto; border-radius:12px; background:#E8E6E1; }
+    .dt-seg button { flex:0 0 auto; display:inline-flex; align-items:center; gap:6px; min-height:34px; padding:0 14px; border:0; border-radius:9px; background:transparent; font:inherit; font-size:12px; font-weight:700; color:var(--g-mute); cursor:pointer; transition:background-color .25s, color .25s; white-space:nowrap; }
+    .dt-seg button small { font-family:var(--g-num); font-weight:500; opacity:.7; }
+    .dt-seg button[aria-selected="true"] { background:#fff; color:var(--g-ink); box-shadow:0 1px 2px rgba(23,24,27,.12); }
+    .dt-habar > span { font-size:12px; color:var(--g-mute); }
+    .dt-habar > span b { color:var(--g-ink); }
+    .dt-habar .use { display:inline-flex; align-items:center; gap:8px; margin-left:auto; white-space:nowrap; }
+    .dt-habar .use b { font-family:var(--g-num); font-size:15px; }
+    .dt-habar .use i { display:inline-block; width:90px; height:6px; overflow:hidden; border-radius:3px; background:#E4E2DD; }
+    .dt-habar .use i::after { content:''; display:block; width:var(--w); height:100%; border-radius:3px; background:var(--g-ink); transform-origin:left; animation:dtGrow 1.3s cubic-bezier(.2,.7,.2,1) both; }
+    .dt-portbox { display:flex; flex-direction:column; gap:6px; padding:9px 10px; border-radius:10px; background:var(--g-ink); }
+    .dt-portbox header { display:flex; align-items:center; gap:6px; font-size:10px; color:#A9ACB3; }
+    .dt-portbox header b { margin-left:auto; font-weight:600; color:#5BD69A; }
+    .dt-portbox header b.warn { color:#F5B042; }
+    .dt-portgrid { display:grid; grid-template-columns:repeat(auto-fill,minmax(52px,1fr)); gap:4px; }
+    .dt-port { display:flex; flex-direction:column; align-items:center; gap:3px; min-width:0; padding:5px 2px; border-radius:6px; background:#222429; }
+    .dt-port i { position:relative; width:70%; max-width:28px; height:12px; border-radius:2px; background:#07080A; box-shadow:inset 0 0 0 1px #3A3D44; }
+    .dt-port i::after { content:''; position:absolute; left:2px; top:3px; width:6px; height:6px; background:var(--c,#3FE0A0); box-shadow:0 0 5px var(--c,#3FE0A0); animation:dtBlink 1.5s steps(2,jump-none) infinite; animation-delay:var(--d); }
+    .dt-port.down i::after { background:#3A3D44; box-shadow:none; animation:none; }
+    .dt-port.alert i { background:#E5484D; box-shadow:inset 0 0 0 1px #FF9A9D, 0 0 6px rgba(229,72,77,.6); }
+    .dt-port.alert i::after { display:none; }
+    .dt-port.unknown { opacity:.55; box-shadow:inset 0 0 0 1px #3A3D44; background:transparent; }
+    .dt-port.unknown i::after { display:none; }
+    .dt-port b { font-family:"JetBrains Mono",monospace; font-size:10px; font-weight:600; color:#fff; }
+    .dt-port small { max-width:100%; overflow:hidden; font-size:8.5px; color:var(--c,#8E929A); text-overflow:ellipsis; white-space:nowrap; }
+    .dt-port em { position:absolute; top:-6px; right:-4px; padding:0 4px; border-radius:4px; background:#7FA2FF; font-family:"JetBrains Mono",monospace; font-size:8px; font-style:normal; font-weight:700; line-height:12px; color:#0B1A3A; }
+    .dt-port { position:relative; }
+    .dt-ifgrp { display:flex; flex-wrap:wrap; align-items:center; gap:4px 6px; padding:6px 8px; border:1px solid #2E3036; border-radius:8px; font-size:10.5px; color:#A9ACB3; }
+    .dt-ifgrp b { font-family:"JetBrains Mono",monospace; font-size:11px; color:#fff; }
+    .dt-ifgrp .st { padding:0 5px; border-radius:4px; background:rgba(30,158,90,.2); font-size:9px; font-weight:700; color:#5BD69A; }
+    .dt-ifgrp .st.down { background:rgba(217,45,32,.2); color:#FF8A80; }
+    .dt-ifgrp .mem { display:inline-flex; align-items:center; gap:3px; padding:1px 6px; border-radius:5px; background:#222429; font-family:"JetBrains Mono",monospace; font-size:10px; color:#E9EAEC; }
+    .dt-ifgrp .mem::before { content:''; width:5px; height:5px; border-radius:50%; background:#3FE0A0; }
+    .dt-ifgrp .mem.down::before { background:#5E626B; }
+    .dt-ifgrp .vl { padding:1px 6px; border:1px dashed #3A3D44; border-radius:5px; font-family:"JetBrains Mono",monospace; font-size:10px; color:#C3C6CC; }
+    .dt-ifgrp .sep { color:#5E626B; }
+    .dt-portkind h4 { display:flex; align-items:center; gap:6px; margin:2px 0 4px; font-size:10px; font-weight:600; color:#E9EAEC; }
+    .dt-portkind h4::before { content:''; width:6px; height:6px; border-radius:2px; background:var(--c); }
+    .dt-portkind h4 span { margin-left:auto; font-weight:500; color:#8E929A; }
+    .dt-vlmore { flex-basis:100%; min-width:0; }
+    .dt-vlmore > div { display:flex; flex-wrap:wrap; gap:4px 6px; margin-top:4px; }
+    .dt-vlmore summary { display:inline-block; padding:1px 6px; border-radius:5px; background:#222429; font-size:10px; color:#7FA2FF; cursor:pointer; list-style:none; }
+    .dt-vlmore summary::-webkit-details-marker { display:none; }
+    .dt-vlmore[open] summary { color:#A9ACB3; }
+    .dt-dmodels { margin-top:10px; }
+    .dt-dmodels div { display:flex; align-items:center; gap:10px; padding:7px 0; border-top:1px solid var(--g-line-3); }
+    .dt-dmodels div:first-child { border-top:0; }
+    .dt-dmodels span { flex:1; min-width:0; }
+    .dt-dmodels span b { display:block; overflow:hidden; font-family:"JetBrains Mono",monospace; font-size:11.5px; font-weight:600; text-overflow:ellipsis; white-space:nowrap; }
+    .dt-dmodels span small { display:block; font-size:10.5px; color:var(--g-mute); }
+    .dt-dmodels strong { flex:none; font-family:var(--g-num); font-size:15px; }
+    .dt-dmodels strong small { margin-left:2px; font-family:"IBM Plex Sans KR",sans-serif; font-size:11px; font-weight:400; color:var(--g-mute); }
+    .dt-dmodels em { display:block; height:4px; margin-top:4px; overflow:hidden; border-radius:2px; background:#F1F0ED; }
+    .dt-dmodels em i { display:block; height:100%; border-radius:2px; background:var(--g-ink); transform-origin:left; animation:dtGrow 1.3s cubic-bezier(.2,.7,.2,1) both; }
+    /* 왼쪽 열 남는 자리에 들어가도록 도메인을 2열로, 이름 아래에 포트를 둔다 */
+    .dt-bd { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); column-gap:24px; align-items:start; }
+    .dt-bd article { display:grid; grid-template-columns:minmax(0,1fr); gap:6px; min-width:0; padding:8px 0 10px; border-bottom:1px solid var(--g-line-3); }
+    .dt-bd header { display:flex; flex-wrap:wrap; align-items:center; gap:6px; min-width:0; padding-top:2px; }
+    @media (max-width:720px) { .dt-bd { grid-template-columns:minmax(0,1fr); } }
+    /* 카드 전체를 10줄(BD_LINES)까지만 보이고 나머지는 '더보기'로 */
+    .dt-bdwrap.folded { overflow:hidden; position:relative; }
+    .dt-bdwrap.folded::after { content:''; position:absolute; left:0; right:0; bottom:0; height:40px; background:linear-gradient(rgba(255,255,255,0),#fff); pointer-events:none; }
+    .dt-bdmore { display:block; margin:10px auto 0; padding:5px 14px; border:1px solid var(--g-line); border-radius:8px; background:#fff; font-family:inherit; font-size:12px; font-weight:600; color:var(--g-ink); cursor:pointer; }
+    .dt-bdmore:hover { background:var(--g-soft); }
+    .dt-bd header b { overflow:hidden; font-family:"JetBrains Mono",monospace; font-size:12px; text-overflow:ellipsis; white-space:nowrap; }
+    .dt-bd header span { flex:none; padding:0 6px; border-radius:5px; background:#F1F0ED; font-size:10px; font-weight:600; color:#4A4D55; }
+    .dt-bd header span.cl { background:#FFF0E6; color:#8F3E0A; }
+    .dt-bd header small { flex:none; font-family:var(--g-num); font-size:11px; color:var(--g-mute); }
+    .dt-bd ul { display:flex; flex-wrap:wrap; gap:4px; margin:0; padding:0; list-style:none; }
+    .dt-bd li { display:inline-flex; align-items:center; gap:4px; padding:2px 7px; border-radius:6px; background:var(--g-soft); font-family:"JetBrains Mono",monospace; font-size:10.5px; }
+    .dt-bd li::before { content:''; width:5px; height:5px; border-radius:50%; background:#1E9E5A; }
+    .dt-bd li.down::before { background:#D92D20; }
+    .dt-bd li small { font-family:"IBM Plex Sans KR",sans-serif; font-size:9.5px; color:var(--g-mute); }
+    .dt-two-col { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:14px; }
+    .dt-tag { padding:1px 6px; border-radius:5px; background:#F1F0ED; font-size:10px; font-weight:700; color:#4A4D55; }
+    .dt-capbar { display:flex; height:12px; gap:2px; overflow:hidden; border-radius:6px; }
+    .dt-capbar i { min-width:4px; background:var(--c); transform-origin:left; animation:dtGrow 1.3s cubic-bezier(.2,.7,.2,1) both; }
+    .dt-aggr { display:flex; align-items:center; gap:10px; padding:7px 0; border-top:1px solid var(--g-line-3); }
+    .dt-aggr > i { flex:0 0 7px; height:7px; border-radius:2px; background:var(--c); }
+    .dt-aggr > span { flex:1; min-width:0; }
+    .dt-aggr > span b { display:block; overflow:hidden; font-family:"JetBrains Mono",monospace; font-size:11px; font-weight:600; text-overflow:ellipsis; white-space:nowrap; }
+    .dt-aggr > span em { display:block; height:4px; margin-top:4px; overflow:hidden; border-radius:2px; background:#F1F0ED; }
+    .dt-aggr > span em i { display:block; height:100%; border-radius:2px; background:var(--c); transform-origin:left; animation:dtGrow 1.3s cubic-bezier(.2,.7,.2,1) both; }
+    .dt-aggr > strong { flex:none; text-align:right; white-space:nowrap; }
+    .dt-aggr > strong b { display:block; font-family:var(--g-num); font-size:12px; }
+    .dt-aggr > strong b.warn { color:var(--g-amber); }
+    .dt-aggr > strong small { display:block; font-size:10px; font-weight:400; color:var(--g-mute); }
+    .dt-disknum { display:flex; align-items:center; gap:12px; }
+    .dt-disknum > b { font-family:var(--g-num); font-size:34px; line-height:1; }
+    .dt-disknum > b small { margin-left:3px; font-family:"IBM Plex Sans KR",sans-serif; font-size:12px; font-weight:400; color:var(--g-mute); }
+    .dt-disknum > span { flex:1; min-width:0; display:grid; grid-template-columns:repeat(12,minmax(0,1fr)); gap:3px; }
+    .dt-disknum > span i { position:relative; height:13px; border-radius:2px; background:var(--g-ink); }
+    .dt-disknum > span i::after { content:''; position:absolute; right:2px; top:2px; width:2px; height:2px; border-radius:50%; background:#3FE0A0; animation:dtFlick .9s steps(4,jump-none) infinite; animation-delay:var(--d); }
+    .dt-shelfsum { margin-top:10px; border:1px solid var(--g-line-2); border-radius:9px; overflow:hidden; background:#fff; }
+    .dt-shelfsum > div { display:grid; grid-template-columns:minmax(0,1.1fr) 52px minmax(0,1.5fr); gap:8px; align-items:center; padding:7px 10px; font-size:12px; }
+    .dt-shelfsum > div + div { border-top:1px solid var(--g-line-2); }
+    .dt-shelfsum .hd { background:var(--g-soft); font-size:10px; color:var(--g-mute); }
+    .dt-shelfsum b, .dt-shelfsum span { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+    .dt-shelfsum .n { text-align:right; font-family:var(--g-num); font-variant-numeric:tabular-nums; }
+    .dt-aiqtbl td.num, .dt-aiqtbl th.num { text-align:right; }
+    .dt-aiqtbl .meter { display:flex; align-items:center; gap:8px; }
+    .dt-aiqtbl .meter i { flex:1; height:4px; overflow:hidden; border-radius:2px; background:#EEECE7; }
+    .dt-aiqtbl .meter i::after { content:''; display:block; width:var(--w); height:100%; background:var(--c,var(--g-ink)); }
+    .dt-aiqtbl .meter small { width:34px; text-align:right; font-family:var(--g-num); font-size:11px; }
+    .dt-up-pill { padding:1px 7px; border-radius:999px; background:#E6F4EC; font-size:10px; font-weight:700; color:var(--g-green); }
+    .dt-up-pill.down { background:#FDE7E5; color:#B42318; }
+    .dt-tabfoot { display:flex; align-items:center; justify-content:space-between; padding:10px 18px; border-top:1px solid var(--g-line-2); font-size:11px; color:var(--g-mute); }
+    .dt-tabfoot a { font-size:12px; font-weight:600; color:var(--g-ink); }
+    @keyframes dtSpin { to { transform:rotate(360deg); } }
+    .dt-tile .led i:not(:nth-child(4n+1)), .dt-disknum > span i:not(:nth-child(4n+1))::after { animation:none; }
+    @keyframes dtFlick { 0%,100% { opacity:.3; } 25% { opacity:1; } 50% { opacity:.5; } 75% { opacity:1; } }
+    @media (max-width:1280px) { .dt-stats.aiq { grid-template-columns:repeat(5,minmax(0,1fr)); } }
+    @media (max-width:760px) { .dt-tiles, .dt-two-col { grid-template-columns:minmax(0,1fr); } .dt-stats.aiq { grid-template-columns:repeat(2,minmax(0,1fr)); } .dt-habar .use { margin-left:0; } }
+    @keyframes dtRise { from { opacity:0; transform:translateY(14px); } }
+    @keyframes dtBlink { 50% { opacity:.25; } }
+    @keyframes dtFlow { to { background-position:28px 0; } }
+    @keyframes dtGrow { from { transform:scaleX(0); } }
+    @keyframes dtSweep { from { transform:translateX(-120%); } to { transform:translateX(420%); } }
+    @keyframes dtRing { from { stroke-dashoffset:194.8; } }
+    @media (max-width:1180px) { .dt-stats { grid-template-columns:repeat(3,minmax(0,1fr)); } }
+    @media (max-width:1024px) { .dt-hero-grid, .dt-main { grid-template-columns:minmax(0,1fr); } }
+    @media (max-width:720px) { .dt-nodes, .dt-kv, .dt-ips { grid-template-columns:minmax(0,1fr); } .dt-stats { grid-template-columns:repeat(2,minmax(0,1fr)); } .dt-hero h1 { font-size:34px; } }
+    @media (prefers-reduced-motion:reduce) { .dt *, .dt { animation:none !important; transition:none !important; } }
+</style>
+
+{% cluster_fabric installbase as fabric_data %}
+{% with set_count=fabric_data.sets|length %}
+<div class="ib-page dt{% if set_count == 1 and not fabric_data.csw and not fabric_data.fsw and not fabric_data.ssw %} dt-two{% endif %}">
+    <div class="dt-top">
+    <nav class="dt-crumb" aria-label="경로"><a href="{% url 'installbase_list' %}">스토리지</a><span aria-hidden="true">/</span><a href="{% url 'installbase_list' %}?q={{ installbase.customer.name|urlencode }}">{{ installbase.customer.name }}</a><span aria-hidden="true">/</span><b>{{ installbase.cluster_name }}</b></nav>
+        <nav class="dt-jump" aria-label="섹션"><a href="#haPane">노드</a>{% if aiq_data %}<a href="#dtCap">용량 · 디스크</a>{% endif %}{% if aiq_data.domains %}<a href="#dtBd">Broadcast Domain</a>{% endif %}<a href="{% if set_count == 1 and not fabric_data.csw and not fabric_data.fsw and not fabric_data.ssw %}#clTabs{% else %}#ibFabric{% endif %}" {% if set_count == 1 and not fabric_data.csw and not fabric_data.fsw and not fabric_data.ssw %}data-jump-tab="net"{% endif %}>스위치 연결</a><a href="#clTabs">{% if aiq_data %}볼륨 · LIF · {% endif %}이력</a></nav>
+    </div>
+
+    <section class="dt-hero dt-rise">
+        <div class="dt-hero-grid">
+            <div class="dt-hero-tx">
+                <div class="dt-chips">
+                    <span class="dt-chip"><span id="detail-flag-display" class="ib-flag"></span>{% if installbase.country == 'KR' %}국내{% else %}해외{% endif %}{% if installbase.idc_location %} · {{ installbase.idc_location.name }}{% endif %}</span>
+                    {% if installbase.deleted_at %}<span class="dt-chip bad"><i></i>삭제됨</span>{% else %}<span class="dt-chip ok" id="dtStatus"><i></i>정상 운영</span>{% endif %}
+                    {% if aiq_data %}<span class="dt-chip aiq"><i class="fa-solid fa-wave-square" aria-hidden="true"></i>Active IQ 연동</span>{% endif %}
+                    {% if installbase.service_level %}<span class="dt-chip line">{{ installbase.get_service_level_display }}</span>{% endif %}
+                </div>
+                <h1>{{ installbase.cluster_name }}</h1>
+                <p>{{ installbase.service_name|default:"Standard Support" }}{% if aiq_data.synced %} · Active IQ 동기화 <span class="mono">{{ aiq_data.synced }}</span>{% endif %}</p>
+                <div class="dt-acts">
+                    {% if installbase.deleted_at %}
+                    <form method="POST" action="{% url 'installbase_restore' installbase.pk %}" onsubmit="return confirm('이 장비의 삭제를 취소하시겠습니까?');">{% csrf_token %}<button type="submit" class="dt-btn primary">삭제 취소</button></form>
+                    {% else %}
+                    <a class="dt-btn primary" href="{% url 'issue_create' %}?target_cluster={{ installbase.pk }}"><i class="fa-solid fa-plus" aria-hidden="true"></i>이슈 등록</a>
+                    {% if installbase.active_iq_enabled %}<form method="POST" action="{% url 'active_iq_cluster_view_update' %}" data-aiq-sync>{% csrf_token %}<input type="hidden" name="installbase" value="{{ installbase.pk }}"><input type="hidden" name="next" value="detail"><button type="submit" class="dt-btn"><i class="fa-solid fa-rotate still" aria-hidden="true"></i><i class="fa-solid fa-rotate spin" aria-hidden="true"></i><span>Active IQ 동기화</span></button></form>{% endif %}
+                    <a class="dt-btn" href="{% url 'installbase_update' installbase.pk %}">{% if installbase.product.controller_node_count == 1 %}노드 수정{% else %}HA 수정{% endif %}</a>
+                    <a class="dt-btn" href="{% url 'installbase_create' %}?join={{ installbase.pk }}&amp;lock=1"><i class="fa-solid fa-plus" aria-hidden="true"></i>신규 노드 추가</a>
+                    {% endif %}
+                    <a class="dt-btn" href="{% url 'issue_list' %}?q={{ installbase.serial_number_1|urlencode }}">이슈 조회</a>
+                    {% if not installbase.deleted_at %}<a class="dt-btn" href="{% url 'build_report' %}?installbase={{ installbase.pk }}"><i class="fa-regular fa-file-powerpoint" aria-hidden="true"></i>구축 보고서</a>{% endif %}
+                    {% if installbase.active_iq_enabled %}<a class="dt-btn aiq" href="{% url 'active_iq_cluster_view' %}?installbase={{ installbase.pk }}" aria-label="Active IQ"><img src="/media/ui/img/brand/active-iq.png" alt=""></a>{% endif %}
+                </div>
+            </div>
+            {% if set_count == 1 %}
+            <div class="dt-chassis" role="img" aria-label="{{ installbase.product.model_name }} 섀시. 노드 2개{% if fabric_data.switchless %}가 스위치 없이 HA로 직결된 구성{% endif %}">
+                <div class="dt-box">
+                    <header><span>{{ installbase.product.model_name }}</span><span>HA 1</span></header>
+                    <div class="dt-bays"><span style="--d:0.00s"></span><span style="--d:0.41s"></span><span style="--d:0.82s"></span><span style="--d:1.23s"></span><span style="--d:0.14s"></span><span style="--d:0.55s"></span><span style="--d:0.96s"></span><span style="--d:1.37s"></span><span style="--d:0.28s"></span><span style="--d:0.69s"></span><span style="--d:1.10s"></span><span style="--d:0.01s"></span></div>
+                    <span class="sweep" aria-hidden="true"></span>
+                </div>
+                <div class="dt-ha-link">
+                    <div class="dt-ha-node"><small>Node 1</small><b>{{ installbase.node_name_1|default:"—" }}</b></div>
+                    {% if fabric_data.switchless %}<div class="dt-ha-wire"><i></i><span>Switchless HA</span></div>
+                    {% elif fabric_data.csw %}<div class="dt-ha-wire"><i></i><span>Cluster Switch</span></div>
+                    {% else %}<div class="dt-ha-wire warn"><i></i><span>클러스터 스위치 미등록</span></div>{% endif %}
+                    <div class="dt-ha-node"><small>Node 2</small><b>{{ installbase.node_name_2|default:"—" }}</b></div>
+                </div>
+            </div>
+            {% else %}
+            <div class="dt-hatiles" role="group" aria-label="HA 선택"><div class="dt-tiles" id="dtTiles"></div>
+                <div class="dt-flowline{% if not fabric_data.csw %} warn{% endif %}" aria-hidden="true"><i></i><span>{% if fabric_data.csw %}클러스터 스위치 A · B{% else %}클러스터 스위치 미등록{% endif %}</span><i></i></div></div>
+            {% endif %}
+        </div>
+        <dl class="dt-stats{% if aiq_data %} aiq{% endif %}">
+            {% for label, value, unit in cluster_facts %}<div><dt>{{ label }}</dt><dd title="{{ value }}">{{ value }}{% if unit %}<small>{{ unit }}</small>{% endif %}</dd></div>{% endfor %}
+            {% if aiq_data %}<div><dt>디스크 <small>AIQ</small></dt><dd>{{ aiq_data.disks }}<small>개</small></dd></div><div><dt>볼륨 · LIF <small>AIQ</small></dt><dd>{{ aiq_data.volumes|length }} · {{ aiq_data.lifs|length }}</dd></div><div><dt>Aggregate <small>AIQ</small></dt><dd title="{{ aiq_data.allocated }}">{{ aiq_data.allocated|default:"—" }}</dd></div>{% endif %}
+        </dl>
+    </section>
+
+    <link rel="stylesheet" href="/media/ui/fabric.css?v=8"><div class="ib-fab" id="ibFabric"></div>{{ fabric_data|json_script:"ibFabricData" }}{% cluster_engineer_data installbase as eng %}{{ eng|json_script:"engData" }}<script src="/media/ui/fabric.js?v=11" defer></script>
+
+    <div class="dt-habar" id="dtHaBar"></div>
+
+    <div class="dt-main">
+        <div class="dt-col">
+            <div class="dt-col" id="haPane"></div>
+            {% if aiq_data.domains %}<div id="dtBd"></div>{% endif %}
+        </div>
+        <aside class="dt-col">
+            <section class="dt-card dt-rise" style="--delay:.18s" aria-labelledby="dtCheckTitle">
+                <div class="dt-check-head">
+                    <div class="dt-ring" data-check-ring><svg aria-hidden="true" width="76" height="76" viewBox="0 0 76 76"><circle class="track" cx="38" cy="38" r="31"/><circle class="fill" cx="38" cy="38" r="31"/></svg><b></b></div>
+                    <div><h2 id="dtCheckTitle" style="margin:0;font-size:16px;font-weight:600">구성 점검</h2><p data-check-note>클러스터 전체</p></div>
+                </div>
+                <ul class="dt-checks">
+                    {% for state, label, detail in cluster_checks %}<li class="{{ state }}"><i aria-hidden="true"></i><span>{{ label }}</span><b>{{ detail }}</b></li>{% endfor %}
+                </ul>
+            </section>
+            <div id="termPane"></div>
+            <section class="dt-card dt-rise" style="--delay:.26s" aria-labelledby="dtOpsTitle" id="opsPane"></section>
+        </aside>
+    </div>
+    <form id="haDeleteForm" method="POST" hidden>{% csrf_token %}</form>
+
+    <section class="dt-tabcard dt-rise" style="--delay:.4s">
+    <div class="ib-tabs" role="tablist" id="clTabs">
+        {# 볼륨·LIF처럼 데이터가 많은 탭보다 이력을 먼저 보여준다: 변경 이력 → 정기점검 → 이슈 이력 → 나머지 #}
+        <button type="button" class="ib-tab" role="tab" data-tab="exp" aria-selected="true">변경 이력 {{ expansions|length }}</button>
+        <button type="button" class="ib-tab" role="tab" data-tab="pm" aria-selected="false">정기점검 {{ inspection_history|length }}</button>
+        <button type="button" class="ib-tab" role="tab" data-tab="issue" aria-selected="false">이슈 이력 {{ cluster_issues_data|length }}</button>
+        {% if aiq_data %}<button type="button" class="ib-tab" role="tab" data-tab="vol" aria-selected="false">볼륨 {{ aiq_data.volumes|length }}</button>
+        <button type="button" class="ib-tab" role="tab" data-tab="lif" aria-selected="false">LIF {{ aiq_data.lifs|length }}</button>{% endif %}
+        <button type="button" class="ib-tab" role="tab" data-tab="nodes" aria-selected="false">전체 노드 {{ total_node_count }}</button>
+        <button type="button" class="ib-tab" role="tab" data-tab="rack" aria-selected="false">Rack 위치</button>
+        <button type="button" class="ib-tab" role="tab" data-tab="disk" aria-selected="false">디스크</button>
+        <button type="button" class="ib-tab" role="tab" data-tab="net" aria-selected="false">네트워크</button>
+        {% if aiq_health %}<button type="button" class="ib-tab" role="tab" data-tab="health" aria-selected="false">AutoSupport · 위험 {{ aiq_health.risks|length }}</button>{% endif %}
+        {% if aiq_changes %}<button type="button" class="ib-tab" role="tab" data-tab="changes" aria-selected="false">포트 · 슬롯 변화 {{ aiq_changes|length }}</button>{% endif %}
+    </div>
+
+    {% if aiq_data %}<div class="ib-tabpanel" data-panel="vol" hidden><div class="ib-card" id="volPane"></div></div>
+    <div class="ib-tabpanel" data-panel="lif" hidden><div class="ib-card" id="lifPane"></div></div>{% endif %}
+    <div class="ib-tabpanel" data-panel="nodes" hidden>
+        <div class="ib-card">
+            <div class="ib-tbl-tools"><input id="nodeQ" placeholder="노드 이름, 시리얼로 찾기" aria-label="노드 이름, 시리얼로 찾기" autocomplete="off"></div>
+            <table class="ib-table tight"><thead><tr><th>No.</th><th>노드</th><th>시리얼</th><th class="hide-m">HA</th><th class="hide-m">위치</th><th class="hide-m">모델</th><th class="num">이슈</th></tr></thead><tbody id="nodeRows"></tbody></table>
+        </div>
+    </div>
+    <div class="ib-tabpanel" data-panel="rack" hidden><div class="ib-card" id="rackPane"></div></div>
+    <div class="ib-tabpanel" data-panel="disk" hidden>
+        {% if disk_configuration_nodes %}{% include 'installbase/_shelf_detail.html' %}{% else %}<div class="ib-card ib-empty">등록된 디스크 구성이 없습니다.</div>{% endif %}
+    </div>
+    <div class="ib-tabpanel" data-panel="issue" hidden><div class="ib-card" id="issuePane"></div></div>
+    <div class="ib-tabpanel" data-panel="pm" hidden>
+        <div class="ib-card">
+            <p class="ib-muted ib-small" style="margin:12px 18px 6px">정기점검 주기: {{ installbase.get_periodic_inspection_display|default:"없음" }} · 이 클러스터가 들어간 리포트를 점검일 최신순으로 보여줍니다.</p>
+            {% if inspection_history %}<table class="ib-table tight"><thead><tr><th>점검 기간</th><th>점검일</th><th>리포트</th><th class="hide-m">문서번호</th><th>상태</th><th class="hide-m">작성자</th><th></th></tr></thead><tbody class="static">
+            {% for h in inspection_history %}<tr><td>{{ h.period|default:"—" }}</td><td class="ib-mono">{{ h.insp.inspected_at|date:"Y.m.d"|default:"—" }}</td><td>{{ h.insp.title|default:"(제목 없음)" }}</td><td class="hide-m ib-mono">{{ h.insp.doc_no|default:"—" }}</td>
+                <td><span class="ib-pill {% if h.insp.status == 'signed' %}pos{% elif h.insp.status == 'draft' %}warn{% endif %}">{{ h.insp.get_status_display }}</span></td><td class="hide-m">{{ h.author|default:"—" }}</td>
+                <td><a class="ib-btn" style="height:30px;padding:0 10px;font-size:12.5px" href="{{ h.url }}">{% if h.insp.status == 'draft' %}계속 작성{% else %}리포트 보기{% endif %}</a></td></tr>{% endfor %}
+            </tbody></table>{% else %}<div class="ib-empty">이 장비가 들어간 정기점검 리포트가 없습니다.</div>{% endif %}
+        </div>
+    </div>
+    {% if aiq_health %}<div class="ib-tabpanel" data-panel="health" hidden>
+        <div class="ib-card">
+            <table class="ib-table tight"><thead><tr><th>노드</th><th class="hide-m">시리얼</th><th>마지막 AutoSupport</th><th class="hide-m">AutoSupport 설정</th></tr></thead><tbody class="static">
+            {% for n in aiq_health.nodes %}<tr><td>{{ n.name }}</td><td class="hide-m ib-mono">{{ n.serial }}</td><td><span class="ib-pill {% if n.grade == 'ok' %}pos{% elif n.grade == 'warn' %}warn{% else %}neg{% endif %}">{{ n.text }}</span> <span class="ib-muted ib-small">{{ n.at|date:"Y.m.d H:i"|default:"" }}</span></td><td class="hide-m">{{ n.status }}</td></tr>{% endfor %}
+            </tbody></table>
+            <p class="ib-muted ib-small" style="margin:10px 0 16px">위험은 같은 항목을 클러스터 기준 한 건으로 셉니다 · {% for sev, label, n in aiq_health.count_list %}{{ label }} {{ n }}{% if not forloop.last %} · {% endif %}{% endfor %}{% if aiq_health.synced %} · 동기화 {{ aiq_health.synced|date:"Y.m.d H:i" }}{% endif %} · <a class="ib-link" href="{% url 'aiq_health' %}">전체 장비 보기</a></p>
+            {% if aiq_health.risks %}<table class="ib-table tight"><thead><tr><th>단계</th><th>위험</th><th class="hide-m">영역</th><th class="hide-m">노드</th><th>조치</th></tr></thead><tbody class="static">
+            {% for k in aiq_health.risks %}<tr><td><span class="ib-pill {% if k.rank <= 1 %}neg{% elif k.rank == 2 %}warn{% endif %}">{{ k.label }}</span></td><td><span title="{{ k.detail }}">{{ k.name }}</span>{% if k.potential %}<span class="ib-sub">{{ k.potential|truncatechars:140 }}</span>{% endif %}</td><td class="hide-m">{{ k.impact }}</td><td class="hide-m">{{ k.nodes|length }}대</td><td>{% if k.fix_url %}<a class="ib-link" href="{{ k.fix_url }}" target="_blank" rel="noopener">{{ k.fix_name|default:"조치 안내" }}</a>{% else %}—{% endif %}</td></tr>{% endfor %}
+            </tbody></table>{% else %}<div class="ib-empty">Active IQ에 보고된 위험이 없습니다.</div>{% endif %}
+        </div>
+    </div>{% endif %}
+    {% if aiq_changes %}<div class="ib-tabpanel" data-panel="changes" hidden>
+        <div class="ib-card">
+            <p class="ib-muted ib-small" style="margin:0;padding:14px 22px 4px">최근 30일 동안 Active IQ 동기화에서 이전 값과 달라진 포트 연결과 슬롯 카드입니다.</p>
+            <table class="ib-table tight"><thead><tr><th>감지 시각</th><th>변화</th><th>노드</th><th>포트 · 슬롯</th><th>이전 → 이후</th></tr></thead><tbody class="static">
+            {% for c in aiq_changes %}<tr><td class="ib-mono">{{ c.detected_at|date:"Y.m.d H:i" }}</td><td><span class="ib-pill {% if c.kind == 'port_down' %}neg{% elif c.kind == 'port_up' %}pos{% else %}warn{% endif %}">{{ c.get_kind_display }}</span></td><td>{{ c.host_name }}<span class="ib-sub ib-mono">{{ c.serial_number }}</span></td><td class="ib-mono">{{ c.target }}</td><td>{{ c.before|default:"없음" }} → {{ c.after|default:"없음" }}</td></tr>{% endfor %}
+            </tbody></table>
+        </div>
+    </div>{% endif %}
+    <div class="ib-tabpanel" data-panel="net" hidden>
+        <div class="ib-card">
+            {% if installbase.cluster_switch or installbase.fabric_pool_switch or installbase.storage_switch %}
+            <table class="ib-table tight"><thead><tr><th>구분</th><th>스위치</th><th class="hide-m">모델</th><th>시리얼</th><th class="hide-m">IP</th></tr></thead><tbody class="static">
+                {% with sw=installbase.cluster_switch %}{% if sw %}
+                <tr><td>Cluster #1</td><td>{{ sw.switch_name_1|default:"—" }}</td><td class="hide-m">{{ sw.switch_model_1.model_name|default:"—" }}</td><td>{{ sw.serial_number_1|default:"—" }}</td><td class="hide-m">{{ sw.ip_address_1|default:"—" }}</td></tr>
+                <tr><td>Cluster #2</td><td>{{ sw.switch_name_2|default:"—" }}</td><td class="hide-m">{{ sw.switch_model_2.model_name|default:"—" }}</td><td>{{ sw.serial_number_2|default:"—" }}</td><td class="hide-m">{{ sw.ip_address_2|default:"—" }}</td></tr>
+                {% endif %}{% endwith %}
+                {% with sw=installbase.fabric_pool_switch %}{% if sw %}
+                <tr><td>Fabric Pool #1</td><td>{{ sw.switch_name_1|default:"—" }}</td><td class="hide-m">{{ sw.switch_model_1.model_name|default:"—" }}</td><td>{{ sw.serial_number_1|default:"—" }}</td><td class="hide-m">{{ sw.ip_address_1|default:"—" }}</td></tr>
+                <tr><td>Fabric Pool #2</td><td>{{ sw.switch_name_2|default:"—" }}</td><td class="hide-m">{{ sw.switch_model_2.model_name|default:"—" }}</td><td>{{ sw.serial_number_2|default:"—" }}</td><td class="hide-m">{{ sw.ip_address_2|default:"—" }}</td></tr>
+                {% endif %}{% endwith %}
+                {% with sw=installbase.storage_switch %}{% if sw and installbase.is_storage_switch_connected %}
+                <tr><td><a class="ib-link" href="{% url 'clusterswitch_connections' sw.pk %}">Storage #1</a></td><td>{{ sw.switch_name_1|default:"—" }}</td><td class="hide-m">{{ sw.switch_model_1.model_name|default:"—" }}</td><td>{{ sw.serial_number_1|default:"—" }}</td><td class="hide-m">{{ sw.ip_address_1|default:"—" }}</td></tr>
+                <tr><td><a class="ib-link" href="{% url 'clusterswitch_connections' sw.pk %}">Storage #2</a></td><td>{{ sw.switch_name_2|default:"—" }}</td><td class="hide-m">{{ sw.switch_model_2.model_name|default:"—" }}</td><td>{{ sw.serial_number_2|default:"—" }}</td><td class="hide-m">{{ sw.ip_address_2|default:"—" }}</td></tr>
+                {% endif %}{% endwith %}
+            </tbody></table>
+            {% if installbase.is_storage_switch_connected %}{% with rows=installbase.storage_network_connections.all %}
+            <h3 class="dt-subhead" style="padding:16px 18px 4px;font-size:14px;font-weight:600">스토리지 스위치 포트 (컨트롤러 ↔ Shelf)</h3>
+            {% if rows %}<table class="ib-table tight"><thead><tr><th>장비</th><th>장비 포트</th><th>스위치</th><th class="num">스위치 포트</th></tr></thead><tbody class="static">
+                {% for r in rows %}<tr><td>{% if r.shelf_id %}Shelf {{ r.shelf_id }}{% elif r.node_index == 2 %}{{ installbase.node_name_2|default:"Node 2" }}{% else %}{{ installbase.node_name_1|default:"Node 1" }}{% endif %}</td><td class="ib-mono">{{ r.port }}</td><td>#{{ r.switch_member }}</td><td class="num">{{ r.switch_port }}</td></tr>{% endfor %}
+            </tbody></table>{% else %}<p class="ib-empty">스토리지 스위치 연동을 켰지만 포트가 입력되지 않았습니다.</p>{% endif %}
+            {% endwith %}{% endif %}
+            {% elif fabric_data.switchless %}<div class="ib-sless-mini"><svg width="30" height="22" viewBox="0 0 30 22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><rect x="1" y="4" width="8" height="14" rx="2"/><rect x="21" y="4" width="8" height="14" rx="2"/><path d="M9 8.500h12M9 13.500h12"/></svg><div><b>Switchless 클러스터</b><span>외부 스위치 없이 두 노드를 직접 연결한 구성입니다.</span></div></div>{% else %}<div class="ib-empty">등록된 클러스터 스위치가 없습니다.</div>{% endif %}
+        </div>
+    </div>
+
+    <div class="ib-tabpanel" data-panel="exp">
+        <div class="info-card">
+            <div class="flex justify-between items-center mb-8">
+                <h4 class="text-xl font-bold text-gray-800 flex items-center gap-2">
+                    <i class="fa-solid fa-clock-rotate-left text-blue-500"></i> 장비 변경 및 점검 이력
+                </h4>
+                <button onclick="toggleExpansionForm()" class="px-5 py-2.5 bg-slate-800 text-white rounded-xl text-sm font-bold hover:bg-slate-700 transition">이력 추가</button>
+            </div>
+
+            <div id="expansionForm" class="hidden mb-8 p-6 bg-slate-50 rounded-3xl border border-slate-100">
+                <div class="space-y-4">
+                    <div class="flex flex-col w-48"><label class="label-text">변경 날짜</label><input type="date" id="expDate" class="p-3 border-none rounded-xl text-sm ring-1 ring-gray-200 focus:ring-2 focus:ring-blue-500 outline-none"></div>
+                    {% if installbase.cluster_name and cluster_node_count > 1 %}
+                    <div class="flex flex-col">
+                        <label class="label-text">노드 선택</label>
+                        <select id="expNodeId" class="p-3 border-none rounded-xl text-sm ring-1 ring-gray-200 focus:ring-2 focus:ring-blue-500 outline-none">
+                            {% for node in all_cluster_nodes %}
+                            <option value="{{ node.pk }}" {% if node.pk == installbase.pk %}selected{% endif %}>
+                                {% if node.node_name_1 and node.node_name_2 %}
+                                    {{ node.node_name_1 }} / {{ node.node_name_2 }}
+                                {% elif node.node_name_1 %}
+                                    {{ node.node_name_1 }}
+                                {% elif node.node_name_2 %}
+                                    {{ node.node_name_2 }}
+                                {% else %}
+                                    {% if node.node_number_1 %}노드{{ node.node_number_1 }}{% elif node.node_number_2 %}노드{{ node.node_number_2 }}{% else %}노드{{ forloop.counter }}{% endif %}
+                                {% endif %}
+                            </option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    {% endif %}
+                    <div class="flex flex-col"><label class="label-text">변경 상세 내용</label><textarea id="expDesc" rows="3" class="w-full p-4 border-none rounded-xl text-sm ring-1 ring-gray-200 focus:ring-2 focus:ring-blue-500 outline-none resize-none"></textarea></div>
+                    <div class="flex justify-end gap-3"><button onclick="toggleExpansionForm()" class="px-6 py-2.5 bg-gray-200 text-gray-600 rounded-xl font-bold text-sm">취소</button><button onclick="submitExpansion()" class="px-8 py-2.5 bg-blue-600 text-white rounded-xl font-bold text-sm">저장</button></div>
+                </div>
+            </div>
+
+            <div class="overflow-hidden rounded-2xl border border-gray-50">
+                <table class="w-full text-left">
+                    <thead class="bg-gray-50 text-gray-400 uppercase text-[10px] font-black tracking-widest">
+                        <tr>
+                            <th class="py-4 px-6 w-40">변경 날짜</th>
+                            <th class="py-4 px-6" style="width: 1%; white-space: nowrap;">노드</th>
+                            <th class="py-4 px-6">변경 상세 내용</th>
+                            <th class="py-4 px-6 w-24 text-right">관리</th>
+                        </tr>
+                    </thead>
+                    <tbody id="expansionTableBody" class="divide-y divide-gray-50 text-sm">
+                        {% for exp in expansions %}
+                        <tr class="history-row group hover:bg-gray-50/50 transition" id="exp-row-{{ exp.id }}">
+                            <td class="py-4 px-6 font-bold text-gray-600 exp-date-cell align-top">{{ exp.expansion_date|date:"Y-m-d" }}</td>
+                            <td class="py-4 px-6 text-gray-700 align-top" style="width: 1%; white-space: nowrap;">
+                                <div class="flex flex-col gap-1">
+                                    {% if exp.install_base.node_name_1 %}
+                                    <span class="text-xs font-semibold whitespace-nowrap">{{ exp.install_base.node_name_1 }}</span>
+                                    {% endif %}
+                                    {% if exp.install_base.node_name_2 %}
+                                    <span class="text-xs font-semibold whitespace-nowrap">{{ exp.install_base.node_name_2 }}</span>
+                                    {% endif %}
+                                    {% if not exp.install_base.node_name_1 and not exp.install_base.node_name_2 %}
+                                    <span class="text-xs text-gray-400">-</span>
+                            {% endif %}
+                                </div>
+                            </td>
+                            <td class="py-4 px-6 text-gray-700 exp-desc-cell pre-wrap align-top break-words">{{ exp.description }}</td>
+                            <td class="py-4 px-6 text-right align-top">
+                                <div class="flex flex-col gap-1 items-end">
+                                    <button onclick="enableEdit('{{ exp.id }}')" class="text-blue-500 font-bold text-xs uppercase hover:underline">Edit</button>
+                                    <button onclick="deleteExpansion({{ exp.id }})" class="text-red-500 font-bold text-xs uppercase hover:underline">삭제</button>
+                                </div>
+                            </td>
+                        </tr>
+                        {% empty %}
+                        <tr id="emptyRow"><td colspan="4" class="py-12 text-center text-gray-400 italic">등록된 변경 이력이 없습니다.</td></tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+    </section>
+</div>
+{% endwith %}
+
+{{ aiq_data|json_script:"ibAiq" }}{{ nodes_data|json_script:"ibNodes" }}{{ cluster_issues_data|json_script:"ibIssues" }}
+<script>
+    (() => {
+        const $ = (q) => document.querySelector(q), $$ = (q) => [...document.querySelectorAll(q)];
+        const ENG_URL = '{% url "engineer_home" %}';
+        const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+        const nodes = JSON.parse($('#ibNodes').textContent), issues = JSON.parse($('#ibIssues').textContent);
+        const fabric = JSON.parse($('#ibFabricData').textContent);
+        const aiq = JSON.parse($('#ibAiq').textContent);  // 동기화 기록이 없으면 null
+        const aiqSet = (pk) => (aiq && aiq.sets[pk]) || null;
+        const deleted = {{ installbase.deleted_at|yesno:"true,false" }};
+        const sets = fabric.sets.map((s) => ({ s, d: nodes.find((n) => n.pk === s.pk) })).filter((x) => x.d);
+        let cur = Math.max(sets.findIndex((x) => x.s.pk === fabric.current), 0);
+
+        const dot = (v) => (v ? v.replaceAll('-', '.') : '—');
+        const ip = (v) => (v ? String(v).split(':').pop().trim() : '—');
+        // 단일 노드 장비(AFX 등)는 'HA'가 아니라 'Node'로 부르고 두 번째 노드 칸을 그리지 않는다
+        const unit = (s, i) => (s.single ? `Node ${i + 1}` : `HA ${i + 1}`);
+        const no = (s, n) => (s.no[0] == null ? n + 1 : s.no[0] === s.no[1] ? s.no[0] + n : s.no[n] ?? s.no[0] + n);
+        const place = ({ s, d }) => [d.location, s.where].filter(Boolean).join(' ') || '—';
+        const missing = '<span class="ib-pill warn">미입력</span>';
+        const openOf = (pk) => issues.filter((x) => x.set === pk && x.status !== '종료');
+        const copyBtn = (v) => `<button type="button" class="ib-copy" data-copy="${esc(v)}" aria-label="${esc(v)} 복사">${esc(v)}<i class="fa-regular fa-copy" aria-hidden="true"></i></button>`;
+        const ports = (rows, sw, n, cls) => rows.filter((p) => p[0] === n + 1).map((p) => `<span class="ib-port ${cls}${p[2] - 1}"><b>${esc(p[1])}</b> ${esc((sw?.names[p[2] - 1] ?? '').split('_').at(-1))} #${p[3]}</span>`).join('') || missing;
+
+        const today = new Date(); today.setHours(0, 0, 0, 0);
+        const day = (v) => (v ? new Date(`${v}T00:00:00`) : null);
+        const editUrl = (pk) => `/installbase/${pk}/update/`;
+
+        // Active IQ: 지금 ONTAP과 권장 버전, 마지막 재부팅
+        function osLine(pk, serial) {
+            const o = aiqSet(pk)?.nodes?.[(serial || '').trim()];
+            if (!o || !(o.recommended || o.reboot)) return '';
+            const ver = o.recommended ? `<span>ONTAP <b>${esc(o.version) || '—'}</b>${o.behind ? ` <span class="ib-pill warn">권장 ${esc(o.recommended)}</span>` : ' <span class="ib-pill pos">권장 버전</span>'}</span>` : '';
+            const boot = o.reboot ? `<span>마지막 재부팅 <b>${esc(o.reboot)}</b>${o.uptime_days !== null ? ` · ${o.uptime_days}일째 가동` : ''}</span>` : '';
+            // 출처 표시는 줄 안에 두면 가동 일수 자릿수에 따라 한쪽 노드만 줄이 넘어가 좌우 높이가 어긋난다
+            return `<div class="dt-osline" title="Active IQ 기준">${ver}${boot}</div>`;
+        }
+
+        function nodeCard({ s, d }, n) {
+            const name = d[`node_name_${n + 1}`], serial = d[`serial_number_${n + 1}`];
+            const mine = openOf(s.pk).filter((x) => x.node === n + 1);
+            const ipBox = (label, v, sub = '') => (v ? `<div class="dt-ip"><span>${label}</span><b>${esc(ip(v))}</b>${sub}</div>`
+                : deleted ? `<div class="dt-ip"><span>${label}</span><b>—</b>${sub}</div>` : `<a class="dt-ip" href="${editUrl(s.pk)}"><span>${label}</span><b>+ 입력</b>${sub}</a>`);
+            const bmcVer = d[`bmc_version_${n + 1}`];
+            const isHa = (p) => fabric.afx && /^e1/.test(p[1]), haRows = s.conn.filter((p) => isHa(p) && p[0] === n + 1);
+            const portRows = [fabric.csw && haRows.length ? `<div>HA ${ports(haRows, fabric.csw, n, 'm')}</div>` : '', fabric.csw ? `<div>Cluster ${ports(s.conn.filter((p) => !isHa(p)), fabric.csw, n, 'm')}</div>` : '', fabric.fsw && s.fp ? `<div>Fabric ${ports(s.fconn, fabric.fsw, n, 'f')}</div>` : ''].join('');
+            return `<article class="dt-node ${mine.length ? 'bad' : ''}" style="--delay:${0.1 + n * 0.08}s"><header><div class="id"><span class="no">${no(s, n)}</span><span><small>Node ${no(s, n)} · 컨트롤러 ${n ? 'B' : 'A'}</small><b title="${esc(name)}">${esc(name) || '—'}</b></span></div>${mine.length ? `<span class="dt-up bad">이슈 ${mine.length}건</span>` : '<span class="dt-up">Up</span>'}</header>
+                ${serial ? `<button type="button" class="dt-serial" data-copy="${esc(serial)}" aria-label="시리얼 ${esc(serial)} 복사"><span>시리얼</span><b>${esc(serial)}</b><em>복사</em></button>` : '<div class="dt-serial"><span>시리얼</span><b>—</b><em></em></div>'}
+                <div class="dt-ips">${ipBox('관리 IP', d[`node${n + 1}_mgmt_ip`])}${ipBox('BMC IP', d[`node${n + 1}_bmc_ip`], bmcVer ? `<small class="dt-ver">BMC 버전 ${esc(bmcVer)}</small>` : '')}</div>
+                ${osLine(s.pk, serial)}
+                ${portRows ? `<div class="dt-ports">${portRows}</div>` : ''}
+                ${portBox(s.pk, serial)}
+                ${mine.map((x) => `<a class="ni" href="${x.url}">${esc(x.title)}</a>`).join('')}</article>`;
+        }
+
+        // VLAN이 많으면(20개 넘는 장비도 있다) 앞의 3개만 보이고 나머지는 접어 둔다
+        function vlanList(vlans) {
+            const one = (v) => `<span class="vl" title="broadcast domain ${esc(v.domain) || '없음'}">${esc(v.port.split('-').slice(1).join('-') ? 'VLAN ' + v.port.split('-').slice(1).join('-') : v.port)}${v.domain ? ` · ${esc(v.domain)}` : ''}</span>`;
+            if (vlans.length <= 4) return vlans.map(one).join('');
+            return `${vlans.slice(0, 3).map(one).join('')}<details class="dt-vlmore"><summary>VLAN ${vlans.length - 3}개 더 보기</summary><div>${vlans.slice(3).map(one).join('')}</div></details>`;
+        }
+
+        function portBox(pk, serial) {
+            const key = String(serial || '').trim();
+            const rows = (aiqSet(pk)?.ports || {})[key];
+            const groups = (aiqSet(pk)?.ifgrps || {})[key] || [];
+            if (!rows || !rows.length) return '';
+            const owner = {};
+            groups.forEach((g) => g.members.forEach((m) => { owner[m.port] = g.name; }));
+            const speed = (mbps) => (mbps ? `${Math.round(mbps / 1000)}G` : '');
+            const ifgrpRows = groups.map((g) => `<div class="dt-ifgrp"><b>${esc(g.name)}</b><span class="st${g.up ? '' : ' down'}">${g.up ? 'UP' : 'DOWN'}</span>${g.mtu ? `<span>MTU ${esc(g.mtu)}</span>` : ''}<span class="sep">=</span>${g.members.map((m) => `<span class="mem${m.up ? '' : ' down'}" title="${esc(m.port)} · ${speed(m.speed) || '속도 없음'} · ${m.up ? 'up' : 'down'}">${esc(m.port)}${m.speed ? ` ${speed(m.speed)}` : ''}</span>`).join('<span class="sep">+</span>') || '<span>소속 포트 없음</span>'}${g.vlans.length ? `<span class="sep">·</span>${vlanList(g.vlans)}` : ''}</div>`).join('');
+            const up = rows.filter((r) => r.up).length;
+            const TONE = { 'Cluster Network': '#FF6B2C', 'HA Network': '#FFD166', 'Data Network': '#3FE0A0', Management: '#A9ACB3', 'NVMe Storage': '#B98CFF', SAS: '#F5B042', FC: '#7FA2FF' };
+            const KINDS = ['Cluster Network', 'HA Network', 'Data Network', 'Management', 'NVMe Storage', 'SAS', 'FC', '기타', '미사용'];
+            let n = 0;
+            const port = (r) => `<span class="dt-port${r.up ? '' : ' down'}${!r.up && r.used && !r.unreported ? ' alert' : ''}${r.unreported ? ' unknown' : ''}" style="--c:${TONE[r.kind] || '#8E929A'};--d:${(n++ * 0.37 % 1.5).toFixed(2)}s" title="${esc(r.name)} · ${esc(r.kind || r.role || '종류 없음')} · ${r.speed ? esc(r.speed) + 'G' : '속도 없음'} · ${r.unreported ? 'Active IQ 미보고(카드 사양으로 채움)' : r.up ? 'up' : r.used ? 'down · 설정된 포트' : 'down'}${owner[r.name] ? ' · ' + esc(owner[r.name]) + ' 소속' : ''}">${owner[r.name] ? `<em>${esc(owner[r.name])}</em>` : ''}<i aria-hidden="true"></i><b>${esc(r.name)}</b><small>${r.speed ? esc(r.speed) + 'G' : '—'}</small></span>`;
+            const groupsHtml = KINDS.map((k) => [k, rows.filter((r) => (r.kind || '기타') === k)]).filter(([, list]) => list.length)
+                .map(([k, list]) => `<div class="dt-portkind" style="--c:${TONE[k] || '#8E929A'}"><h4>${esc(k)}<span>${list.filter((r) => r.up).length} / ${list.length}${list.some((r) => r.unreported) ? ' · 미보고 ' + list.filter((r) => r.unreported).length : ''}</span></h4><div class="dt-portgrid">${list.map(port).join('')}</div></div>`).join('');
+            return `<div class="dt-portbox"><header><i class="fa-solid fa-wave-square" aria-hidden="true"></i>포트 · Active IQ<b class="${up === rows.length ? '' : 'warn'}">연결 ${up} / ${rows.length}</b></header>
+                ${groupsHtml}${ifgrpRows}</div>`;
+        }
+
+        // 선택한 HA의 Aggregate와 디스크·Shelf (Active IQ)
+        function capCards(pk) {
+            const a = aiqSet(pk);
+            if (!a) return '';
+            const palette = { data: ['#17181B', '#4A4D55', '#7A7D85', '#A9ACB3'], root: ['#DC6803', '#F2A15E'] };
+            let di = 0, ri = 0;
+            const rows = a.aggregates.map((g) => ({ ...g, c: g.root ? palette.root[ri++ % 2] : palette.data[di++ % 4] }));
+            const pct = (v) => (v === null || v === undefined ? null : Math.round(v));
+            const bar = rows.filter((g) => !g.root).map((g, i) => `<i style="--c:${g.c};flex:${Math.max(1, parseFloat(g.size) || 1)} 1 0;animation-delay:${(0.2 + i * 0.08).toFixed(2)}s"></i>`).join('');
+            const aggr = `<section class="dt-card dt-rise" style="--delay:.1s"><div class="dt-card-head" style="margin-bottom:10px"><h2>Aggregate <span class="dt-tag">Active IQ</span></h2><span style="font-family:var(--g-num);font-size:12px;color:var(--g-mute)">HA ${cur + 1} <b style="color:var(--g-ink)">${esc(a.allocated) || '—'}</b></span></div>
+                ${bar ? `<div class="dt-capbar" aria-hidden="true">${bar}</div>` : ''}
+                <div style="margin-top:8px">${rows.map((g, i) => `<div class="dt-aggr" style="--c:${g.c}"><i aria-hidden="true"></i><span><b title="${esc(g.name)}">${esc(g.name)}</b><em aria-hidden="true"><i style="width:${Math.min(100, pct(g.percent) || 0)}%;animation-delay:${(0.2 + i * 0.08).toFixed(2)}s"></i></em></span><strong><b class="${!g.root && pct(g.percent) >= 90 ? 'warn' : ''}">${pct(g.percent) === null ? '—' : pct(g.percent) + '%'}</b><small>${esc(g.size)}</small></strong></div>`).join('') || '<p class="ib-muted">Aggregate 정보가 없습니다.</p>'}</div></section>`;
+            const shelfRows = a.shelves.map(([model, count, mf]) => `<div><b title="${esc(model)}">${esc(model) || '—'}</b><span class="n">${count == null ? '—' : count + '대'}</span><span title="${esc(mf)}">${esc(mf) || '—'}</span></div>`).join('');
+            const most = Math.max(1, ...a.drives.map((x) => x.count));
+            const models = [...a.drives].sort((p, q) => q.count - p.count).map((x, i) => `<div><span><b title="${esc(x.model)}">${esc(x.model) || '모델 미상'}</b><small>${[x.type, x.fw && 'FW ' + x.fw].filter(Boolean).map(esc).join(' · ') || '—'}</small><em aria-hidden="true"><i style="width:${Math.round(x.count / most * 100)}%;animation-delay:${(0.2 + i * 0.08).toFixed(2)}s"></i></em></span><strong>${x.count}<small>개</small></strong></div>`).join('');
+            const cells = Array.from({ length: Math.min(24, Math.max(12, a.disks)) }, (_, i) => `<i style="--d:${(i * 0.31 % 1.6).toFixed(2)}s"></i>`).join('');
+            const disk = `<section class="dt-card dt-rise" style="--delay:.16s"><div class="dt-card-head" style="margin-bottom:10px"><h2>디스크 · Shelf <span class="dt-tag">Active IQ</span></h2><span style="font-size:11px;color:var(--g-mute)">HA ${cur + 1}</span></div>
+                <div class="dt-disknum"><b>${a.disks}<small>개</small></b><span aria-hidden="true">${cells}</span></div>
+                ${models ? `<div class="dt-dmodels" aria-label="디스크 모델별 수량">${models}</div>` : ''}
+                ${shelfRows ? `<div class="dt-shelfsum" aria-label="Shelf 모델별 수량"><div class="hd"><span>Shelf 모델</span><span class="n">수량</span><span>모듈 · 펌웨어</span></div>${shelfRows}</div>` : ''}</section>`;
+            return `<div class="dt-two-col" id="dtCap">${aggr}${disk}</div>`;
+        }
+
+        function renderTiles() {
+            const host = $('#dtTiles');
+            if (!host) return;
+            host.innerHTML = sets.map((x, i) => {
+                const a = aiqSet(x.s.pk), bad = (n) => openOf(x.s.pk).some((y) => y.node === n + 1);
+                const leds = Array.from({ length: 24 }, (_, k) => `<i style="--d:${((k * 0.31 + i * 0.4) % 1.6).toFixed(2)}s"></i>`).join('');
+                return `<button type="button" class="dt-tile" data-pick-set="${i}" aria-pressed="${i === cur}"><span><b>${unit(x.s, i)}</b><small>${a ? a.disks + ' disks' : esc(x.s.model)}</small></span>
+                    ${(x.s.single ? [0] : [0, 1]).map((n) => `<span class="tn${bad(n) ? ' bad' : ''}"><span>${esc(x.d[`node_name_${n + 1}`]) || '—'}</span></span>`).join('')}<span class="led" aria-hidden="true">${leds}</span></button>`;
+            }).join('');
+        }
+
+        function renderHaBar() {
+            const multi = sets.length > 1;
+            const use = aiq && aiq.used_percent !== null && aiq.used_percent !== undefined;
+            $('#dtHaBar').innerHTML = (multi ? `<div class="dt-seg" role="tablist" aria-label="HA 선택">${sets.map((x, i) => `<button type="button" role="tab" data-pick-set="${i}" aria-selected="${i === cur}">${unit(x.s, i)}${aiqSet(x.s.pk) ? `<small>${aiqSet(x.s.pk).disks}개</small>` : ''}</button>`).join('')}</div>
+                <span>노드${aiq ? ' · 용량 · 디스크' : ''} · 계약 정보는 <b>${unit(sets[cur].s, cur)}</b> 기준</span>` : '')
+                + (use ? `<span class="use">클러스터 사용률 <b>${aiq.used_percent}%</b><i style="--w:${Math.min(100, aiq.used_percent)}%" aria-hidden="true"></i></span>` : '');
+        }
+
+        function pickSet(i) {
+            const tile = document.querySelector(`#fabric .ha[data-pk="${sets[i].s.pk}"]`);  // AFX는 HA 하나가 상자 둘이라 장비 번호로 찾는다
+            if (tile && !document.querySelector('.dt-two')) tile.click(); else window.ibSelectSet(sets[i].s.pk);
+        }
+
+        // Broadcast Domain은 HA와 관계없이 클러스터 전체로 한 번만 그린다.
+        const BD_LINES = 10, BD_LINE_PX = 26;  // 카드 본문을 포트 칩 10줄 높이까지만 보이고 나머지는 '더보기'로 펼친다
+        function renderDomains() {
+            const host = $('#dtBd');
+            if (!host || !aiq || !(aiq.domains || []).length) return;
+            const label = {};
+            sets.forEach((x, i) => [0, 1].forEach((n) => { const sn = String(x.d[`serial_number_${n + 1}`] || '').trim(); if (sn) label[sn] = sets.length > 1 ? `HA${i + 1}·N${n + 1}` : `N${n + 1}`; }));
+            const tag = (p) => label[p.serial] || (String(p.node || '').split(/[_-]/).filter(Boolean).pop() || p.node);
+            const order = (p) => `${tag(p)} ${p.port}`;
+            aiq.domains.forEach((d) => d.ports.sort((a, b) => order(a).localeCompare(order(b), undefined, { numeric: true })));
+            const typeTag = (t) => ({ VLAN: 'VLAN', IF_GROUP: 'ifgrp', PHYSICAL: '' }[t] ?? t);
+            const ports = aiq.domains.reduce((n, d) => n + d.ports.length, 0);
+            host.innerHTML = `<section class="dt-card dt-rise" aria-label="Broadcast Domain"><div class="dt-card-head" style="margin-bottom:10px"><h2>Broadcast Domain <span class="dt-tag">Active IQ</span></h2><span style="font-size:11px;color:var(--g-mute)">클러스터 전체 · ${aiq.domains.length}개 · 포트 ${ports}개</span></div>
+                <div class="dt-bdwrap"><div class="dt-bd">${aiq.domains.map((d) => `<article><header><b title="${esc(d.name)}">${esc(d.name)}</b><span class="${d.ipspace === 'Cluster' ? 'cl' : ''}">${esc(d.ipspace) || 'IPspace 없음'}</span>${d.mtu ? `<small>MTU ${esc(d.mtu)}</small>` : ''}</header>
+                    <ul>${d.ports.map((x) => `<li class="${x.up ? '' : 'down'}" title="${esc(x.node)} · ${esc(x.port)} · ${x.up ? 'up' : 'down'}">${esc(tag(x))} ${esc(x.port)}${typeTag(x.type) ? `<small>${typeTag(x.type)}</small>` : ''}</li>`).join('')}</ul></article>`).join('')}</div></div>
+                <button type="button" class="dt-bdmore" data-bd-more aria-expanded="false" hidden>더보기</button></section>`;
+            const wrap = host.querySelector('.dt-bdwrap'), more = host.querySelector('[data-bd-more]'), max = BD_LINES * BD_LINE_PX;
+            if (wrap.scrollHeight > max + BD_LINE_PX) { wrap.classList.add('folded'); wrap.style.maxHeight = `${max}px`; more.hidden = false; }
+        }
+
+        function renderAiqTables() {
+            if (!aiq) return;
+            const LIMIT = 60, more = (n) => n > LIMIT ? `<div class="dt-tabfoot"><span>${n}개 중 ${LIMIT}개 표시</span><a href="${aiq.url}">전체 보기 →</a></div>` : `<div class="dt-tabfoot"><span>${n}개 · Active IQ ${esc(aiq.synced)} 기준</span><a href="${aiq.url}">Active IQ 화면 →</a></div>`;
+            const meter = (v) => { const p = v === null || v === undefined ? null : Math.round(v); return `<span class="meter"><i style="--w:${p || 0}%;--c:${p >= 90 ? '#DC6803' : '#17181B'}" aria-hidden="true"></i><small>${p === null ? '—' : p + '%'}</small></span>`; };
+            $('#volPane').innerHTML = aiq.volumes.length ? `<table class="ib-table tight dt-aiqtbl"><thead><tr><th>볼륨</th><th class="hide-m">Aggregate</th><th class="hide-m">노드</th><th class="num">크기</th><th class="num hide-m">가용</th><th>사용률</th></tr></thead><tbody class="static">${aiq.volumes.slice(0, LIMIT).map((v) => `<tr><td><span class="ib-id">${esc(v.name)}</span></td><td class="hide-m">${esc(v.aggr) || '—'}</td><td class="hide-m">${esc(v.node) || '—'}</td><td class="num">${esc(v.size)}</td><td class="num hide-m">${esc(v.avail)}</td><td>${meter(v.percent)}</td></tr>`).join('')}</tbody></table>${more(aiq.volumes.length)}` : '<div class="ib-empty">Active IQ 볼륨 정보가 없습니다.</div>';
+            $('#lifPane').innerHTML = aiq.lifs.length ? `<table class="ib-table tight dt-aiqtbl"><thead><tr><th>LIF</th><th>IP</th><th>상태</th><th class="hide-m">프로토콜</th><th class="hide-m">Home</th><th class="hide-m">Failover</th></tr></thead><tbody class="static">${aiq.lifs.slice(0, LIMIT).map((l) => `<tr><td><span class="ib-id">${esc(l.name)}</span><small class="ib-muted" style="display:block;font-size:11px">${esc(l.vserver)}</small></td><td class="mono">${esc(l.ip) || '—'}</td><td><span class="dt-up-pill${l.up ? '' : ' down'}">${l.up ? 'UP' : 'DOWN'}</span></td><td class="hide-m">${esc(l.proto) || '—'}</td><td class="hide-m">${esc(l.home) || '—'}${l.moved ? ' <b style="color:#93450B;font-size:10px">이동됨</b>' : ''}</td><td class="hide-m" style="font-size:11px;color:var(--g-mute)">${esc(l.failover) || '—'}</td></tr>`).join('')}</tbody></table>${more(aiq.lifs.length)}` : '<div class="ib-empty">Active IQ LIF 정보가 없습니다.</div>';
+        }
+
+        function termCard(d) {
+            const start = day(d.install_date), end = day(d.contract_end_date);
+            let track = '', head = '';
+            if (start && end && end > start) {
+                const pct = Math.max(0, Math.min(100, (today - start) / (end - start) * 100)).toFixed(1);
+                const left = Math.ceil((end - today) / 86400000);
+                head = left >= 0 ? `계약 종료까지 <b>D-${left.toLocaleString('ko-KR')}</b>` : `계약 종료 <b>${(-left).toLocaleString('ko-KR')}일 지남</b>`;
+                track = `<div class="dt-track"><div><i style="width:${pct}%"></i></div><span class="dt-today" style="left:${pct}%"><b>오늘</b><i></i></span></div>`;
+            }
+            const tile = (k, v) => `<div><span>${k}</span><b>${v}</b></div>`;
+            return `<section class="dt-card dt-rise" style="--delay:.25s" aria-label="계약과 유지보수 기간"><div class="dt-term-head"><h2 style="margin:0;font-size:16px;font-weight:600">계약 · 유지보수</h2><span>${head}</span></div>${track}
+                <div class="dt-tiles">${tile('설치일', dot(d.install_date))}${tile('계약 종료', dot(d.contract_end_date))}${tile('유지보수', d.maintenance_start || d.maintenance_end ? `${dot(d.maintenance_start)} ~ ${d.maintenance_end ? dot(d.maintenance_end) : ''}` : '—')}${tile('정기 점검', esc(d.periodic_inspection_display) || '—')}</div></section>`;
+        }
+
+        // 카드 설명으로 종류를 고른다. CNA(이더넷+FC)는 이더넷으로 본다.
+        const SLOT_KINDS = [[/flash ?cache|nvme|m\.2|ssd|drive/i, 'fa-bolt', 'Flash Cache · NVMe'], [/\bsas\b/i, 'fa-hard-drive', 'SAS'],
+            [/ethernet|gbe|\bcna\b|roce|rdma/i, 'fa-ethernet', 'Ethernet'], [/\bfcp?\b|fibre|fiber/i, 'fa-network-wired', 'FC']];
+        function slotIcon(desc) {
+            const [, icon, label] = SLOT_KINDS.find(([re]) => re.test(desc || '')) || [null, 'fa-microchip', '기타 카드'];
+            return `<i class="fa-solid ${icon}" title="${label}" aria-label="${label}"></i>`;
+        }
+
+        // 컨트롤러 슬롯 칸의 "slot 1 OK: X1166A 4P 25GbE ..." 줄만 카드로, 나머지 줄은 메모로 돌린다.
+        function splitSlots(text) {
+            const slots = [], memo = [];
+            String(text || '').split(/\r?\n/).forEach((line) => {
+                const m = line.match(/^\s*slot\s*(\d+)\s*([A-Za-z]+)?\s*:\s*([^\s:]+):?\s*(.*)$/i);
+                const p = !m && line.match(/^\s*(X\d+[A-Z]*)\s*:\s*(.*)$/);
+                if (m) slots.push({ no: m[1], state: (m[2] || '').toUpperCase(), part: m[3], desc: m[4] });
+                else if (p) slots.push({ no: String(slots.length + 1), state: '', part: p[1], desc: p[2] });
+                else memo.push(line);
+            });
+            return { slots, memo: memo.join('\n').trim() };
+        }
+
+        // HA마다 종이 한 장. 접힌 장은 노드 이름만 보이게 겹쳐 두고, 고른 장만 펼친다.
+        function sheet(x, i) {
+            const { s, d } = x, serial = d.serial_number_1 || d.serial_number_2 || '';
+            const names = (s.single ? [0] : [0, 1]).map((n) => `<span>${esc(d[`node_name_${n + 1}`]) || '—'}</span>`).join('');
+            const tools = `${sets.length > 1 ? `<span>${i + 1} / ${sets.length}</span>` : ''}${deleted ? '' : `<a class="dt-sbtn" href="${editUrl(s.pk)}">${s.single ? '이 노드 수정' : '이 HA 수정'}</a><a class="dt-sbtn" href="{% url 'issue_create' %}?target_cluster=${s.pk}">이슈 등록</a>`}<a class="dt-sbtn" href="{% url 'issue_list' %}?q=${encodeURIComponent(serial)}">이슈 조회</a>${deleted ? '' : `<button type="button" class="dt-sbtn danger" data-delete="${s.pk}">삭제</button>`}`;
+            return `<section class="dt-sheet" data-sheet="${i}"><header><button type="button" class="dt-sheet-tab" data-pick-set="${i}" aria-expanded="false"><b>${unit(s, i)}</b><em>${esc(s.model)}</em><span class="nm">${names}</span></button><div class="tools">${tools}</div></header>
+                <div class="dt-sheet-body"><div><div class="dt-nodes${s.single ? ' one' : ''}">${nodeCard(x, 0)}${s.single ? '' : nodeCard(x, 1)}</div></div></div></section>`;
+        }
+
+        // 처음엔 HA 장이 모두 겹쳐 이름 줄만 보인다. HA를 고르면 그 장이 맨 위로 펼쳐지고, 나머지는 그 아래로 차례로 밀려 내려가 다시 겹친다.
+        let spread = true;  // 멀티노드 클러스터도 지금 HA 카드를 펼친 채 연다
+        const PEEK = 50, STRIP = 60, GAP = 18;
+        function layoutStack() {
+            const box = $('#dtStack');
+            if (!box) return;
+            const els = [...box.querySelectorAll('.dt-sheet')], rest = els.length - (spread ? 1 : 0);
+            const y = spread ? els[cur].offsetHeight + GAP : 0;
+            let k = 0;
+            els.forEach((el, i) => {
+                const open = spread && i === cur;
+                el.style.setProperty('--y', `${open ? 0 : y + k * PEEK}px`);
+                el.style.setProperty('--d', `${open ? 0 : k * 45}ms`);
+                el.style.zIndex = open ? els.length + 1 : i + 1;
+                el.classList.toggle('open', open);
+                el.classList.toggle('under', !open && k < rest - 1);
+                el.querySelector('.dt-sheet-tab').setAttribute('aria-expanded', open);
+                el.querySelector('.dt-sheet-body').inert = !open;
+                if (!open) k += 1;
+            });
+            const h = k ? y + (k - 1) * PEEK + STRIP : y - GAP;
+            // 늘 때는 바로 늘리고, 줄 때는 장이 다 움직인 뒤 줄여 아래 카드와 겹쳐 보이지 않게 한다
+            clearTimeout(box.shrink);
+            if (h >= box.offsetHeight) box.style.height = `${h}px`;
+            else box.shrink = setTimeout(() => { box.style.height = `${h}px`; }, 700);
+        }
+
+        function renderHa() {
+            const x = sets[cur], { s, d } = x;
+            const { slots } = splitSlots(d.controller_slots);
+            if (!$('#dtStack')) {
+                $('#haPane').innerHTML = `<div class="dt-stack" id="dtStack">${sets.map(sheet).join('')}</div><div class="dt-col" id="haExtra"></div>`;
+                const ro = new ResizeObserver(() => layoutStack());
+                $$('#dtStack .dt-sheet').forEach((el) => ro.observe(el));
+                layoutStack();
+                requestAnimationFrame(() => requestAnimationFrame(() => $('#dtStack').classList.add('ready')));  // 첫 배치는 애니메이션 없이
+            } else layoutStack();
+            const slotCard = slots.length ? `<section class="dt-card dt-rise" style="--delay:.32s" aria-label="컨트롤러 슬롯"><h2 style="margin:0 0 14px">컨트롤러 슬롯</h2><div class="dt-slots">${slots.map((t) => `<div class="dt-slot">${slotIcon(t.desc)}<span><small>Slot ${esc(t.no)}${t.state ? ` · <b class="${t.state === 'OK' ? '' : 'bad'}">${esc(t.state)}</b>` : ''}</small><strong>${esc(t.part)}</strong><small>${esc(t.desc)}</small></span></div>`).join('')}</div></section>` : '';
+            $('#haExtra').innerHTML = `${capCards(s.pk)}${slotCard}`;
+            $('#termPane').innerHTML = termCard(d);
+            renderOps(); renderTiles(); renderHaBar();
+        }
+
+        function renderOps() {
+            const x = sets[cur], { d } = x;
+            const { memo } = splitSlots(d.controller_slots);
+            const eng = JSON.parse(document.getElementById('engData').textContent);  // 담당 엔지니어 메뉴의 주·부담당(클러스터 단위)
+            const who = (u) => `${esc(u.name)}${u.gone ? ' (퇴사)' : ''}`;
+            const people = [eng.primary, ...eng.secondary].filter(Boolean).map((u) => u.name);
+            const engHtml = `${people.length ? `<span class="dt-people">${people.slice(0, 3).map((n) => `<i aria-hidden="true">${esc(n.charAt(0))}</i>`).join('')}<span>${eng.primary ? `주 ${who(eng.primary)}` : '주담당 없음'}${eng.secondary.length ? ` · 부 ${eng.secondary.map(who).join(', ')}` : ''}</span></span>` : '—'}<a class="dt-englink" href="${ENG_URL}${eng.rep ? `?cluster=${eng.rep}` : ''}">담당 엔지니어에서 변경</a>`;
+            const kv = (k, v, cls = '') => `<div><dt>${k}</dt><dd class="${cls}">${v}</dd></div>`;
+            const long = [['프로젝트', d.project], ['기타 IP', d.other_ips], ['메모', memo]].filter((r) => r[1]);
+            $('#opsPane').innerHTML = `<h2 style="margin:0 0 12px">운영 정보</h2>
+                <div class="dt-place"><i class="fa-solid fa-location-dot" aria-hidden="true"></i><span><strong>${esc(d.location) || '위치 미입력'}</strong><small>${esc(x.s.where) || esc(d.rack_space) || 'Rack 미배치'}</small></span>${d.rack_detail_url ? `<a href="${d.rack_detail_url}">랙 보기 →</a>` : ''}</div>
+                <dl class="dt-kv">${kv('라이선스', esc((d.license_type || '').toUpperCase()) || '—')}${d.active_iq_enabled ? kv('Active IQ', '<img src="/media/ui/img/brand/active-iq.png" alt="연동">') : kv('Active IQ', '미연동', 'warn')}
+                ${kv('담당', engHtml)}${kv('서비스 레벨', esc(d.service_level_display) || '—')}${kv('ONTAP', esc(d.ontap_version) || '—')}${kv('Cluster Mgmt', esc(ip(d.cluster_mgmt_ip)))}</dl>
+                ${long.length ? `<dl class="dt-long">${long.map(([k, v]) => `<div><dt>${k}</dt><dd>${esc(v)}</dd></div>`).join('')}</dl>` : ''}`;
+        }
+
+        function renderRack() {
+            const x = sets[cur];
+            $('#rackPane').innerHTML = `<div class="ib-rack-tab"><table class="ib-table tight"><thead><tr><th>HA</th><th>위치</th><th class="hide-m">모델</th></tr></thead><tbody>${sets.map((y, i) => `<tr data-set="${y.s.pk}" aria-selected="${i === cur}"><td>HA ${i + 1}</td><td>${esc(place(y))}</td><td class="hide-m">${esc(y.s.model)}</td></tr>`).join('')}</tbody></table>
+                <div class="preview">${x.d.rack_preview_url ? `<a href="${x.d.rack_detail_url}" aria-label="HA ${cur + 1} Rack 구성도 보기"><img src="${x.d.rack_preview_url}" alt="HA ${cur + 1} Rack 미리보기"></a>` : '<p class="ib-empty">이 HA는 Rack에 배치되지 않았습니다.</p>'}</div></div>`;
+        }
+
+        function renderNodes() {
+            const q = $('#nodeQ').value.trim().toLowerCase();
+            $('#nodeRows').innerHTML = sets.flatMap((x, i) => [0, 1].map((n) => {
+                const name = x.d[`node_name_${n + 1}`], serial = x.d[`serial_number_${n + 1}`];
+                if ((!name && !serial) || (q && !`${name} ${serial}`.toLowerCase().includes(q))) return '';
+                const mine = issues.filter((y) => y.set === x.s.pk && y.node === n + 1), active = mine.filter((y) => y.status !== '종료').length;
+                return `<tr data-set="${x.s.pk}" data-node="${n}" aria-selected="${i === cur}"><td>${no(x.s, n)}</td><td><span class="ib-id">${esc(name) || '—'}</span></td><td>${serial ? copyBtn(serial) : '—'}</td><td class="hide-m">HA ${i + 1}</td><td class="hide-m">${esc(place(x))}</td><td class="hide-m">${esc(x.s.model)}</td><td class="num">${active ? `<span class="ib-pill neg">진행 ${active}</span>` : mine.length ? `<span class="ib-muted">${mine.length}건</span>` : '<span class="ib-muted">—</span>'}</td></tr>`;
+            })).join('') || '<tr><td colspan="7" class="ib-empty">찾는 노드가 없습니다.</td></tr>';
+        }
+
+        function renderIssues() {
+            const name = (x) => { const y = sets.find((z) => z.s.pk === x.set); return y && x.node ? y.d[`node_name_${x.node}`] : ''; };
+            $('#issuePane').innerHTML = issues.length ? `<table class="ib-table tight"><thead><tr><th>발생일</th><th>제목</th><th class="hide-m">노드</th><th class="hide-m">케이스</th><th class="num">상태</th></tr></thead><tbody>${issues.map((x) => `<tr data-href="${x.url}"><td>${dot(x.date)}</td><td><a class="ib-id wide" href="${x.url}">${esc(x.title)}</a></td><td class="hide-m">${esc(name(x)) || '—'}</td><td class="hide-m">${esc(x.case) || '—'}</td><td class="num"><span class="ib-pill ${x.status === '종료' ? 'pos' : 'neg'}">${esc(x.status)}</span></td></tr>`).join('')}</tbody></table>` : '<div class="ib-empty">등록된 이슈가 없습니다.</div>';
+        }
+
+        const renderSelected = () => { renderHa(); renderNodes(); renderRack(); };
+        window.ibSelectSet = (pk) => { const i = sets.findIndex((x) => x.s.pk === pk); if (i >= 0) { cur = i; spread = true; renderSelected(); } };
+
+        document.addEventListener('click', (e) => {
+            const copy = e.target.closest('[data-copy]');
+            if (copy) {
+                const label = copy.querySelector('em'); const done = () => { copy.classList.add('done'); if (label) label.textContent = '복사됨 ✓'; setTimeout(() => { copy.classList.remove('done'); if (label) label.textContent = '복사'; }, 1600); };
+                if (navigator.clipboard) { navigator.clipboard.writeText(copy.dataset.copy).then(done); } else {
+                    const area = document.createElement('textarea'); area.value = copy.dataset.copy; document.body.append(area); area.select(); document.execCommand('copy'); area.remove(); done();
+                }
+                return;
+            }
+            const del = e.target.closest('[data-delete]');
+            if (del) {
+                if (!confirm('정말로 이 HA를 삭제하시겠습니까?')) return;
+                const form = $('#haDeleteForm'); form.action = `/installbase/${del.dataset.delete}/delete/`; form.submit(); return;
+            }
+            const bdMore = e.target.closest('[data-bd-more]');
+            if (bdMore) {
+                const wrap = bdMore.parentElement.querySelector('.dt-bdwrap');
+                const open = wrap.classList.toggle('folded') === false;
+                wrap.style.maxHeight = open ? '' : `${BD_LINES * BD_LINE_PX}px`;
+                bdMore.setAttribute('aria-expanded', open);
+                bdMore.textContent = open ? '접기' : '더보기';
+                if (!open) bdMore.closest('section').scrollIntoView({ block: 'nearest' });
+                return;
+            }
+            const tab = e.target.closest('[data-tab]');
+            if (tab) {
+                $$('[data-tab]').forEach((b) => b.setAttribute('aria-selected', b === tab));
+                $$('[data-panel]').forEach((p) => { p.hidden = p.dataset.panel !== tab.dataset.tab; });
+                return;
+            }
+            if (e.target.closest('a, button, input')) return;
+            const row = e.target.closest('tr[data-set], tr[data-href]');
+            if (row?.dataset.href) return;
+            if (row) {
+                const tiles = document.querySelectorAll(`#fabric .ha[data-pk="${row.dataset.set}"]`);
+                const tile = tiles[+row.dataset.node || 0] || tiles[0];
+                if (tile) tile.click(); else window.ibSelectSet(+row.dataset.set);
+            }
+        });
+        $('#nodeQ').addEventListener('input', renderNodes);
+        renderSelected(); renderIssues(); renderAiqTables(); renderDomains();
+        document.addEventListener('click', (e) => {
+            const pick = e.target.closest('[data-pick-set]');
+            if (pick) { pickSet(+pick.dataset.pickSet); return; }
+            const jump = e.target.closest('[data-jump-tab]');
+            if (jump) document.querySelector(`[data-tab="${jump.dataset.jumpTab}"]`)?.click();
+        });
+        document.querySelector('[data-aiq-sync]')?.addEventListener('submit', (e) => { const b = e.target.querySelector('button'); b.classList.add('busy'); b.disabled = true; b.querySelector('span').textContent = '동기화 중…'; });
+        const open = issues.filter((x) => x.status !== '종료').length, status = $('#dtStatus');
+        if (status && open) { status.className = 'dt-chip bad'; status.innerHTML = `<i></i>진행 중 이슈 ${open}건`; }
+        const checks = $$('.dt-checks li'), ok = checks.filter((li) => li.classList.contains('ok')).length, ring = $('[data-check-ring]');
+        if (ring && checks.length) {
+            ring.querySelector('.fill').style.setProperty('--off', (194.8 * (1 - ok / checks.length)).toFixed(1));
+            ring.querySelector('b').textContent = `${ok}/${checks.length}`;
+            $('[data-check-note]').textContent = ok === checks.length ? '모든 항목을 채웠어요' : `${checks.length - ok}개 항목을 채우면 완료돼요`;
+        }
+    })();
+
+    document.addEventListener('DOMContentLoaded', function() {
+        const countryCodeMap = {
+            'KOREA': 'kr', 'SOUTH KOREA': 'kr', 'REPUBLIC OF KOREA': 'kr', 'KR': 'kr', '한국': 'kr', '대한민국': 'kr',
+            'USA': 'us', 'UNITED STATES': 'us', 'US': 'us', '미국': 'us',
+            'JAPAN': 'jp', 'JP': 'jp', '일본': 'jp',
+            'CHINA': 'cn', 'CN': 'cn', '중국': 'cn',
+            'GERMANY': 'de', 'DE': 'de', '독일': 'de',
+            'VIETNAM': 'vn', 'VN': 'vn', '베트남': 'vn',
+            'SINGAPORE': 'sg', 'SG': 'sg', '싱가포르': 'sg',
+            'INDIA': 'in', 'IN': 'in', '인도': 'in',
+            'SLOVAKIA': 'sk', 'SK': 'sk', '슬로바키아': 'sk',
+            'UNITED KINGDOM': 'gb', 'UK': 'gb', 'GB': 'gb', '영국': 'gb',
+            'FRANCE': 'fr', 'FR': 'fr', '프랑스': 'fr',
+            'ITALY': 'it', 'IT': 'it', '이탈리아': 'it',
+            'SPAIN': 'es', 'ES': 'es', '스페인': 'es',
+            'NETHERLANDS': 'nl', 'NL': 'nl', '네덜란드': 'nl',
+            'BELGIUM': 'be', 'BE': 'be', '벨기에': 'be',
+            'SWITZERLAND': 'ch', 'CH': 'ch', '스위스': 'ch',
+            'AUSTRIA': 'at', 'AT': 'at', '오스트리아': 'at',
+            'POLAND': 'pl', 'PL': 'pl', '폴란드': 'pl',
+            'CZECH REPUBLIC': 'cz', 'CZ': 'cz', '체코': 'cz',
+            'HUNGARY': 'hu', 'HU': 'hu', '헝가리': 'hu',
+            'ROMANIA': 'ro', 'RO': 'ro', '루마니아': 'ro',
+            'BULGARIA': 'bg', 'BG': 'bg', '불가리아': 'bg',
+            'GREECE': 'gr', 'GR': 'gr', '그리스': 'gr',
+            'PORTUGAL': 'pt', 'PT': 'pt', '포르투갈': 'pt',
+            'DENMARK': 'dk', 'DK': 'dk', '덴마크': 'dk',
+            'SWEDEN': 'se', 'SE': 'se', '스웨덴': 'se',
+            'NORWAY': 'no', 'NO': 'no', '노르웨이': 'no',
+            'FINLAND': 'fi', 'FI': 'fi', '핀란드': 'fi',
+            'IRELAND': 'ie', 'IE': 'ie', '아일랜드': 'ie',
+            'AUSTRALIA': 'au', 'AU': 'au', '호주': 'au',
+            'NEW ZEALAND': 'nz', 'NZ': 'nz', '뉴질랜드': 'nz',
+            'CANADA': 'ca', 'CA': 'ca', '캐나다': 'ca',
+            'MEXICO': 'mx', 'MX': 'mx', '멕시코': 'mx',
+            'BRAZIL': 'br', 'BR': 'br', '브라질': 'br',
+            'ARGENTINA': 'ar', 'AR': 'ar', '아르헨티나': 'ar',
+            'CHILE': 'cl', 'CL': 'cl', '칠레': 'cl',
+            'SOUTH AFRICA': 'za', 'ZA': 'za', '남아프리카': 'za',
+            'EGYPT': 'eg', 'EG': 'eg', '이집트': 'eg',
+            'ISRAEL': 'il', 'IL': 'il', '이스라엘': 'il',
+            'TURKEY': 'tr', 'TR': 'tr', '터키': 'tr',
+            'SAUDI ARABIA': 'sa', 'SA': 'sa', '사우디아라비아': 'sa',
+            'UNITED ARAB EMIRATES': 'ae', 'UAE': 'ae', 'AE': 'ae', '아랍에미리트': 'ae',
+            'THAILAND': 'th', 'TH': 'th', '태국': 'th',
+            'MALAYSIA': 'my', 'MY': 'my', '말레이시아': 'my',
+            'INDONESIA': 'id', 'ID': 'id', '인도네시아': 'id',
+            'PHILIPPINES': 'ph', 'PH': 'ph', '필리핀': 'ph',
+            'TAIWAN': 'tw', 'TW': 'tw', '대만': 'tw',
+            'HONG KONG': 'hk', 'HK': 'hk', '홍콩': 'hk'
+        };
+        const rawCountry = "{{ installbase.country|default:'' }}".toUpperCase().trim();
+        const code = countryCodeMap[rawCountry];
+        if (code) {
+            const flagBase = `/media/ui/flags/${code}.png`;
+            if (document.getElementById('detail-flag-display')) document.getElementById('detail-flag-display').innerHTML = `<img src="${flagBase}" class="w-full h-full object-cover">`;
+            if (document.getElementById('spec-flag-icon')) document.getElementById('spec-flag-icon').innerHTML = `<img src="${flagBase}" class="w-full h-full object-cover">`;
+        }
+
+        window.toggleExpansionForm = function() { document.getElementById('expansionForm').classList.toggle('hidden'); };
+        
+        // 날짜 문자열을 항상 YYYY-MM-DD 형식으로 정규화
+        function normalizeDateString(dateStr) {
+            if (!dateStr) return '';
+            // 숫자만 남기기
+            const digits = dateStr.replace(/[^0-9]/g, '');
+            if (digits.length !== 8) {
+                // 8자리(YYYYMMDD)가 아니면 그대로 반환
+                return dateStr;
+            }
+            const y = digits.slice(0, 4);
+            const m = digits.slice(4, 6);
+            const d = digits.slice(6, 8);
+            return `${y}-${m}-${d}`;
+        }
+
+        window.submitExpansion = function() {
+            const rawDate = document.getElementById('expDate').value;
+            const date = normalizeDateString(rawDate);
+            const description = document.getElementById('expDesc').value;
+            if (!date || !description) return;
+            const nodeId = document.getElementById('expNodeId') ? document.getElementById('expNodeId').value : null;
+            const bodyParams = `date=${encodeURIComponent(date)}&description=${encodeURIComponent(description)}${nodeId ? '&node_id=' + encodeURIComponent(nodeId) : ''}`;
+            fetch("{% url 'add_expansion_ajax' installbase.pk %}", {
+                method: "POST",
+                headers: { "X-CSRFToken": "{{ csrf_token }}", "Content-Type": "application/x-www-form-urlencoded" },
+                body: bodyParams
+            }).then(res => res.json()).then(data => { if(data.status === 'success') location.reload(); });
+        };
+        let editingExpansionId = null;
+        let originalDate = '';
+        let originalDesc = '';
+        
+        window.enableEdit = function(id) {
+            const row = document.getElementById(`exp-row-${id}`);
+            const dateCell = row.querySelector('.exp-date-cell');
+            const descCell = row.querySelector('.exp-desc-cell');
+            const actionCell = row.querySelector('td:last-child');
+            const oldDate = dateCell.innerText.trim();
+            const oldDesc = descCell.innerText.trim();
+            
+            // 원본 값 저장
+            editingExpansionId = id;
+            originalDate = oldDate;
+            originalDesc = oldDesc;
+            
+            dateCell.innerHTML = `<input type="date" id="edit-date-${id}" value="${oldDate}" class="w-full p-2 text-xs border rounded-lg">`;
+            descCell.innerHTML = `<textarea id="edit-desc-${id}" rows="3" class="w-full p-2 text-xs border rounded-lg resize-none">${oldDesc}</textarea>`;
+            actionCell.innerHTML = `
+                <div class="flex flex-col gap-1 items-end">
+                    <button onclick="saveEdit('${id}')" class="text-green-600 font-bold text-xs uppercase hover:text-green-700">Save</button>
+                    <button onclick="cancelEdit('${id}')" class="text-gray-500 font-bold text-xs uppercase hover:text-gray-700">취소</button>
+                </div>
+            `;
+        };
+        
+        window.cancelEdit = function(id) {
+            const row = document.getElementById(`exp-row-${id}`);
+            const dateCell = row.querySelector('.exp-date-cell');
+            const descCell = row.querySelector('.exp-desc-cell');
+            const actionCell = row.querySelector('td:last-child');
+            
+            // 원본 값으로 복원
+            dateCell.innerHTML = originalDate;
+            descCell.className = 'py-4 px-6 text-gray-700 exp-desc-cell pre-wrap align-top break-words';
+            descCell.innerHTML = originalDesc.replace(/\n/g, '<br>');
+            actionCell.innerHTML = `<div class="flex flex-col gap-1 items-end"><button onclick="enableEdit('${id}')" class="text-blue-500 font-bold text-xs uppercase hover:underline">Edit</button><button onclick="deleteExpansion('${id}')" class="text-red-500 font-bold text-xs uppercase hover:underline">삭제</button></div>`;
+            
+            editingExpansionId = null;
+            originalDate = '';
+            originalDesc = '';
+        };
+        
+        window.saveEdit = function(id) {
+            const newDate = document.getElementById(`edit-date-${id}`).value;
+            const newDesc = document.getElementById(`edit-desc-${id}`).value;
+            
+            if (!newDate || !newDesc) {
+                alert('날짜와 내용을 모두 입력해주세요.');
+                return;
+            }
+            
+            fetch(`/ajax/edit-expansion/${id}/`, {
+                method: "POST",
+                headers: { "X-CSRFToken": "{{ csrf_token }}", "Content-Type": "application/x-www-form-urlencoded" },
+                body: `date=${encodeURIComponent(newDate)}&description=${encodeURIComponent(newDesc)}`
+            }).then(res => res.json()).then(data => {
+                if(data.status === 'success') {
+                    // 페이지 새로고침 대신 DOM 직접 업데이트
+                    const row = document.getElementById(`exp-row-${id}`);
+                    const dateCell = row.querySelector('.exp-date-cell');
+                    const descCell = row.querySelector('.exp-desc-cell');
+                    const actionCell = row.querySelector('td:last-child');
+                    
+                    // 날짜 포맷팅 (Y-m-d 형식 유지)
+                    const formattedDate = newDate;
+                    
+                    dateCell.innerHTML = formattedDate;
+                    descCell.className = 'py-4 px-6 text-gray-700 exp-desc-cell pre-wrap align-top break-words';
+                    descCell.innerHTML = newDesc.replace(/\n/g, '<br>');
+                    actionCell.innerHTML = `<div class="flex flex-col gap-1 items-end"><button onclick="enableEdit('${id}')" class="text-blue-500 font-bold text-xs uppercase hover:underline">Edit</button><button onclick="deleteExpansion('${id}')" class="text-red-500 font-bold text-xs uppercase hover:underline">삭제</button></div>`;
+                    
+                    editingExpansionId = null;
+                    originalDate = '';
+                    originalDesc = '';
+                } else {
+                    alert('저장에 실패했습니다. 다시 시도해주세요.');
+                }
+            }).catch(error => {
+                console.error('Error:', error);
+                alert('저장 중 오류가 발생했습니다.');
+            });
+        };
+        
+        window.deleteExpansion = function(id) {
+            if (!confirm('이 변경/점검 이력을 삭제하시겠습니까?')) return;
+            fetch(`/ajax/delete-expansion/${id}/`, {
+                method: "POST",
+                headers: { "X-CSRFToken": "{{ csrf_token }}", "Content-Type": "application/x-www-form-urlencoded" }
+            }).then(res => res.json()).then(data => {
+                if (data.status === 'success') {
+                    const row = document.getElementById(`exp-row-${id}`);
+                    const tbody = document.getElementById('expansionTableBody');
+                    if (row && tbody) {
+                        row.remove();
+                        const remainingRows = tbody.querySelectorAll('tr.history-row');
+                        if (remainingRows.length === 0) {
+                            tbody.innerHTML = '<tr id="emptyRow"><td colspan="4" class="py-12 text-center text-gray-400 italic">등록된 변경 이력이 없습니다.</td></tr>';
+                        }
+                    }
+                } else {
+                    alert('삭제에 실패했습니다. 다시 시도해주세요.');
+                }
+            }).catch(error => {
+                console.error('Error:', error);
+                alert('삭제 중 오류가 발생했습니다.');
+            });
+        };
+    });
+document.querySelectorAll('input[type="date"]').forEach(input => {
+    input.setAttribute('max', '9999-12-31');
+});
+</script>
+{% endblock %}

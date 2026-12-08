@@ -1,0 +1,23 @@
+{% extends 'base.html' %}
+{% block content %}
+<style>
+  .cl-d summary { cursor: pointer; font-size: 12px; font-weight: 800; color: #0067c5; }
+  .cl-d summary span { margin-left: 8px; font-weight: 500; color: #64748b; }
+  .cl-t { width: 100%; margin-top: 8px; border-collapse: collapse; font-size: 12.5px; }
+  .cl-t th, .cl-t td { padding: 5px 8px; border-bottom: 1px solid #eef2f6; text-align: left; vertical-align: top; overflow-wrap: anywhere; white-space: pre-wrap; }
+  .cl-t thead th { font-size: 11px; color: #94a3b8; font-weight: 700; }
+  .cl-t tbody th { width: 30%; font-weight: 600; color: #334155; white-space: normal; }
+  .cl-t td.b { color: #94a3b8; text-decoration: line-through; text-decoration-color: #cbd5e1; }
+  .cl-t td.a { color: #0f172a; font-weight: 600; }
+  .cl-t td.ar { width: 18px; padding: 5px 0; color: #94a3b8; }
+</style>
+<div class="ib-page">
+  <section class="ib-phero"><div class="tx"><h1>변경 이력</h1><p>주요 운영 데이터의 등록·수정·삭제 작업과 변경 전후 값을 확인합니다.</p></div></section>
+  <form class="mb-5 flex gap-2"><input name="q" value="{{ query }}" placeholder="대상, 종류, 작업자 검색" class="min-w-0 flex-1 rounded-xl border-0 bg-white px-4 py-3 shadow-sm"><button class="ib-btn primary" style="height:48px">검색</button></form>
+  <section class="ib-card"><div class="overflow-x-auto"><table class="w-full min-w-[1000px] text-left text-sm"><thead class="bg-slate-50 text-[10px] font-black uppercase text-slate-400"><tr><th class="p-4">일시</th><th class="p-4">작업자</th><th class="p-4">작업</th><th class="p-4">대상</th><th class="p-4">변경 내용</th></tr></thead><tbody>{% for log in page %}<tr class="border-t border-slate-100 align-top"><td class="whitespace-nowrap p-4 text-xs text-slate-500">{{ log.created_at|date:'Y-m-d H:i:s' }}</td><td class="p-4 font-bold">{% if log.actor %}{{ log.actor.last_name }}{{ log.actor.first_name }}{% if not log.actor.last_name and not log.actor.first_name %}{{ log.actor.username }}{% endif %}{% else %}시스템{% endif %}</td><td class="p-4"><span class="rounded-full px-3 py-1 text-[10px] font-black {% if log.action == 'delete' %}bg-rose-50 text-rose-700{% elif log.action == 'create' %}bg-emerald-50 text-emerald-700{% else %}bg-blue-50 text-blue-700{% endif %}">{{ log.get_action_display }}</span></td><td class="p-4"><b>{{ log.model_ko }}</b><p class="mt-1 text-xs text-slate-400">{{ log.object_label }}</p></td><td class="max-w-xl p-4">{% with v=log.view %}{% if v.rows %}<details class="cl-d"><summary>변경값 보기<span>{% if v.kind == 'update' %}{{ v.summary }}{% elif v.kind == 'snapshot' %}{% if log.action == 'delete' %}삭제 전 값{% else %}등록한 값{% endif %} · {{ v.summary }}{% else %}{{ v.summary }}{% endif %}</span></summary>
+<table class="cl-t">{% if v.kind == 'update' %}<thead><tr><th>항목</th><th>변경 전</th><th></th><th>변경 후</th></tr></thead>{% endif %}<tbody>
+{% for r in v.rows %}{% if v.kind == 'update' %}<tr><th>{{ r.label }}</th><td class="b">{{ r.before }}</td><td class="ar">→</td><td class="a">{{ r.after }}</td></tr>{% else %}<tr><th>{{ r.label }}</th><td colspan="3">{{ r.value }}</td></tr>{% endif %}{% endfor %}
+</tbody></table></details>{% else %}<span class="text-xs text-slate-400">변경 내용 없음</span>{% endif %}{% endwith %}</td></tr>{% empty %}<tr><td colspan="5" class="p-14 text-center text-slate-400">기록된 변경 이력이 없습니다.</td></tr>{% endfor %}</tbody></table></div></section>
+  {% if page.has_other_pages %}<nav class="mt-5 flex justify-center gap-2">{% if page.has_previous %}<a href="?q={{ query|urlencode }}&page={{ page.previous_page_number }}" class="rounded-lg bg-white px-4 py-2 text-xs font-bold">이전</a>{% endif %}<span class="ib-mini primary">{{ page.number }} / {{ page.paginator.num_pages }}</span>{% if page.has_next %}<a href="?q={{ query|urlencode }}&page={{ page.next_page_number }}" class="rounded-lg bg-white px-4 py-2 text-xs font-bold">다음</a>{% endif %}</nav>{% endif %}
+</div>
+{% endblock %}

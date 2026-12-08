@@ -1,0 +1,9 @@
+{% if form.errors %}
+<div class="rounded-xl border border-rose-200 bg-rose-50 p-4 text-sm text-rose-800" role="alert">
+  <p class="font-bold">입력 내용을 확인하세요.</p>
+  <ul class="mt-2 space-y-1">
+    {% for field in form %}{% for error in field.errors %}<li>{{ field.label }}: {{ error }}</li>{% endfor %}{% endfor %}
+    {% for error in form.non_field_errors %}<li>{{ error }}</li>{% endfor %}
+  </ul>
+</div>
+{% endif %}

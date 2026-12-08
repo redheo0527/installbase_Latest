@@ -1,0 +1,169 @@
+{# 스토리지 스위치: 컨트롤러 노드와 Shelf 모듈 포트를 스위치 물리 포트에 연결한다. installbase_form / installbase_update 공용 #}
+{{ storage_switch_catalog|json_script:"storage-switch-catalog" }}
+{{ storage_switch_platforms|json_script:"storage-switch-platforms" }}
+{{ form.storage_network_connections_payload }}
+<div class="md:col-span-3 mt-4 p-6 bg-sky-50/40 rounded-[2rem] border border-sky-100" id="storage-switch-block">
+    <h4 class="text-sm font-bold text-gray-800 mb-2 flex items-center gap-2"><i class="fa-solid fa-diagram-project text-sky-600 text-xs"></i> 스토리지 스위치 (컨트롤러 ↔ Shelf)</h4>
+    <p class="mb-4 text-xs text-gray-500">AFX, 스위치 연결형 NS224처럼 컨트롤러와 Shelf가 스위치를 거쳐 연결되는 구성일 때 입력합니다.</p>
+    <div class="flex gap-4 mb-4 p-1.5 bg-white rounded-2xl w-fit">
+        <label class="flex items-center gap-2 px-6 py-3 rounded-xl cursor-pointer transition-all has-[:checked]:bg-sky-100 has-[:checked]:shadow-sm has-[:checked]:text-sky-800">
+            <input type="radio" name="storage_switch_mode" value="direct" class="hidden" {% if not form.instance.is_storage_switch_connected %}checked{% endif %}><span class="text-sm font-bold">직접 연결 · 해당 없음</span>
+        </label>
+        <label class="flex items-center gap-2 px-6 py-3 rounded-xl cursor-pointer transition-all has-[:checked]:bg-sky-100 has-[:checked]:shadow-sm has-[:checked]:text-sky-800">
+            <input type="radio" name="storage_switch_mode" value="connected" class="hidden" {% if form.instance.is_storage_switch_connected %}checked{% endif %}><span class="text-sm font-bold">스토리지 스위치 연동</span>
+        </label>
+    </div>
+    <div id="storage-switch-fields" class="space-y-4">
+        <div class="max-w-md">{{ form.storage_switch.label_tag }} {{ form.storage_switch }}
+            {% for error in form.storage_switch.errors %}<p class="mt-2 text-sm text-rose-600" role="alert">{{ error }}</p>{% endfor %}</div>
+        {% for error in form.storage_network_connections_payload.errors %}<p class="text-sm text-rose-600" role="alert">{{ error }}</p>{% endfor %}
+        <p id="storage-port-warning" class="hidden rounded-xl bg-amber-50 px-4 py-3 text-xs font-bold text-amber-700"></p>
+        <div id="storage-port-editor" class="hidden rounded-2xl border border-sky-100 bg-white p-5">
+            <div class="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+                <div><h5 class="text-sm font-black text-gray-800">장비 · 스토리지 스위치 포트 연결</h5>
+                    <p class="mt-1 text-xs text-gray-500">노드는 스토리지 포트(AFX 2K는 e10a·e8b), Shelf는 모듈과 포트(예: A-e0a)를 입력합니다. NX224는 Breakout 케이블 하나를 한 행으로(예: A-e1a/e2a/e3a/e4a) 입력합니다. 비워 둔 행은 저장하지 않습니다.</p></div>
+                <button type="button" id="storage-port-add" class="w-fit shrink-0 whitespace-nowrap rounded-xl bg-sky-50 px-3 py-2 text-xs font-black text-sky-800">+ 연결 추가</button>
+            </div>
+            <div class="mt-4 overflow-x-auto">
+                <table class="min-w-[760px] w-full text-left text-xs">
+                    <thead class="border-b border-gray-100 text-[11px] font-bold text-gray-500"><tr><th class="px-3 py-3">장비</th><th class="px-3 py-3">장비 포트</th><th class="px-3 py-3">스위치</th><th class="px-3 py-3">스위치 포트</th><th class="px-3 py-3">상태</th><th class="px-3 py-3"><span class="sr-only">삭제</span></th></tr></thead>
+                    <tbody id="storage-port-rows"></tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+<script>
+document.addEventListener('DOMContentLoaded', () => {
+    const catalog = JSON.parse(document.getElementById('storage-switch-catalog').textContent || '{}');
+    const platforms = JSON.parse(document.getElementById('storage-switch-platforms')?.textContent || '{}');
+    const payload = document.getElementById('id_storage_network_connections_payload');
+    const fields = document.getElementById('storage-switch-fields');
+    const editor = document.getElementById('storage-port-editor');
+    const rowsRoot = document.getElementById('storage-port-rows');
+    const warning = document.getElementById('storage-port-warning');
+    const switchSelect = document.getElementById('id_storage_switch');
+    const productSelect = document.getElementById('id_product');
+    const productMeta = JSON.parse(document.getElementById('controller-product-data')?.textContent || '[]');
+    const esc = v => String(v ?? '').replace(/[&<>'"]/g, ch => ({'&':'&amp;','<':'&lt;','>':'&gt;',"'":'&#39;','"':'&quot;'}[ch]));
+    let rows = [];
+    try { rows = JSON.parse(payload.value || '[]'); } catch (e) { rows = []; }
+    // 저장된 행은 노드 → Shelf, 스위치 #1 → #2 순으로 보여준다
+    const order = r => [r.shelf_id ? '1' : '0', r.shelf_id || String(r.node_index || ''), String(r.port || '').includes('-') ? String(r.port).split('-')[0] : '', String(r.switch_member), String(r.port)];
+    rows.sort((a, b) => { const x = order(a), y = order(b); for (let i = 0; i < x.length; i++) { const c = x[i].localeCompare(y[i], undefined, {numeric: true}); if (c) return c; } return 0; });
+    const connected = () => document.querySelector('input[name="storage_switch_mode"]:checked')?.value === 'connected';
+    const singleNode = () => Number(productMeta.find(p => String(p.id) === productSelect?.value)?.controller_node_count) === 1;
+    const hasNode2 = () => !singleNode() && Boolean(document.getElementById('id_node_name_2')?.value.trim() || document.getElementById('id_serial_number_2')?.value.trim());
+    const shelfIds = () => { try { return JSON.parse(document.getElementById('id_shelves_payload')?.value || '[]').map(s => s.shelf_id).filter(Boolean); } catch (e) { return []; } };
+    const endpoints = () => [
+        ...(hasNode2() ? [1, 2] : [1]).map(n => ({key: `n${n}`, label: (name => name ? `${name} (Node ${n})` : `Node ${n}`)(document.getElementById(`id_node_name_${n}`)?.value.trim())})),
+        ...shelfIds().map(id => ({key: `s${id}`, label: `Shelf ${id}`})),
+    ];
+    const keyOf = r => r.shelf_id ? `s${r.shelf_id}` : (r.node_index ? `n${r.node_index}` : '');
+
+    const shelfProducts = JSON.parse(document.getElementById('shelf-product-data')?.textContent || '[]');
+    const isNx224 = id => {
+        let shelves = []; try { shelves = JSON.parse(document.getElementById('id_shelves_payload')?.value || '[]'); } catch (e) {}
+        const pid = shelves.find(s => s.shelf_id === id)?.product_id;
+        return /NX224/i.test(shelfProducts.find(p => String(p.id) === String(pid))?.model_name || '');
+    };
+    const isAfx = () => productMeta.find(p => String(p.id) === productSelect?.value)?.lineup === 'AFX';
+    // 노드 포트가 정해진 컨트롤러(AFX 2K: e10a→#1, e8b→#2)는 서버가 준 storage_ports를 기본값으로 쓴다
+    const fixedNodePorts = () => productMeta.find(p => String(p.id) === productSelect?.value)?.storage_ports || [];
+    // NX224 Shelf만 Breakout 케이블(Shelf 4가닥 → 스위치 1포트): A·B 모듈마다 e1a~e4a 묶음→#1, e1b~e4b 묶음→#2
+    const AFX_SHELF = ['A', 'B'].flatMap(mod => [['a', '1'], ['b', '2']].map(([s, m]) => [`${mod}-e1${s}/e2${s}/e3${s}/e4${s}`, m]));
+    // 장비마다 기본 연결을 깔아 둔다 (AFX 컨트롤러·NX224는 정해진 포트, 그 밖에는 스위치마다 한 줄)
+    const defaults = () => endpoints().flatMap(defaultsFor);
+    function defaultsFor(e) {
+        const base = e.key[0] === 'n' ? {node_index: Number(e.key.slice(1))} : {shelf_id: e.key.slice(1)};
+        const ports = e.key[0] === 'n' ? (fixedNodePorts().length ? fixedNodePorts() : [['', '1'], ['', '2']])
+            : (isNx224(e.key.slice(1)) ? AFX_SHELF : [['', '1'], ['', '2']]);
+        return ports.map(([port, m]) => ({...base, port, switch_member: m, switch_port: ''}));
+    }
+
+    function readRows() {
+        return [...rowsRoot.querySelectorAll('tr')].map(tr => {
+            const key = tr.querySelector('[data-f=ep]').value;
+            return {node_index: key[0] === 'n' ? Number(key.slice(1)) : null, shelf_id: key[0] === 's' ? key.slice(1) : '',
+                    port: tr.querySelector('[data-f=port]').value.trim(), switch_member: tr.querySelector('[data-f=m]').value,
+                    switch_port: Number(tr.querySelector('[data-f=sp]').value) || ''};
+        });
+    }
+
+    function sync() {
+        rows = readRows();
+        payload.value = JSON.stringify(connected() ? rows.filter(r => r.port || r.switch_port) : []);
+        const used = new Set();
+        rowsRoot.querySelectorAll('tr').forEach((tr, i) => {
+            const r = rows[i], k = r.switch_port ? `${r.switch_member}:${r.switch_port}` : '';
+            const dup = k && used.has(k); if (k) used.add(k);
+            const st = tr.querySelector('[data-status]');
+            const state = dup ? ['포트 중복', 'bg-red-50 text-red-600'] : (r.port && r.switch_port) ? ['연결됨', 'bg-emerald-50 text-emerald-700'] : (r.port || r.switch_port) ? ['입력 필요', 'bg-amber-50 text-amber-700'] : ['비어 있음', 'bg-gray-100 text-gray-500'];
+            st.textContent = state[0]; st.className = `inline-flex rounded-full px-2.5 py-1 text-[11px] font-bold ${state[1]}`;
+        });
+    }
+
+    function render() {
+        const on = connected();
+        fields.style.opacity = on ? '1' : '.4'; fields.style.pointerEvents = on ? 'auto' : 'none';
+        if (switchSelect) switchSelect.disabled = !on;
+        // AFX는 Nexus 9364, NS224 지원 AFF는 Nexus 9336 스토리지 스위치만 고를 수 있다
+        const need = platforms[productSelect?.value] || '';
+        [...(switchSelect?.options || [])].forEach(o => { if (o.value) o.hidden = o.disabled = catalog[o.value]?.platform !== need; });
+        if (switchSelect?.value && catalog[switchSelect.value]?.platform !== need) switchSelect.value = '';
+        const info = catalog[switchSelect?.value];
+        editor.classList.toggle('hidden', !on || !info);
+        warning.classList.toggle('hidden', !on || Boolean(info));
+        const fits = Object.values(catalog).some(c => c.platform === need);
+        warning.textContent = !need ? '이 컨트롤러는 스토리지 스위치를 연결할 수 없습니다. (AFX, NS224 지원 AFF만)'
+            : fits ? '먼저 스토리지 스위치를 선택하세요.'
+            : `등록된 Nexus ${need} 스토리지 스위치가 없습니다. 스위치 등록에서 타입을 Storage Switch로 등록하세요.`;
+        if (!on || !info) { payload.value = '[]'; return; }
+        if (!rows.length) rows = defaults();
+        const eps = endpoints();
+        let prevKey = '';
+        const ports = Array.from({length: info.port_count}, (_, i) => i + 1).filter(p => !info.isl_ports.includes(p));
+        rowsRoot.innerHTML = rows.map(r => {
+            const k = keyOf(r), taken = new Set((info.occupied_ports?.[r.switch_member] || []).map(Number));
+            const epOpts = eps.map(e => `<option value="${e.key}" ${e.key === k ? 'selected' : ''}>${esc(e.label)}</option>`).join('')
+                + (k && !eps.some(e => e.key === k) ? `<option value="${k}" selected>${esc(k[0] === 's' ? 'Shelf ' + k.slice(1) : 'Node ' + k.slice(1))} · 구성에 없음</option>` : '');
+            const portOpts = '<option value="">포트 선택</option>' + ports.filter(p => !taken.has(p) || p === Number(r.switch_port)).map(p => `<option value="${p}" ${p === Number(r.switch_port) ? 'selected' : ''}>${p}번</option>`).join('');
+            const first = k !== prevKey; prevKey = k;
+            return `<tr class="${first ? 'border-t border-gray-200' : ''} border-b border-gray-50 last:border-0">
+                <td class="px-3 py-2"><select data-f="ep" class="!rounded-xl !py-2" aria-label="장비">${epOpts}</select></td>
+                <td class="px-3 py-2"><input data-f="port" type="text" maxlength="20" value="${esc(r.port)}" placeholder="${k[0] === 's' ? 'A-e0a' : 'e2a'}" class="!rounded-xl !py-2 font-mono" aria-label="장비 포트"></td>
+                <td class="px-3 py-2"><select data-f="m" class="!rounded-xl !py-2" aria-label="스위치">${['1', '2'].map(m => `<option value="${m}" ${m === String(r.switch_member) ? 'selected' : ''}>#${m} · ${esc(info['name_' + m])}</option>`).join('')}</select></td>
+                <td class="px-3 py-2"><select data-f="sp" class="!rounded-xl !py-2" aria-label="스위치 포트">${portOpts}</select></td>
+                <td class="px-3 py-2"><span data-status></span></td>
+                <td class="px-3 py-2"><button type="button" data-del class="rounded-lg px-2 py-1 text-xs font-bold text-rose-600" aria-label="이 연결 삭제">삭제</button></td></tr>`;
+        }).join('');
+        sync();
+    }
+
+    rowsRoot.addEventListener('input', sync);
+    rowsRoot.addEventListener('change', e => { sync(); if (e.target.dataset.f === 'm' || e.target.dataset.f === 'ep') render(); });
+    rowsRoot.addEventListener('click', e => { if (e.target.closest('[data-del]')) { e.target.closest('tr').remove(); sync(); if (!rows.length) rows = [{node_index: 1, port: '', switch_member: '1', switch_port: ''}]; render(); } });
+    document.getElementById('storage-port-add').addEventListener('click', () => { rows = readRows(); rows.push({node_index: 1, shelf_id: '', port: '', switch_member: '1', switch_port: ''}); render(); });
+    document.querySelectorAll('input[name="storage_switch_mode"]').forEach(r => r.addEventListener('change', render));
+    switchSelect?.addEventListener('change', render);
+    // AFX는 컨트롤러와 NX224 Shelf가 항상 스토리지 스위치를 거친다
+    productSelect?.addEventListener('change', () => {
+        render();
+        const radio = document.querySelector('input[name="storage_switch_mode"][value="connected"]');
+        if (isAfx() && radio && !radio.checked) { radio.checked = true; rows = []; render(); }
+    });
+    ['id_node_name_1', 'id_node_name_2', 'id_serial_number_2'].forEach(id => document.getElementById(id)?.addEventListener('input', () => { rows = readRows(); render(); }));
+    window.addEventListener('shelves-change', () => {
+        if (!connected() || !catalog[switchSelect?.value]) return;
+        rows = readRows();
+        // 새로 생긴 Shelf(또는 모델이 바뀌어 아직 빈 줄뿐인 Shelf)에 기본 연결을 채운다
+        endpoints().filter(e => e.key[0] === 's').forEach(e => {
+            const own = rows.filter(r => keyOf(r) === e.key);
+            if (own.every(r => !r.port && !r.switch_port)) rows = rows.filter(r => !own.includes(r)).concat(defaultsFor(e));
+        });
+        render();
+    });
+    window.addEventListener('controller-node-mode-change', render);
+    render();
+});
+</script>

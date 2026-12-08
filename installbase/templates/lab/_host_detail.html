@@ -1,0 +1,56 @@
+{# ESXi 리소스 사용률(오른쪽). 값은 5분 동기화 사본이다 #}
+<div class="lb-detail" id="lbDetail" data-moid="{{ host_sel.moid }}" data-power="" data-title="LAB · {{ host_sel.name }}">
+<section class="lb-hero lb-rise">
+  <div class="lb-hero-top">
+    <div class="lb-hero-id">
+      <div class="lb-chips">
+        <span class="lb-chip state {% if host_sel.state == 'connected' %}on{% else %}off{% endif %}"><span class="d"></span>{{ host_sel.state_label }}</span>
+        <span class="lb-chip">ESXi 호스트</span>
+        {% if host_sel.cluster %}<span class="lb-chip">{{ host_sel.cluster }}</span>{% endif %}
+      </div>
+      <h2 class="lb-name">{{ host_sel.name }}</h2>
+      <p class="lb-hero-sub lb-one">{{ host_sel.info.3.1|default:'ESXi' }} · 동기화 {{ host_sel.synced_at|timesince }} 전</p>
+    </div>
+  </div>
+  <div class="lb-stats">
+    <div><div class="k">CPU 사용</div><div class="v">{{ host_sel.cpu_pct|default:'—' }}%</div><div class="lb-bar"><i style="width: {{ host_sel.cpu_pct|default:0 }}%"></i></div><div class="s mono">{{ cpu_ghz.0 }} / {{ cpu_ghz.1 }} GHz</div></div>
+    <div><div class="k">메모리 사용</div><div class="v">{{ host_sel.mem_pct|default:'—' }}%</div><div class="lb-bar mem"><i style="width: {{ host_sel.mem_pct|default:0 }}%"></i></div><div class="s mono">{{ mem_gb.0 }} / {{ mem_gb.1 }} GB</div></div>
+    <div><div class="k">VM 켜짐</div><div class="v">{{ host_on }} <small>/ {{ host_vms|length }}</small></div></div>
+    <div><div class="k">할당 vCPU</div><div class="v">{{ alloc_cpu }} <small>/ {{ host_sel.cpu_threads }}</small></div><div class="s">켜진 VM 기준 · 논리 CPU 대비</div></div>
+    <div><div class="k">할당 메모리</div><div class="v">{{ alloc_mem_gb }} GB</div>{% if alloc_mem_pct is not None %}<div class="lb-bar mem"><i style="width: {{ alloc_mem_pct|default:0 }}%; max-width: 100%"></i></div><div class="s">물리 메모리의 {{ alloc_mem_pct }}%</div>{% endif %}</div>
+    <div><div class="k">가동 시간</div><div class="v sm">{% if host_sel.boot_time %}{{ host_sel.boot_time|timesince }}{% else %}—{% endif %}</div></div>
+  </div>
+</section>
+
+<div class="lb-two">
+  <section class="lb-card lb-rise" style="animation-delay: .08s">
+    <h3>하드웨어</h3>
+    {% for k, v in host_sel.info %}<div class="lb-row"><span class="k">{{ k }}</span><span class="v lb-one" title="{{ v }}">{{ v|default:'—' }}</span></div>{% endfor %}
+    <div class="lb-row"><span class="k">클러스터</span><span class="v">{{ host_sel.cluster|default:'—' }}</span></div>
+  </section>
+  <section class="lb-card lb-rise" style="animation-delay: .14s">
+    <div class="lb-card-head"><h3>데이터스토어</h3><span>{{ host_sel.storage|length }}개</span></div>
+    {% for d in host_sel.storage %}
+    <div class="lb-ds">
+      <div class="lb-ds-top"><b class="lb-one" title="{{ d.name }}">{{ d.name }}</b><span class="mono">{{ d.pct }}% · 남은 {{ d.free_gb }} / {{ d.cap_gb }} GB</span></div>
+      <div class="lb-bar ds {% if d.pct >= 90 %}hot{% endif %}"><i style="width: {{ d.pct }}%"></i></div>
+    </div>
+    {% empty %}<p class="lb-empty">데이터스토어 정보가 없습니다. 동기화하면 채워집니다.</p>{% endfor %}
+  </section>
+</div>
+
+<section class="lb-card lb-rise" style="animation-delay: .2s">
+  <div class="lb-card-head"><h3>이 호스트의 VM</h3><span>켜짐 {{ host_on }} · 전체 {{ host_vms|length }}</span></div>
+  <div class="lb-hvms">
+    <div class="lb-hvm head"><span>이름</span><span>vCPU</span><span>메모리</span><span>CPU 사용</span><span>메모리 사용</span></div>
+    {% for v in host_vms %}
+    <a class="lb-hvm" href="{% url 'lab_vm_detail' v.moid %}">
+      <span class="lb-one"><i class="pd {{ v.power }}" aria-label="{{ v.get_power_display }}"></i>{{ v.name }}</span>
+      <span class="mono">{{ v.cpu }}</span><span class="mono">{{ v.memory_gb }} GB</span>
+      <span class="mono">{% if v.cpu_pct is not None %}{{ v.cpu_pct }}%{% else %}—{% endif %}</span>
+      <span class="mono">{% if v.mem_pct is not None %}{{ v.mem_pct }}%{% else %}—{% endif %}</span>
+    </a>
+    {% empty %}<p class="lb-empty">이 호스트에 VM이 없습니다.</p>{% endfor %}
+  </div>
+</section>
+</div>

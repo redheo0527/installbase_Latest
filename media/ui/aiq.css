@@ -1,0 +1,73 @@
+/* Active IQ Cluster View */
+.aiq-logo { display: inline-flex; align-items: center; height: 30px; margin-bottom: 8px; padding: 0 10px; border-radius: 8px; background: #fff; }
+.aiq-logo img { height: 18px; width: auto; }
+.aiq-none { padding: 56px 24px; text-align: center; }
+.aiq-none b { display: block; font-size: 18px; font-weight: 700; color: var(--ib-text); }
+.aiq-none p { margin-top: 6px; color: var(--ib-muted); }
+
+.aiq-kpi-meter { display: block; height: 6px; margin-top: 10px; border-radius: 3px; overflow: hidden; background: var(--ib-panel-3); }
+.aiq-kpi-meter i { display: block; height: 100%; border-radius: 3px; background: var(--ib-blue); transform-origin: left; animation: aiq-fill 700ms cubic-bezier(.23, 1, .32, 1) backwards; }
+@keyframes aiq-fill { from { transform: scaleX(0); } }
+
+.aiq-hatabs { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 14px; }
+.aiq-hatab { display: inline-flex; align-items: center; gap: 8px; height: 38px; padding: 0 14px; border-radius: 10px; font-size: 14px; color: var(--ib-muted); background: var(--ib-panel); box-shadow: var(--ib-lift); transition: transform 140ms cubic-bezier(.23, 1, .32, 1), background-color 120ms ease, color 120ms ease; }
+.aiq-hatab:active { transform: scale(.97); }
+.aiq-hatab b { font-weight: 700; color: var(--ib-text); }
+.aiq-hatab[aria-selected="true"] { background: var(--ib-navy-2); color: rgba(255, 255, 255, .8); }
+.aiq-hatab[aria-selected="true"] b { color: #fff; }
+
+.aiq-pair { display: grid; grid-template-columns: minmax(0, 1fr) 96px minmax(0, 1fr); align-items: center; margin-bottom: 16px; padding: 16px 18px; border-radius: 14px; background: var(--ib-navy-2); color: #fff; }
+.aiq-pair.solo { grid-template-columns: minmax(0, 1fr); }
+.aiq-node { min-width: 0; padding: 12px 14px; border-radius: 10px; background: #fff; color: var(--ib-text); }
+.aiq-node b { display: block; font-size: 15px; font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.aiq-node span { display: block; margin-top: 2px; font-size: 12px; color: var(--ib-muted); }
+.aiq-node code { font-family: "JetBrains Mono", monospace; font-size: 12px; color: var(--ib-text); }
+.aiq-link { position: relative; text-align: center; font-size: 12px; font-weight: 600; color: #fff; }
+.aiq-link::before, .aiq-link::after { content: ""; position: absolute; left: 0; right: 0; border-top: 2px dashed #6cc4ff; }
+.aiq-link::before { top: -5px; } .aiq-link::after { bottom: -5px; border-color: #5fe0ff; }
+
+.aiq-grid { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: 16px; margin-bottom: 16px; align-items: start; }
+.aiq-bars { display: grid; gap: 13px; padding: 6px 18px 18px; }
+.aiq-bar header { display: flex; justify-content: space-between; gap: 12px; font-size: 13px; }
+.aiq-bar header b { min-width: 0; font-weight: 600; color: var(--ib-text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.aiq-bar header span { flex: none; color: var(--ib-muted); }
+.aiq-bar header em { font-style: normal; font-weight: 700; color: var(--ib-text); }
+.aiq-track { height: 8px; margin-top: 5px; border-radius: 4px; overflow: hidden; background: var(--ib-panel-3); }
+.aiq-track i { display: block; height: 100%; border-radius: 4px; background: var(--ib-blue); transform-origin: left; animation: aiq-fill 700ms cubic-bezier(.23, 1, .32, 1) backwards; }
+.aiq-track i.warn { background: var(--ib-amber); }
+.aiq-track i.neg { background: var(--ib-red); }
+.aiq-track i.root { background: var(--ib-faint); }
+
+.aiq-disk-total { padding: 0 18px 12px; font-size: 34px; line-height: 42px; font-weight: 700; letter-spacing: -.02em; color: var(--ib-text); }
+.aiq-disk-total small { margin-left: 4px; font-size: 14px; font-weight: 500; letter-spacing: 0; color: var(--ib-muted); }
+.aiq-sub { padding: 14px 18px 4px; font-size: 13px; font-weight: 600; color: var(--ib-muted); }
+.aiq-card { margin-bottom: 16px; }
+.aiq-scroll { max-height: 420px; overflow: auto; }
+.aiq-scroll thead th { position: sticky; top: 0; z-index: 1; background: var(--ib-panel); }
+.aiq-find { display: flex; align-items: center; height: 34px; width: min(260px, 100%); padding: 0 12px; border-radius: 9px; background: var(--ib-panel-2); }
+.aiq-find input { width: 100%; border: 0; outline: 0; background: none; font: 13px "IBM Plex Sans KR","Pretendard", sans-serif; color: var(--ib-text); }
+.ib-card-head .aiq-find { flex: none; }
+.aiq-cell-bar { display: grid; grid-template-columns: 34px 72px; align-items: center; justify-content: end; gap: 8px; }
+.aiq-cell-bar .aiq-track { margin: 0; height: 6px; }
+.aiq-vs td { height: 32px !important; font-size: 12px; font-weight: 700; color: var(--ib-muted); background: var(--ib-panel-2); }
+.aiq-mono { font-family: "JetBrains Mono", monospace; font-size: 12px; }
+
+.aiq-ports { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 24px; padding: 6px 18px 18px; }
+.aiq-ports h3 { margin-bottom: 8px; font-size: 13px; font-weight: 600; color: var(--ib-text); }
+.aiq-ports h3 span { margin-left: 6px; font-weight: 500; color: var(--ib-muted); }
+.aiq-port-list { display: flex; flex-wrap: wrap; gap: 6px; }
+.aiq-port { display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 9px; border-radius: 8px; font-size: 12px; color: var(--ib-muted); background: var(--ib-panel-2); }
+.aiq-port i { width: 7px; height: 7px; border-radius: 50%; background: var(--ib-faint); }
+.aiq-port.up i { background: var(--ib-green); }
+.aiq-port b { font-family: "JetBrains Mono", monospace; font-weight: 500; color: var(--ib-text); }
+
+@media (max-width: 1080px) { .aiq-grid { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 620px) {
+  .aiq-pair { grid-template-columns: minmax(0, 1fr); gap: 18px; }
+  .aiq-link { height: 12px; font-size: 0; }
+  .aiq-ports { grid-template-columns: minmax(0, 1fr); gap: 16px; }
+  .ib-card-head:has(.aiq-find) { flex-wrap: wrap; gap: 8px; }
+  .ib-card-head .aiq-find { width: 100%; }
+}
+@media (prefers-reduced-motion: reduce) { .aiq-track i, .aiq-kpi-meter i { animation: none; } }
+@media (max-width: 1080px) { .aiq-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); } }

@@ -1,0 +1,8 @@
+{% for d in devices %}<tr class="border-t border-slate-100">
+  <td class="px-5 py-4 font-bold text-slate-900">{{ d.name }}{% if d.pk == current_id %} <span class="ml-1 rounded-full bg-sky-50 px-2 py-0.5 text-[10px] font-black" style="color:#0067c5">이 기기</span>{% endif %}</td>
+  <td class="px-5 py-4 text-slate-500">{{ d.hostname|default:'-' }}</td>
+  <td class="px-5 py-4"><span class="rounded-full px-3 py-1 text-[10px] font-black {% if d.status == 'active' %}bg-emerald-50 text-emerald-700{% elif d.status == 'pending' %}bg-amber-50 text-amber-700{% else %}bg-rose-50 text-rose-700{% endif %}">{{ d.get_status_display }}</span></td>
+  <td class="px-5 py-4 text-xs text-slate-500">{{ d.created_at|date:'Y-m-d H:i' }}</td>
+  <td class="px-5 py-4 text-xs text-slate-500">{{ d.last_used_at|date:'Y-m-d H:i'|default:'-' }}</td>
+  <td class="px-5 py-4">{% include 'device/_otp_delete.html' %}</td>
+</tr>{% empty %}<tr><td colspan="6" class="px-5 py-12 text-center text-slate-400">등록한 기기가 없습니다.</td></tr>{% endfor %}

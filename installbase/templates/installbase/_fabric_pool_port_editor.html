@@ -1,0 +1,149 @@
+{{ fabric_pool_switch_catalog|json_script:"fabric-pool-switch-catalog" }}
+{{ form.fabric_pool_connections_payload }}
+
+<div id="fabric-pool-port-editor" class="mt-6 hidden rounded-2xl border border-indigo-100 bg-white p-5">
+    <div class="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+        <div>
+            <h5 class="text-sm font-black text-gray-800">노드 · FabricPool 포트 연결</h5>
+            <p class="mt-1 text-xs text-gray-500">컨트롤러 포트는 직접 입력하고, 사용 가능한 스위치 물리 포트를 선택하세요.</p>
+        </div>
+        <span id="fabric-pool-port-count-badge" class="w-fit rounded-full bg-indigo-50 px-3 py-1 text-[11px] font-bold text-indigo-700"></span>
+    </div>
+    <div id="fabric-pool-port-warning" class="mt-4 hidden rounded-xl bg-amber-50 px-4 py-3 text-xs font-bold text-amber-700"></div>
+    <div class="mt-4 overflow-x-auto">
+        <table class="min-w-[760px] w-full text-left text-xs">
+            <thead class="border-b border-gray-100 text-[10px] font-black uppercase tracking-wider text-gray-400">
+                <tr><th class="px-3 py-3">노드</th><th class="px-3 py-3">컨트롤러 포트</th><th class="px-3 py-3">스위치</th><th class="px-3 py-3">스위치 포트 번호</th><th class="px-3 py-3">상태</th></tr>
+            </thead>
+            <tbody id="fabric-pool-port-rows"></tbody>
+        </table>
+    </div>
+</div>
+
+<script>
+document.addEventListener('DOMContentLoaded', () => {
+    const catalog = JSON.parse(document.getElementById('fabric-pool-switch-catalog').textContent || '{}');
+    const payload = document.getElementById('id_fabric_pool_connections_payload');
+    const editor = document.getElementById('fabric-pool-port-editor');
+    const rowsRoot = document.getElementById('fabric-pool-port-rows');
+    const warning = document.getElementById('fabric-pool-port-warning');
+    const switchSelect = document.getElementById('id_fabric_pool_switch');
+    const productSelect = document.getElementById('id_product');
+    const productMeta = JSON.parse(document.getElementById('controller-product-data')?.textContent || '[]');
+    const portCountBadge = document.getElementById('fabric-pool-port-count-badge');
+    let savedRows = [];
+    try { savedRows = JSON.parse(payload.value || '[]'); } catch (e) { savedRows = []; }
+    const esc = value => String(value ?? '').replace(/[&<>'"]/g, ch => ({'&':'&amp;','<':'&lt;','>':'&gt;',"'":'&#39;','"':'&quot;'}[ch]));
+    const isConnected = () => document.querySelector('input[name="fabric_pool_type"]:checked')?.value === 'connected';
+    const isSingleNode = () => Number(productMeta.find(item => String(item.id) === productSelect?.value)?.controller_node_count) === 1;
+    const hasNode2 = () => !isSingleNode() && Boolean(document.getElementById('id_node_name_2')?.value.trim() || document.getElementById('id_serial_number_2')?.value.trim());
+    const nodeLabel = index => document.getElementById(`id_node_name_${index}`)?.value.trim() || `Node ${index}`;
+
+    function sync() {
+        const rows = [...rowsRoot.querySelectorAll('tr')].map(row => ({
+            node_index: Number(row.dataset.node),
+            controller_port: row.querySelector('[data-field="controller-port"]').value.trim(),
+            switch_member: row.dataset.member,
+            switch_port: Number(row.querySelector('[data-field="switch-port"]').value),
+        }));
+        payload.value = JSON.stringify(rows);
+        savedRows = rows;
+        updateStatuses();
+    }
+
+    function updateStatuses() {
+        const selected = new Set();
+        [...rowsRoot.querySelectorAll('tr')].forEach(row => {
+            const member = row.dataset.member;
+            const controllerPort = row.querySelector('[data-field="controller-port"]').value.trim();
+            const switchPort = row.querySelector('[data-field="switch-port"]').value;
+            const status = row.querySelector('[data-status]');
+            const key = switchPort ? `${member}:${switchPort}` : '';
+            const duplicate = key && selected.has(key);
+            if (key) selected.add(key);
+            const complete = controllerPort && switchPort && !duplicate;
+            status.textContent = duplicate ? '포트 중복' : (complete ? '연결됨' : '입력 필요');
+            status.className = `inline-flex rounded-full px-2.5 py-1 text-[10px] font-black ${duplicate ? 'bg-red-50 text-red-600' : complete ? 'bg-emerald-50 text-emerald-600' : 'bg-gray-100 text-gray-500'}`;
+        });
+    }
+
+    function refreshPortOptions(switchInfo) {
+        const rowElements = [...rowsRoot.querySelectorAll('tr')];
+        const basePorts = Array.from({length: switchInfo.port_count}, (_, index) => index + 1)
+            .filter(port => !switchInfo.isl_ports.includes(port));
+        rowElements.forEach(row => {
+            const member = row.dataset.member;
+            const portSelect = row.querySelector('[data-field="switch-port"]');
+            const currentPort = Number(portSelect.value) || '';
+            const occupied = new Set((switchInfo.occupied_ports?.[member] || []).map(Number));
+            const selectedByOtherRows = new Set(rowElements
+                .filter(other => other !== row && other.dataset.member === member)
+                .map(other => Number(other.querySelector('[data-field="switch-port"]').value))
+                .filter(Boolean));
+            const selectable = basePorts.filter(port => !occupied.has(port) && !selectedByOtherRows.has(port));
+            portSelect.innerHTML = '<option value="">포트 선택</option>' + selectable
+                .map(port => `<option value="${port}">${port}번 포트</option>`).join('');
+            if (currentPort && selectable.includes(currentPort)) portSelect.value = String(currentPort);
+        });
+    }
+
+    function render() {
+        const connected = isConnected();
+        const switchInfo = catalog[switchSelect?.value];
+        const selectedProduct = productMeta.find(item => String(item.id) === productSelect?.value);
+        const portsPerNode = Number(selectedProduct?.fabric_pool_ports_per_node) || 0;
+        editor.classList.toggle('hidden', !connected);
+        if (!connected) { payload.value = '[]'; return; }
+        if (!switchInfo || !portsPerNode) {
+            rowsRoot.innerHTML = '';
+            warning.classList.remove('hidden');
+            warning.textContent = !switchInfo ? '먼저 FabricPool 스위치를 선택하세요.' : '선택한 장비 모델에 FabricPool 포트 수를 등록하세요.';
+            payload.value = '[]';
+            return;
+        }
+        warning.classList.add('hidden');
+        portCountBadge.textContent = `노드당 ${portsPerNode} Ports`;
+        const oldBuckets = new Map();
+        savedRows.forEach(row => {
+            const key = `${row.node_index}:${row.switch_member}`;
+            if (!oldBuckets.has(key)) oldBuckets.set(key, []);
+            oldBuckets.get(key).push(row);
+        });
+        const nodeIndexes = hasNode2() ? [1, 2] : [1];
+        const availablePorts = Array.from({length: switchInfo.port_count}, (_, index) => index + 1)
+            .filter(port => !switchInfo.isl_ports.includes(port));
+        rowsRoot.innerHTML = nodeIndexes.flatMap(nodeIndex => Array.from({length: portsPerNode}, (_, slotIndex) => {
+            const member = String((slotIndex % 2) + 1);
+            const memberOccurrence = Math.floor(slotIndex / 2);
+            const old = oldBuckets.get(`${nodeIndex}:${member}`)?.[memberOccurrence] || {};
+            const occupied = new Set((switchInfo.occupied_ports?.[member] || []).map(Number));
+            const portOptions = ['<option value="">포트 선택</option>'].concat(
+                availablePorts.filter(port => !occupied.has(port)).map(port =>
+                    `<option value="${port}" ${Number(old.switch_port) === port ? 'selected' : ''}>${port}번 포트</option>`
+                )
+            ).join('');
+            return `<tr data-node="${nodeIndex}" data-member="${member}" class="border-b border-gray-50 last:border-0">
+                <td class="px-3 py-3"><span class="font-black text-gray-800">${esc(nodeLabel(nodeIndex))}</span>${nodeLabel(nodeIndex) === `Node ${nodeIndex}` ? '' : `<span class="ml-2 text-gray-400">Node ${nodeIndex}</span>`}</td>
+                <td class="px-3 py-3"><input data-field="controller-port" type="text" maxlength="20" value="${esc(old.controller_port || '')}" placeholder="예: e0a" class="!rounded-xl !py-2 font-mono"></td>
+                <td class="px-3 py-3"><span class="font-black text-indigo-700">#${member} · ${esc(switchInfo[`name_${member}`])}</span></td>
+                <td class="px-3 py-3"><select data-field="switch-port" class="!rounded-xl !py-2">${portOptions}</select></td>
+                <td class="px-3 py-3"><span data-status></span></td>
+            </tr>`;
+        })).join('');
+        rowsRoot.querySelectorAll('[data-field="controller-port"]').forEach(input => input.addEventListener('input', sync));
+        rowsRoot.querySelectorAll('[data-field="switch-port"]').forEach(select => select.addEventListener('change', () => {
+            refreshPortOptions(switchInfo);
+            sync();
+        }));
+        refreshPortOptions(switchInfo);
+        sync();
+    }
+
+    [switchSelect, document.getElementById('id_node_name_1'), document.getElementById('id_node_name_2'), document.getElementById('id_serial_number_2')]
+        .filter(Boolean).forEach(input => input.addEventListener(input.tagName === 'SELECT' ? 'change' : 'input', render));
+    document.querySelectorAll('input[name="fabric_pool_type"]').forEach(radio => radio.addEventListener('change', render));
+    window.addEventListener('controller-product-created', event => { productMeta.push(event.detail); render(); });
+    window.addEventListener('controller-node-mode-change', render);
+    render();
+});
+</script>

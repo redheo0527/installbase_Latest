@@ -1,0 +1,491 @@
+{% extends 'base.html' %}
+
+{% block content %}
+<style>
+    /* 시리얼 툴팁 - 굵은 폰트 및 중앙 정렬 */
+    .sn-wrapper { display: flex; flex-direction: column; align-items: center; position: relative; cursor: pointer; }
+    .sn-badge {
+        display: block; width: fit-content; margin-bottom: 3px; padding: 0.15rem 0.6rem; 
+        background-color: var(--ib-panel-2); border: 1px solid #e2e8f0; border-radius: 0.4rem;
+        font-size: 11px; font-weight: 900; color: var(--ib-text);
+    }
+    .sn-tooltip {
+        display: none; position: absolute; z-index: 500;
+        left: 50%; top: 50%; transform: translate(-50%, -50%);
+        background: var(--ib-panel); border: 1px solid #dbe4ef; padding: 12px; border-radius: 16px;
+        box-shadow: 0 20px 45px -12px rgba(15, 23, 42, 0.32); min-width: 250px;
+        max-height: min(70vh, 320px); overflow-y: auto;
+        text-align: center;
+    }
+    .sn-tooltip-serials {
+        display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 5px 7px;
+    }
+    .sn-tooltip .sn-badge {
+        width: 100%; margin: 0; padding-inline: 0.45rem; white-space: nowrap;
+    }
+    .sn-wrapper.has-more:is(:hover, :focus-within) .sn-tooltip { display: block; }
+    /* 필터 및 정렬 헤더 UI */
+    .th-content { display: flex; align-items: center; justify-content: center; position: relative; }
+    .filter-trigger { 
+        position: relative; cursor: pointer; color: #cbd5e1; 
+        padding: 4px; margin-right: 12px; transition: color 0.2s; 
+    }
+    .filter-trigger:hover, .filter-trigger.active { color: var(--ib-blue); }
+    .sort-trigger { cursor: pointer; user-select: none; font-weight: 800; transition: color 0.2s; }
+
+    .filter-popup {
+        display: none; position: absolute; top: 100%; left: 0;
+        background: var(--ib-panel); border: 1px solid #e2e8f0; padding: 14px; border-radius: 12px;
+        box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.1); z-index: 110; 
+        min-width: 220px; text-transform: none; font-weight: normal;
+        margin-top: 8px;
+    }
+    .filter-trigger:hover .filter-popup,
+    .filter-popup:hover { 
+        display: block; 
+    }
+    .filter-trigger::after {
+        content: '';
+        position: absolute;
+        top: 100%;
+        left: 0;
+        right: 0;
+        height: 8px;
+        background: transparent;
+    }
+    .filter-popup input { 
+        width: 100%; padding: 8px 12px; border: 1px solid #f1f5f9; border-radius: 8px; 
+        font-size: 12px; margin-bottom: 10px; outline: none; background: var(--ib-panel-2); color: var(--ib-text);
+    }
+    .filter-op-btn { 
+        display: block; width: 100%; text-align: left; padding: 6px 10px; 
+        font-size: 11px; color: var(--ib-muted); border-radius: 6px; margin-bottom: 2px;
+    }
+    .filter-op-btn:hover { background: var(--ib-panel-2); color: var(--ib-blue); }
+    .filter-op-btn.selected { background: var(--ib-panel-2); color: var(--ib-blue); font-weight: 800; }
+
+    .sort-icon { font-size: 10px; margin-left: 4px; opacity: 0.5; transition: color 0.2s; }
+    .sort-trigger.active .sort-icon { color: var(--ib-blue); opacity: 1; }
+    #noResultRow.hidden { display: none !important; }
+
+    .filter-trigger { display: inline-flex; padding: 2px; margin-right: 6px; color: var(--ib-faint); font-size: 10px; }
+    .th-content { justify-content: flex-start; }
+    .sort-trigger { font-weight: 500; }
+    .sn-wrapper { align-items: flex-start; cursor: default; }
+    .sn-tooltip { left: 0; top: 100%; transform: none; margin-top: 4px; }
+    .sn-wrapper:is(:hover, :focus-within) .sn-tooltip { display: block; }
+    .main-row { position: relative; }
+    .main-row:hover { z-index: 300; }
+    /* 페이지네이션 스타일 */
+    .pagination-container { flex-wrap: wrap;
+        display: flex; justify-content: center; align-items: center; 
+        gap: 0.5rem; margin-top: 2rem; padding-bottom: 2rem;
+    }
+    .page-link {
+        padding: 0.5rem 1rem; border-radius: 0.75rem; background: var(--ib-panel); 
+        border: 1px solid #e2e8f0; color: var(--ib-muted); font-weight: 700; font-size: 0.875rem;
+        transition: all 0.2s;
+    }
+    .page-link:hover { background: var(--ib-panel-2); color: var(--ib-blue); border-color: #0067b1; }
+    .page-link.active { background: #0067b1; color: white; border-color: #0067b1; }
+    .page-link.disabled { opacity: 0.5; cursor: not-allowed; }
+</style>
+
+<div class="ib-page">
+    <section class="ib-phero">
+        <div class="tx">
+            <h1>스토리지</h1>
+            <p>클러스터 {{ cluster_total }}개, 활성 {{ set_total }} Set</p>
+        </div>
+        <img class="art" src="/media/ui/img/product/AFX_2K.png" alt="">
+        <div class="acts">
+            <a class="ib-btn" href="{% url 'build_report' %}">구축 보고서</a>
+            <a class="ib-btn" href="{% url 'export_installbase_excel' %}">엑셀 내보내기</a>
+            <a class="ib-btn primary" href="{% url 'installbase_create' %}">장비 등록</a>
+        </div>
+    </section>
+
+    <div class="ib-tools">
+        {% for chip in gap_chips %}
+        <a class="ib-chip" href="?{% if query %}q={{ query|urlencode }}&amp;{% endif %}{% if gap != chip.key %}gap={{ chip.key }}{% endif %}" aria-pressed="{% if gap == chip.key %}true{% else %}false{% endif %}">{{ chip.label }} <b>{{ chip.count }}</b></a>
+        {% endfor %}
+        <span class="count">{% if page_obj.paginator.count %}{{ page_obj.start_index }}–{{ page_obj.end_index }} / {{ page_obj.paginator.count }}{% else %}0건{% endif %}</span>
+        <input type="text" id="globalSearch" class="ib-tool-search" name="q" value="{{ request.GET.q|default:'' }}" placeholder="이 목록에서 검색" aria-label="목록 검색어">
+        {% if query or gap %}<a class="ib-link" href="?">초기화</a>{% endif %}
+        <a class="ib-link" href="{% url 'installbase_deleted_list' %}">삭제된 장비</a>
+    </div>
+
+    <div class="ib-card visible">
+        <table id="inventoryTable" class="ib-table">
+            <thead>
+                <tr>
+                    <th class="hide-m">장비</th>
+                    <th>
+                        <div class="th-content">
+                            <div class="filter-trigger" id="ft-1">
+                                <i class="fa-solid fa-filter"></i>
+                                <div class="filter-popup">
+                                    <input type="text" placeholder="클러스터 검색..." aria-label="클러스터 필터" onkeyup="updateFilter(1, this.value)">
+                                    <div id="ops-1">
+                                        <button class="filter-op-btn selected" onclick="setOp(1, 'contains')">포함</button>
+                                        <button class="filter-op-btn" onclick="setOp(1, 'not_contains')">미포함</button>
+                                        <button class="filter-op-btn" onclick="setOp(1, 'equals')">일치</button>
+                                        <button class="filter-op-btn" onclick="setOp(1, 'not_equals')">불일치</button>
+                                        <button class="filter-op-btn" onclick="setOp(1, 'starts')">시작문구</button>
+                                        <button class="filter-op-btn" onclick="setOp(1, 'ends')">종료문구</button>
+                                    </div>
+                                </div>
+                            </div>
+                            <span class="sort-trigger" data-sort="1" onclick="sortTable(1, this)">클러스터 <i class="fa-solid fa-sort sort-icon"></i></span>
+                        </div>
+                    </th>
+                    <th class="hide-m">구성</th>
+                    <th class="hide-m">
+                        <div class="th-content">
+                            <div class="filter-trigger" id="ft-0">
+                                <i class="fa-solid fa-filter"></i>
+                                <div class="filter-popup">
+                                    <input type="text" placeholder="고객사 검색..." aria-label="고객사 필터" onkeyup="updateFilter(0, this.value)">
+                                    <div id="ops-0">
+                                        <button class="filter-op-btn selected" onclick="setOp(0, 'contains')">포함</button>
+                                        <button class="filter-op-btn" onclick="setOp(0, 'not_contains')">미포함</button>
+                                        <button class="filter-op-btn" onclick="setOp(0, 'equals')">일치</button>
+                                        <button class="filter-op-btn" onclick="setOp(0, 'not_equals')">불일치</button>
+                                        <button class="filter-op-btn" onclick="setOp(0, 'starts')">시작문구</button>
+                                        <button class="filter-op-btn" onclick="setOp(0, 'ends')">종료문구</button>
+                                    </div>
+                                </div>
+                            </div>
+                            <span class="sort-trigger" data-sort="0" onclick="sortTable(0, this)">고객사 <i class="fa-solid fa-sort sort-icon"></i></span>
+                        </div>
+                    </th>
+                    <th class="hide-m">ONTAP</th>
+                    <th>빈 정보</th>
+                    <th class="num hide-m"><span class="sort-trigger" data-sort="4" onclick="sortTable(4, this)">계약 종료 <i class="fa-solid fa-sort sort-icon"></i></span></th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for item in installbases %}
+                <tr class="main-row" data-href="{% url 'installbase_detail' item.pk %}" data-contract-val="{{ item.contract_end_date|date:'Ymd'|default:'00000000' }}">
+                    <td class="hide-m">{% if item.product.image %}<img class="ib-dev" src="{{ item.product.image.url }}" alt="{{ item.product.model_name }}" loading="lazy">{% endif %}</td>
+                    <td class="data-cell" data-col="1">
+                        <a class="ib-id" href="{% url 'installbase_detail' item.pk %}">{% if item.country %}<span class="country-flag-list ib-flag" data-country="{{ item.country }}"></span>{% endif %}{{ item.cluster_name }}</a>
+                        <span class="ib-sub">{{ item.cluster_model_names|join:" / " }} · {{ item.service_name|default:"Standard Support" }}</span>
+                    </td>
+                    <td class="serial-cell hide-m">
+                        <div class="sn-wrapper" tabindex="0" aria-label="전체 시리얼 번호 보기">
+                            <span class="ib-shape"><span class="pips" aria-hidden="true">{% for _ in item.ha_pips %}<i></i>{% endfor %}</span>{{ item.cluster_node_count }}<small>노드</small></span>
+                            <span class="ib-sub">{% if item.periodic_inspection == 'monthly' %}월점검{% elif item.periodic_inspection == 'quarter' %}분기점검{% elif item.periodic_inspection == 'half' %}반기점검{% else %}점검 비대상{% endif %}</span>
+                            <div class="sn-tooltip">
+                                <div class="sn-tooltip-serials">
+                                    {% for serial in item.cluster_serial_numbers %}<span class="sn-badge">{{ serial }}</span>{% empty %}<span class="ib-sub">시리얼 미입력</span>{% endfor %}
+                                </div>
+                            </div>
+                        </div>
+                    </td>
+                    <td class="data-cell hide-m" data-col="0">
+                        {% if item.customer.logo %}<span class="ib-logo"><img src="{{ item.customer.logo.url }}" alt="" loading="lazy"></span><span class="sr-only">{{ item.customer }}</span>{% else %}{{ item.customer }}{% endif %}
+                    </td>
+                    <td class="hide-m">{{ item.ontap_version|default:"—" }}</td>
+                    <td>
+                        {% if not item.health_unplaced_rack and not item.health_missing_idc and not item.health_incomplete_switch and not item.health_missing_disk_configuration and not item.health_disk_mismatch %}
+                        <span class="ib-pill pos" title="Rack · IDC · 스위치 · 디스크가 모두 입력되었습니다">정상</span>
+                        {% else %}
+                        <span class="ib-gaps">
+                            <span class="{% if item.health_unplaced_rack %}miss{% endif %}" title="Rack 미배치">R</span>
+                            <span class="{% if item.health_missing_idc %}miss{% endif %}" title="IDC 미지정">I</span>
+                            <span class="{% if item.health_incomplete_switch %}miss{% endif %}" title="스위치 연결 미완료">S</span>
+                            <span class="{% if item.health_missing_disk_configuration or item.health_disk_mismatch %}miss{% endif %}" title="{% if item.health_missing_disk_configuration %}디스크 구성 미입력{% elif item.health_disk_mismatch %}디스크 구성이 Active IQ와 다름 — {{ item.health_disk_mismatch }}{% else %}디스크 구성 정상{% endif %}">D</span>
+                        </span>
+                        {% endif %}
+                    </td>
+                    <td class="num data-cell hide-m" data-col="4">
+                        <span class="{% if item.days_left <= 0 %}ib-expired{% endif %}">{{ item.contract_end_date|date:"Y.m.d"|default:"—" }}</span>
+                        {% if item.active_iq_enabled %}<img class="ib-aiq" src="/media/ui/img/brand/active-iq.png" alt="Active IQ 연동">{% endif %}
+                    </td>
+                </tr>
+                {% endfor %}
+                <tr id="noResultRow" class="{% if installbases %}hidden{% endif %}">
+                    <td colspan="7" class="ib-empty">{% if query or gap %}검색된 결과가 없습니다.{% else %}결과가 없습니다.{% endif %}</td>
+                </tr>
+            </tbody>
+        </table>
+    </div>
+
+        {% if is_paginated %}
+        <div class="pagination-container">
+            {% if page_obj.has_previous %}
+                <a href="#" onclick="goToPage(1); return false;" class="page-link">처음</a>
+                <a href="#" onclick="goToPage({{ page_obj.previous_page_number }}); return false;" class="page-link">이전</a>
+            {% else %}
+                <span class="page-link disabled">처음</span>
+                <span class="page-link disabled">이전</span>
+            {% endif %}
+
+            {% if page_obj.number == 1 %}
+                <span class="page-link active">1</span>
+            {% else %}
+                <a href="#" onclick="goToPage(1); return false;" class="page-link">1</a>
+            {% endif %}
+
+            {% if page_obj.number > 4 %}
+                <span class="page-link" style="cursor: default; border: none; background: transparent; color: var(--ib-muted);">...</span>
+            {% endif %}
+
+            {% for num in page_obj.paginator.page_range %}
+                {% if num > 1 and num < page_obj.paginator.num_pages %}
+                    {% if num >= page_obj.number|add:'-2' and num <= page_obj.number|add:'2' %}
+                        {% if page_obj.number == num %}
+                            <span class="page-link active">{{ num }}</span>
+                        {% else %}
+                            <a href="#" onclick="goToPage({{ num }}); return false;" class="page-link">{{ num }}</a>
+                        {% endif %}
+                    {% endif %}
+                {% endif %}
+            {% endfor %}
+
+            {% if page_obj.number < page_obj.paginator.num_pages|add:'-3' %}
+                <span class="page-link" style="cursor: default; border: none; background: transparent; color: var(--ib-muted);">...</span>
+            {% endif %}
+
+            {% if page_obj.paginator.num_pages > 1 %}
+                {% if page_obj.number == page_obj.paginator.num_pages %}
+                    <span class="page-link active">{{ page_obj.paginator.num_pages }}</span>
+                {% else %}
+                    <a href="#" onclick="goToPage({{ page_obj.paginator.num_pages }}); return false;" class="page-link">{{ page_obj.paginator.num_pages }}</a>
+                {% endif %}
+            {% endif %}
+
+            {% if page_obj.has_next %}
+                <a href="#" onclick="goToPage({{ page_obj.next_page_number }}); return false;" class="page-link">다음</a>
+                <a href="#" onclick="goToPage({{ page_obj.paginator.num_pages }}); return false;" class="page-link">마지막</a>
+            {% else %}
+                <span class="page-link disabled">다음</span>
+                <span class="page-link disabled">마지막</span>
+            {% endif %}
+        </div>
+        {% endif %}
+</div>
+
+<script>
+    let filterState = { 0: { text: '', op: 'contains' }, 1: { text: '', op: 'contains' } };
+    let sortOrders = {};
+
+    function applyAllFilters() {
+        const globalSearch = document.getElementById('globalSearch').value.toLowerCase().trim();
+        const rows = document.querySelectorAll('.main-row');
+        let visibleCount = 0;
+        rows.forEach(row => {
+            let isVisible = true;
+            if (globalSearch && !row.innerText.toLowerCase().includes(globalSearch)) isVisible = false;
+            if (isVisible) {
+                for (let i in filterState) {
+                    const searchStr = filterState[i].text;
+                    if (!searchStr) continue;
+                    const cell = row.querySelector(`.data-cell[data-col="${i}"]`);
+                    const cellText = cell ? cell.innerText.toLowerCase().trim() : '';
+                    const op = filterState[i].op;
+                    switch(op) {
+                        case 'contains': if(!cellText.includes(searchStr)) isVisible = false; break;
+                        case 'not_contains': if(cellText.includes(searchStr)) isVisible = false; break;
+                        case 'equals': if(cellText !== searchStr) isVisible = false; break;
+                        case 'not_equals': if(cellText === searchStr) isVisible = false; break;
+                        case 'starts': if(!cellText.startsWith(searchStr)) isVisible = false; break;
+                        case 'ends': if(!cellText.endsWith(searchStr)) isVisible = false; break;
+                    }
+                }
+            }
+            row.style.display = isVisible ? '' : 'none';
+            if (isVisible) visibleCount++;
+        });
+        const noResult = document.getElementById('noResultRow');
+        if(noResult) noResult.style.setProperty('display', visibleCount === 0 ? 'table-row' : 'none', 'important');
+    }
+
+    // URL 파라미터에서 상태 복원
+    const urlParams = new URLSearchParams(window.location.search);
+    const queryParam = urlParams.get('q');
+    const globalSearchInput = document.getElementById('globalSearch');
+    
+    if (queryParam) {
+        globalSearchInput.value = queryParam;
+    }
+    
+    for (let i = 0; i < 2; i++) {
+        const filterText = urlParams.get(`filter_${i}_text`);
+        const filterOp = urlParams.get(`filter_${i}_op`);
+        if (filterText) {
+            filterState[i].text = filterText.toLowerCase().trim();
+            filterState[i].op = filterOp || 'contains';
+            const filterInput = document.querySelector(`#ft-${i} + .filter-popup input`);
+            if (filterInput) {
+                filterInput.value = filterText;
+            }
+            const icon = document.querySelector(`#ft-${i}`);
+            if (icon) icon.classList.add('active');
+            const opBtns = document.querySelectorAll(`#ops-${i} .filter-op-btn`);
+            opBtns.forEach(btn => {
+                if (btn.textContent.trim() === (filterOp === 'contains' ? '포함' : 
+                    filterOp === 'not_contains' ? '미포함' :
+                    filterOp === 'equals' ? '일치' :
+                    filterOp === 'not_equals' ? '불일치' :
+                    filterOp === 'starts' ? '시작문구' : '종료문구')) {
+                    btn.classList.add('selected');
+                }
+            });
+        }
+    }
+    
+    const sortCol = urlParams.get('sort_col');
+    const sortOrder = urlParams.get('sort_order');
+    if (sortCol !== null) {
+        const colIdx = parseInt(sortCol);
+        sortOrders[colIdx] = sortOrder === 'asc';
+        const trigger = document.querySelector(`.sort-trigger[data-sort="${colIdx}"]`);
+
+        if (trigger) {
+            trigger.classList.add('active');
+            const icon = trigger.querySelector('.sort-icon');
+            if (icon) {
+                icon.className = sortOrder === 'asc' ? 'fa-solid fa-sort-up sort-icon' : 'fa-solid fa-sort-down sort-icon';
+            }
+        }
+    }
+    
+    if (queryParam) {
+        // 서버 사이드 검색 결과는 그대로 표시
+    } else {
+        window.onload = applyAllFilters;
+    }
+
+    function updateURLParams() {
+        const params = new URLSearchParams();
+        const gapParam = new URLSearchParams(window.location.search).get('gap');
+        if (gapParam) params.set('gap', gapParam);
+        const queryParam = document.getElementById('globalSearch').value.trim();
+        if (queryParam) {
+            params.set('q', queryParam);
+        }
+        for (let i in filterState) {
+            if (filterState[i].text) {
+                params.set(`filter_${i}_text`, filterState[i].text);
+                params.set(`filter_${i}_op`, filterState[i].op);
+            }
+        }
+        const sortCol = new URLSearchParams(window.location.search).get('sort_col');
+        const sortOrder = new URLSearchParams(window.location.search).get('sort_order');
+        if (sortCol !== null) {
+            params.set('sort_col', sortCol);
+            params.set('sort_order', sortOrder || 'desc');
+        }
+        params.set('page', '1');
+        window.history.pushState({}, '', '?' + params.toString());
+    }
+    
+    function goToPage(pageNum) {
+        const params = new URLSearchParams();
+        const gapParam = new URLSearchParams(window.location.search).get('gap');
+        if (gapParam) params.set('gap', gapParam);
+        const queryParam = document.getElementById('globalSearch').value.trim();
+        if (queryParam) {
+            params.set('q', queryParam);
+        }
+        for (let i in filterState) {
+            if (filterState[i].text) {
+                params.set(`filter_${i}_text`, filterState[i].text);
+                params.set(`filter_${i}_op`, filterState[i].op);
+            }
+        }
+        const sortCol = new URLSearchParams(window.location.search).get('sort_col');
+        const sortOrder = new URLSearchParams(window.location.search).get('sort_order');
+        if (sortCol !== null) {
+            params.set('sort_col', sortCol);
+            params.set('sort_order', sortOrder || 'desc');
+        }
+        params.set('page', pageNum);
+        window.location.href = '?' + params.toString();
+    }
+
+    document.getElementById('globalSearch').addEventListener('keypress', function(e) {
+        if (e.key === 'Enter') {
+            goToPage(1);
+        }
+    });
+
+    function setOp(colIdx, op) {
+        filterState[colIdx].op = op;
+        const btns = document.querySelectorAll(`#ops-${colIdx} .filter-op-btn`);
+        btns.forEach(btn => btn.classList.remove('selected'));
+        event.currentTarget.classList.add('selected');
+        updateURLParams();
+        applyAllFilters();
+    }
+
+    function updateFilter(colIdx, value) {
+        filterState[colIdx].text = value.toLowerCase().trim();
+        const icon = document.querySelector(`#ft-${colIdx}`);
+        if (value) icon.classList.add('active'); else icon.classList.remove('active');
+        updateURLParams();
+        applyAllFilters();
+    }
+
+    function sortTable(colIdx, element) {
+        const currentSortCol = new URLSearchParams(window.location.search).get('sort_col');
+        const currentSortOrder = new URLSearchParams(window.location.search).get('sort_order');
+        let newSortOrder = 'asc';
+        if (currentSortCol == colIdx && currentSortOrder === 'asc') {
+            newSortOrder = 'desc';
+        }
+        goToPageWithSort(colIdx, newSortOrder);
+    }
+    
+    function goToPageWithSort(sortCol, sortOrder) {
+        const params = new URLSearchParams();
+        const gapParam = new URLSearchParams(window.location.search).get('gap');
+        if (gapParam) params.set('gap', gapParam);
+        const queryParam = document.getElementById('globalSearch').value.trim();
+        if (queryParam) {
+            params.set('q', queryParam);
+        }
+        for (let i in filterState) {
+            if (filterState[i].text) {
+                params.set(`filter_${i}_text`, filterState[i].text);
+                params.set(`filter_${i}_op`, filterState[i].op);
+            }
+        }
+        params.set('sort_col', sortCol);
+        params.set('sort_order', sortOrder);
+        params.set('page', '1');
+        window.location.href = '?' + params.toString();
+    }
+    
+    // 국기 표시 로직
+    const countryCodeMap = {
+        'KOREA': 'kr', 'SOUTH KOREA': 'kr', 'REPUBLIC OF KOREA': 'kr', 'KR': 'kr', '한국': 'kr', '대한민국': 'kr',
+        'USA': 'us', 'UNITED STATES': 'us', 'US': 'us', '미국': 'us',
+        'JAPAN': 'jp', 'JP': 'jp', '일본': 'jp',
+        'CHINA': 'cn', 'CN': 'cn', '중국': 'cn',
+        'GERMANY': 'de', 'DE': 'de', '독일': 'de',
+        'VIETNAM': 'vn', 'VN': 'vn', '베트남': 'vn',
+        'SINGAPORE': 'sg', 'SG': 'sg', '싱가포르': 'sg',
+        'INDIA': 'in', 'IN': 'in', '인도': 'in',
+        'SLOVAKIA': 'sk', 'SK': 'sk', '슬로바키아': 'sk',
+	'PHILIPPINES': 'ph', 'PH': 'ph', '필리핀': 'ph'
+    };
+    
+    document.querySelectorAll('.main-row[data-href]').forEach(row => {
+        row.addEventListener('click', e => {
+            if (e.target.closest('a, button, input, .sn-wrapper')) return;
+            window.location.href = row.dataset.href;
+        });
+    });
+
+    document.querySelectorAll('.country-flag-list').forEach(flagEl => {
+        const country = flagEl.getAttribute('data-country').trim();
+        const code = countryCodeMap[country];
+        if (code) {
+            flagEl.innerHTML = `<img src="/media/ui/flags/${code}.png" alt="">`;
+        }
+    });
+</script>
+{% endblock %}

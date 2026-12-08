@@ -1,0 +1,172 @@
+{{ controller_port_catalog|json_script:"controller-port-catalog" }}
+{{ cluster_switch_catalog|json_script:"cluster-switch-catalog" }}
+{{ form.cluster_connections_payload }}
+
+<div id="cluster-port-editor" class="mt-6 rounded-2xl border border-purple-100 bg-white p-5">
+    <div class="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+        <div>
+            <h5 class="text-sm font-black text-gray-800">노드 · 클러스터 포트 연결</h5>
+            <p class="mt-1 text-xs text-gray-500">각 컨트롤러 포트를 실제 스위치 멤버와 물리 포트에 연결하세요.</p>
+        </div>
+        <span id="cluster-port-config-badge" class="w-fit rounded-full bg-purple-50 px-3 py-1 text-[11px] font-bold text-purple-700"></span>
+    </div>
+    <div id="cluster-port-warning" class="mt-4 hidden rounded-xl bg-amber-50 px-4 py-3 text-xs font-bold text-amber-700"></div>
+    <div class="mt-4 overflow-x-auto">
+        <table class="min-w-[760px] w-full text-left text-xs">
+            <thead class="border-b border-gray-100 text-[10px] font-black uppercase tracking-wider text-gray-400">
+                <tr>
+                    <th class="px-3 py-3">노드</th>
+                    <th class="px-3 py-3">컨트롤러 포트</th>
+                    <th class="px-3 py-3">스위치</th>
+                    <th class="px-3 py-3">스위치 포트</th>
+                    <th class="px-3 py-3">상태</th>
+                </tr>
+            </thead>
+            <tbody id="cluster-port-rows"></tbody>
+        </table>
+    </div>
+</div>
+
+<script>
+document.addEventListener('DOMContentLoaded', () => {
+    const portCatalog = JSON.parse(document.getElementById('controller-port-catalog').textContent || '{}');
+    const switchCatalog = JSON.parse(document.getElementById('cluster-switch-catalog').textContent || '{}');
+    const payload = document.getElementById('id_cluster_connections_payload');
+    const editor = document.getElementById('cluster-port-editor');
+    const rowsRoot = document.getElementById('cluster-port-rows');
+    const warning = document.getElementById('cluster-port-warning');
+    const badge = document.getElementById('cluster-port-config-badge');
+    const product = document.getElementById('id_product');
+    const switchSelect = document.getElementById('id_cluster_switch');
+    const productMeta = JSON.parse(document.getElementById('controller-product-data')?.textContent || '[]');
+    let savedRows = [];
+    try { savedRows = JSON.parse(payload.value || '[]'); } catch (e) { savedRows = []; }
+
+    const esc = value => String(value ?? '').replace(/[&<>'"]/g, ch => ({'&':'&amp;','<':'&lt;','>':'&gt;',"'":'&#39;','"':'&quot;'}[ch]));
+    const isSwitched = () => {
+        const checked = document.querySelector('input[name="switch_type"]:checked, input[name="switch_type_toggle"]:checked');
+        return checked ? checked.value === 'switched' : false;
+    };
+    const nodeLabel = index => {
+        const input = document.getElementById(`id_node_name_${index}`);
+        return (input && input.value.trim()) || `Node ${index}`;
+    };
+    const isAfx = () => productMeta.find(item => String(item.id) === product?.value)?.lineup === 'AFX';
+    const isSingleNode = () => Number(productMeta.find(item => String(item.id) === product?.value)?.controller_node_count) === 1;
+    const hasNode2 = () => {
+        if (isSingleNode()) return false;
+        const name = document.getElementById('id_node_name_2');
+        const serial = document.getElementById('id_serial_number_2');
+        return Boolean((name && name.value.trim()) || (serial && serial.value.trim()));
+    };
+    const key = row => `${row.node_index}:${row.controller_port}`;
+
+    function sync() {
+        const rows = [...rowsRoot.querySelectorAll('tr')].map(row => ({
+            node_index: Number(row.dataset.node),
+            controller_port: row.dataset.controllerPort,
+            switch_member: row.querySelector('[data-field="member"]').value,
+            switch_port: Number(row.querySelector('[data-field="port"]').value),
+        })).filter(row => row.switch_member && row.switch_port);
+        payload.value = JSON.stringify(rows);
+        savedRows = rows;
+        updateStatuses();
+    }
+
+    function updateStatuses() {
+        const physical = new Map();
+        [...rowsRoot.querySelectorAll('tr')].forEach(row => {
+            const member = row.querySelector('[data-field="member"]').value;
+            const port = row.querySelector('[data-field="port"]').value;
+            const status = row.querySelector('[data-status]');
+            const physicalKey = member && port ? `${member}:${port}` : '';
+            const duplicate = physicalKey && physical.has(physicalKey);
+            if (physicalKey) physical.set(physicalKey, true);
+            status.textContent = duplicate ? '포트 중복' : (physicalKey ? '연결됨' : '선택 필요');
+            status.className = `inline-flex rounded-full px-2.5 py-1 text-[10px] font-black ${duplicate ? 'bg-red-50 text-red-600' : physicalKey ? 'bg-emerald-50 text-emerald-600' : 'bg-gray-100 text-gray-500'}`;
+        });
+    }
+
+    function refreshPortOptions(switchInfo) {
+        const rowElements = [...rowsRoot.querySelectorAll('tr')];
+        const basePorts = Array.from({length: switchInfo.port_count}, (_, i) => i + 1)
+            .filter(port => !switchInfo.isl_ports.includes(port));
+        rowElements.forEach(row => {
+            const member = row.querySelector('[data-field="member"]').value;
+            const portSelect = row.querySelector('[data-field="port"]');
+            const currentPort = Number(portSelect.value) || '';
+            const occupied = new Set((switchInfo.occupied_ports?.[member] || []).map(Number));
+            const selectedByOtherRows = new Set(rowElements
+                .filter(other => other !== row && other.querySelector('[data-field="member"]').value === member)
+                .map(other => Number(other.querySelector('[data-field="port"]').value))
+                .filter(Boolean));
+            const selectable = basePorts.filter(port => !occupied.has(port) && !selectedByOtherRows.has(port));
+            portSelect.innerHTML = '<option value="">포트 선택</option>' + selectable
+                .map(port => `<option value="${port}">${port}번 포트</option>`).join('');
+            if (currentPort && selectable.includes(currentPort)) portSelect.value = String(currentPort);
+        });
+    }
+
+    function render() {
+        const switched = isSwitched();
+        const ports = portCatalog[product?.value] || [];
+        const switchInfo = switchCatalog[switchSelect?.value];
+        editor.classList.toggle('hidden', !switched);
+        const hiddenState = document.getElementById('id_is_switch_connected');
+        if (hiddenState) hiddenState.value = switched ? 'True' : 'False';
+        if (!switched) {
+            payload.value = '[]';
+            return;
+        }
+        if (!ports.length || !switchInfo) {
+            rowsRoot.innerHTML = '';
+            warning.classList.remove('hidden');
+            warning.textContent = !switchInfo ? '먼저 연결할 클러스터 스위치를 선택하세요.' : '선택한 컨트롤러 모델의 클러스터 포트 정보가 등록되어 있지 않습니다.';
+            badge.textContent = switchInfo?.configuration || '';
+            payload.value = '[]';
+            return;
+        }
+        warning.classList.add('hidden');
+        badge.textContent = `${switchInfo.configuration} · ${switchInfo.port_count} Ports`;
+        const oldByKey = new Map(savedRows.map(row => [key(row), row]));
+        const nodeIndexes = hasNode2() ? [1, 2] : [1];
+        const availablePorts = Array.from({length: switchInfo.port_count}, (_, i) => i + 1)
+            .filter(port => !switchInfo.isl_ports.includes(port));
+        rowsRoot.innerHTML = nodeIndexes.flatMap(nodeIndex => ports.map((controllerPort, portIndex) => {
+            const old = oldByKey.get(`${nodeIndex}:${controllerPort}`) || {};
+            // a 포트는 #1, b 포트는 #2 (그 밖에는 번갈아)
+            const member = String(old.switch_member || ({a: 1, b: 2}[controllerPort.slice(-1)] || (portIndex % 2) + 1));
+            const selectedPort = old.switch_port || '';
+            const memberOptions = ['1', '2'].map(value => `<option value="${value}" ${member === value ? 'selected' : ''}>#${value} · ${esc(switchInfo[`name_${value}`])}</option>`).join('');
+            const occupied = new Set((switchInfo.occupied_ports?.[member] || []).map(Number));
+            const portOptions = ['<option value="">포트 선택</option>'].concat(
+                availablePorts.filter(port => !occupied.has(port)).map(port => `<option value="${port}" ${Number(selectedPort) === port ? 'selected' : ''}>${port}번 포트</option>`)
+            ).join('');
+            return `<tr data-node="${nodeIndex}" data-controller-port="${esc(controllerPort)}" class="border-b border-gray-50 last:border-0">
+                <td class="px-3 py-3"><span class="font-black text-gray-800">${esc(nodeLabel(nodeIndex))}</span>${nodeLabel(nodeIndex) === `Node ${nodeIndex}` ? '' : `<span class="ml-2 text-gray-400">Node ${nodeIndex}</span>`}</td>
+                <td class="px-3 py-3"><span class="rounded-lg bg-slate-900 px-3 py-1.5 font-mono font-bold text-cyan-300">${esc(controllerPort)}</span>${isAfx() ? `<span class="ml-2 text-xs font-bold text-gray-500">${/^e1/.test(controllerPort) ? 'HA' : 'Cluster'}</span>` : ''}</td>
+                <td class="px-3 py-3"><select data-field="member" class="!rounded-xl !py-2">${memberOptions}</select></td>
+                <td class="px-3 py-3"><select data-field="port" class="!rounded-xl !py-2">${portOptions}</select></td>
+                <td class="px-3 py-3"><span data-status></span></td>
+            </tr>`;
+        })).join('');
+        rowsRoot.querySelectorAll('select').forEach(select => select.addEventListener('change', () => {
+            refreshPortOptions(switchInfo);
+            sync();
+        }));
+        refreshPortOptions(switchInfo);
+        sync();
+    }
+
+    [product, switchSelect, document.getElementById('id_node_name_1'), document.getElementById('id_node_name_2'),
+     document.getElementById('id_serial_number_2')].filter(Boolean).forEach(input => input.addEventListener(input.tagName === 'SELECT' ? 'change' : 'input', render));
+    document.querySelectorAll('input[name="switch_type"], input[name="switch_type_toggle"]').forEach(radio => radio.addEventListener('change', render));
+    window.addEventListener('controller-product-created', event => {
+        productMeta.push(event.detail);
+        portCatalog[String(event.detail.id)] = event.detail.cluster_ports || [];
+        render();
+    });
+    window.addEventListener('controller-node-mode-change', render);
+    render();
+});
+</script>

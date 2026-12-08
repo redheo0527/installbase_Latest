@@ -1,0 +1,37 @@
+{% if disk_configuration_nodes %}
+<section class="info-card">
+  <h4 class="mb-5 flex items-center gap-2 text-lg font-bold text-gray-800"><i class="fa-solid fa-layer-group text-blue-500"></i> Shelf 및 디스크 구성</h4>
+  {% for controller in disk_configuration_nodes %}
+  <div class="mb-5 rounded-xl border border-gray-100 p-4">
+    <p class="font-bold">{% if controller.product.lineup == 'AFX' %}{{ controller.cluster_name }}{% else %}{{ controller.node_name_1|default:controller.serial_number_1 }}{% if controller.node_name_2 %} / {{ controller.node_name_2 }}{% endif %}{% endif %} · {{ controller.product.model_name }}</p>
+    <div class="mt-4 overflow-x-auto">
+      <table class="w-full text-left text-sm">
+        <thead><tr><th scope="col" class="p-2">Shelf ID</th><th scope="col" class="p-2">모델</th><th scope="col" class="p-2">장착 디스크</th><th scope="col" class="w-28 p-2 text-right">장착 수량</th>{% if controller.aiq_only_shelves is not None %}<th scope="col" class="p-2">Active IQ 실제값</th>{% endif %}</tr></thead>
+        <tbody>
+        {% if controller.internal_disks.all or controller.aiq_internal %}
+          <tr class="border-t"><td class="p-2">00</td><td class="p-2"><div class="flex flex-wrap items-center gap-2"><span>Internal</span><span class="whitespace-nowrap rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-bold text-slate-500">최대 {{ controller.product.max_disk_count }}장</span></div></td><td class="p-2">{% for disk in controller.internal_disks.all %}<p>{{ disk.part.part_number }} · {{ disk.part.part_type }} · {{ disk.part.description|default:"설명 없음" }}</p>{% endfor %}</td><td class="p-2 text-right font-semibold text-slate-700">{% for disk in controller.internal_disks.all %}<p>{{ disk.quantity }}장</p>{% endfor %}</td>{% if controller.aiq_only_shelves is not None %}<td class="p-2">{% if controller.aiq_internal %}{% include 'installbase/_shelf_aiq_cell.html' with detail=controller.aiq_internal diff=controller.aiq_internal_diff %}{% else %}<span class="text-slate-400">—</span>{% endif %}</td>{% endif %}</tr>
+        {% endif %}
+        {% for shelf in controller.shelves.all %}
+          <tr class="border-t"><td class="p-2">{{ shelf.shelf_id }}</td><td class="p-2"><div class="flex flex-wrap items-center gap-2"><span>{{ shelf.product.model_name }}</span><span class="whitespace-nowrap rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-bold text-slate-500">최대 {{ shelf.product.max_disk_count }}장</span></div>{% if shelf.serial_number %}<p class="mt-1 font-mono text-xs text-slate-500">S/N {{ shelf.serial_number }}</p>{% endif %}</td><td class="p-2">{% for disk in shelf.disks.all %}<p>{{ disk.part.part_number }} · {{ disk.part.part_type }} · {{ disk.part.description|default:"설명 없음" }}</p>{% empty %}미장착{% endfor %}</td><td class="p-2 text-right font-semibold text-slate-700">{% for disk in shelf.disks.all %}<p>{{ disk.quantity }}장</p>{% empty %}<p>-</p>{% endfor %}</td>{% if controller.aiq_only_shelves is not None %}<td class="p-2">{% include 'installbase/_shelf_aiq_cell.html' with detail=shelf.aiq diff=shelf.aiq_diff %}</td>{% endif %}</tr>
+        {% endfor %}
+        {% for detail in controller.aiq_only_shelves %}
+          <tr class="border-t bg-amber-50/60"><td class="p-2">{{ detail.shelf_id }}</td><td class="p-2 text-slate-400" colspan="3">우리 구성에 없는 Shelf</td><td class="p-2">{% include 'installbase/_shelf_aiq_cell.html' with diff='우리 구성에 없음' %}</td></tr>
+        {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+  {% endfor %}
+  {% if disk_model_totals %}
+  <div class="mt-7 border-t border-gray-100 pt-6">
+    <h5 class="mb-3 flex items-center gap-2 text-sm font-black text-slate-800"><i class="fa-solid fa-hard-drive text-cyan-500"></i> 모델별 총 디스크 수량</h5>
+    <div class="overflow-x-auto rounded-xl bg-slate-50 px-4">
+      <table class="w-full min-w-[680px] text-left text-sm">
+        <thead class="border-b border-slate-200 text-[10px] font-black uppercase tracking-wider text-slate-400"><tr><th class="px-2 py-3">디스크 모델</th><th class="px-2 py-3">타입</th><th class="px-2 py-3">설명</th><th class="px-2 py-3 text-right">총 수량</th></tr></thead>
+        <tbody>{% for total in disk_model_totals %}<tr class="border-b border-slate-100 last:border-0"><td class="px-2 py-3 font-black text-slate-800">{{ total.part_number }}</td><td class="px-2 py-3 text-slate-500">{{ total.part_type }}</td><td class="px-2 py-3 text-slate-500">{{ total.description|default:"설명 없음" }}</td><td class="px-2 py-3 text-right font-black text-[#0067c5]">{{ total.quantity }} EA</td></tr>{% endfor %}</tbody>
+      </table>
+    </div>
+  </div>
+  {% endif %}
+</section>
+{% endif %}

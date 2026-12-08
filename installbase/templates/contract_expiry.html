@@ -1,0 +1,135 @@
+{% extends 'base.html' %}
+{% block title %}계약 만료 예정{% endblock %}
+{% block content %}
+<style>
+    .ce-group td { padding-top: 18px; background: var(--ib-bg, #f6f7f9); font-weight: 700; }
+    .ce-group td small { margin-left: 8px; font-weight: 500; color: var(--ib-muted); }
+    .ce-days { font-variant-numeric: tabular-nums; white-space: nowrap; }
+    .ib-kpis.ce { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+    @media (max-width: 900px) { .ib-kpis.ce { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+    .ce-check { width: 52px; }
+    .ce-dialog { width: min(420px, calc(100vw - 32px)); padding: 0; border: 1px solid var(--ib-line); border-radius: 16px; background: var(--ib-panel); color: var(--ib-text); box-shadow: 0 24px 60px rgba(10, 30, 60, .3); }
+    .ce-until { display: flex; align-items: center; gap: 6px; padding-left: 16px; border-left: 1px solid var(--ib-line); }
+    .ce-until input[name=d] { width: 132px; height: 32px; padding: 0 8px; border: 1px solid var(--ib-line-2); border-radius: 8px; background: var(--ib-panel); color: var(--ib-text); font-size: 13px; }
+    .ce-until.on input[name=d] { border-color: var(--ib-blue); box-shadow: 0 0 0 2px color-mix(in srgb, var(--ib-blue) 18%, transparent); }
+    .ce-until .ib-btn { height: 32px; }
+    .ce-dialog::backdrop { background: rgba(10, 25, 50, .4); }
+    .ce-dialog .body { display: grid; gap: 14px; padding: 22px; }
+    .ce-dialog h2 { font-size: 18px; font-weight: 700; }
+    .ce-dialog p { margin-top: -8px; color: var(--ib-muted); font-size: 13px; }
+    .ce-dialog label { display: grid; gap: 6px; font-size: 13px; font-weight: 600; }
+    .ce-dialog input[name^=maintenance] { width: 100%; min-width: 0; height: 38px; padding: 0 10px; border: 1px solid var(--ib-line-2); border-radius: 10px; background: var(--ib-panel); color: var(--ib-text); }
+    .ce-dialog .row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    .ce-dialog menu { display: flex; justify-content: flex-end; gap: 8px; margin: 4px 0 0; padding: 0; }
+</style>
+
+<div class="ib-page">
+    <section class="ib-phero">
+        <div class="tx"><h1>계약 만료 예정</h1><p>유지보수 종료일과 백계약 종료일 중 먼저 오는 날을 기준으로 고객사별로 모았습니다 · 오늘 {{ today|date:"Y.m.d" }}</p></div>
+    </section>
+
+    <div class="ib-kpis ce">
+        {% for key, label, n in kpis %}
+        <a class="ib-kpi{% if n and key == 'expired' %} bad{% elif n and key == '30' %} warn{% endif %}" href="?d={{ key }}">
+            <div class="lb">{% if key == 'expired' %}유지보수 이미 만료{% else %}{{ label }} 안에 만료{% endif %}</div>
+            <div class="val">{{ n }}<small>Set</small></div>
+            <div class="note">{% if key == 'expired' %}활성 장비 중 유지보수 종료일이 지남{% else %}오늘부터 {{ label }}{% endif %}</div>
+        </a>
+        {% endfor %}
+    </div>
+
+    <div class="ib-tools ib-tabbar">
+        <div class="ib-tabs" role="tablist">
+            {% for key, label in windows %}<a class="ib-tab" role="tab" href="?d={{ key }}{% if query %}&amp;q={{ query|urlencode }}{% endif %}" aria-selected="{% if window == key %}true{% else %}false{% endif %}">{{ label }}</a>{% endfor %}
+        </div>
+        <form method="get" class="ce-until{% if until %} on{% endif %}">
+            {% if query %}<input type="hidden" name="q" value="{{ query }}">{% endif %}
+            <input type="date" name="d" value="{% if until %}{{ window }}{% endif %}" min="{{ today|date:'Y-m-d' }}" max="9999-12-31" required aria-label="만료 기준일">
+            <button type="submit" class="ib-btn">까지 조회</button>
+        </form>
+        <span class="count">{{ rows|length }} Set · 고객사 {{ groups|length }}곳</span>
+        <form method="get" style="display:contents"><input type="hidden" name="d" value="{{ window }}"><input type="search" class="ib-tool-search" name="q" value="{{ query }}" placeholder="고객사, 클러스터, 시리얼, 프로젝트" aria-label="검색어"></form>
+        {% if query %}<a class="ib-link" href="?d={{ window }}">초기화</a>{% endif %}
+        <a class="ib-btn" href="?d={{ window }}{% if query %}&amp;q={{ query|urlencode }}{% endif %}&amp;format=xlsx">엑셀 받기</a>
+        {% if rows %}<button type="button" class="ib-btn primary" id="ceBulkOpen" disabled>유지보수 일괄 변경 <span id="ceBulkCount"></span></button>{% endif %}
+    </div>
+
+    <form method="post" action="{% url 'contract_bulk_maintenance' %}" id="ceBulkForm">{% csrf_token %}
+    <input type="hidden" name="d" value="{{ window }}"><input type="hidden" name="q" value="{{ query }}">
+    <div class="ib-card visible">
+        <table class="ib-table">
+            <thead><tr>
+                <th class="ce-check">{% if rows %}<input type="checkbox" id="ceAll" aria-label="전체 선택">{% endif %}</th><th>클러스터</th><th class="hide-m">모델</th><th class="hide-m">시리얼</th><th>기준일</th><th class="num">남은 일수</th><th class="hide-m">유지보수 종료</th><th class="hide-m">백계약 종료</th><th class="hide-m">담당</th>
+            </tr></thead>
+            <tbody class="static">
+            {% for customer, items in groups.items %}
+                <tr class="ce-group"><td class="ce-check"><input type="checkbox" data-group="{{ forloop.counter }}" aria-label="{{ customer.name }} 전체 선택"></td><td colspan="8">{{ customer.name }}<small>{{ items|length }} Set</small></td></tr>
+                {% for r in items %}
+                <tr>
+                    <td class="ce-check"><input type="checkbox" name="ids" value="{{ r.ib.pk }}" data-in="{{ forloop.parentloop.counter }}" aria-label="{{ r.ib.cluster_name }} 선택"></td>
+                    <td><a class="ib-id" href="{% url 'installbase_detail' r.ib.pk %}">{{ r.ib.cluster_name|default:"클러스터 미지정" }}</a><span class="ib-sub">{{ r.ib.project|truncatechars:40 }}</span></td>
+                    <td class="hide-m">{{ r.ib.product.model_name|default:"—" }}</td>
+                    <td class="hide-m ib-mono">{{ r.ib.serial_number_1 }}</td>
+                    <td><span class="ib-pill {% if r.days < 0 %}neg{% elif r.days <= 30 %}warn{% endif %}">{{ r.basis }}</span> {{ r.due|date:"Y.m.d" }}</td>
+                    <td class="num ce-days">{% if r.days < 0 %}{{ r.overdue }}일 지남{% elif r.days == 0 %}오늘{% else %}{{ r.days }}일{% endif %}</td>
+                    <td class="hide-m">{{ r.ib.maintenance_end|date:"Y.m.d"|default:"—" }}</td>
+                    <td class="hide-m">{{ r.ib.contract_end_date|date:"Y.m.d"|default:"—" }}</td>
+                    <td class="hide-m">{{ r.engineers|default:"—" }}</td>
+                </tr>
+                {% endfor %}
+            {% empty %}
+                <tr><td colspan="9" class="ib-empty">{% if query %}검색된 장비가 없습니다.{% else %}이 기간에 만료되는 장비가 없습니다.{% endif %}</td></tr>
+            {% endfor %}
+            </tbody>
+        </table>
+    </div>
+
+    <dialog class="ce-dialog" id="ceBulkDialog" aria-labelledby="ceBulkTitle">
+        <div class="body">
+            <h2 id="ceBulkTitle">유지보수 일괄 변경</h2>
+            <p id="ceBulkNote"></p>
+            <div class="row">
+                {# max가 있어야 브라우저가 연도를 4자리로 끊고 월로 넘어간다 #}
+                <label>유지보수 시작일<input type="date" name="maintenance_start" min="1900-01-01" max="9999-12-31" required></label>
+                <label>유지보수 종료일<input type="date" name="maintenance_end" min="1900-01-01" max="9999-12-31" required></label>
+            </div>
+            <menu><button type="button" class="ib-btn" id="ceBulkCancel">취소</button><button type="submit" class="ib-btn primary">일괄 변경</button></menu>
+        </div>
+    </dialog>
+    </form>
+</div>
+<script>
+(() => {
+    const form = document.getElementById('ceBulkForm'), open = document.getElementById('ceBulkOpen');
+    if (!form || !open) return;
+    const dialog = document.getElementById('ceBulkDialog'), all = document.getElementById('ceAll');
+    const boxes = () => [...form.querySelectorAll('input[name=ids]')];
+    const sync = () => {
+        const picked = boxes().filter((b) => b.checked).length;
+        open.disabled = !picked;
+        document.getElementById('ceBulkCount').textContent = picked ? `(${picked})` : '';
+        all.checked = picked && picked === boxes().length;
+        all.indeterminate = picked > 0 && picked < boxes().length;
+        form.querySelectorAll('input[data-group]').forEach((g) => {
+            const mine = boxes().filter((b) => b.dataset.in === g.dataset.group), on = mine.filter((b) => b.checked).length;
+            g.checked = on && on === mine.length; g.indeterminate = on > 0 && on < mine.length;
+        });
+    };
+    form.addEventListener('change', (e) => {
+        if (e.target === all) boxes().forEach((b) => { b.checked = all.checked; });
+        else if (e.target.dataset.group) boxes().filter((b) => b.dataset.in === e.target.dataset.group).forEach((b) => { b.checked = e.target.checked; });
+        if (e.target.type === 'checkbox') sync();
+    });
+    open.addEventListener('click', () => {
+        document.getElementById('ceBulkNote').textContent = `선택한 ${boxes().filter((b) => b.checked).length} Set의 유지보수 시작일과 종료일을 아래 날짜로 바꿉니다.`;
+        dialog.showModal();
+    });
+    document.getElementById('ceBulkCancel').addEventListener('click', () => dialog.close());
+    form.addEventListener('submit', (e) => {
+        const s = form.elements.maintenance_start.value, en = form.elements.maintenance_end.value;
+        if (s && en && en < s) { e.preventDefault(); alert('종료일은 시작일보다 빠를 수 없습니다.'); }
+    });
+    sync();
+})();
+</script>
+{% endblock %}

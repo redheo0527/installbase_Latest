@@ -1,0 +1,14 @@
+{% extends 'base.html' %}
+{% block title %}내 기기{% endblock %}
+{% block content %}
+<div class="mx-auto max-w-6xl px-5 py-8">
+  <header class="mb-7"><p class="text-xs font-black uppercase tracking-[.2em] text-[#0067c5]">My Account</p><h1 class="mt-2 text-3xl font-black text-slate-900">내 기기</h1>
+    <p class="mt-2 text-sm text-slate-500">외부(WARP)에서 전용 프로그램으로 접속할 때 쓰는 기기입니다. 한 사람당 {{ limit }}개까지 등록할 수 있고, 지울 때는 OTP 인증이 필요합니다. 사내에서는 기기 등록 없이 접속합니다.</p></header>
+  {% include 'device/_messages.html' %}
+  {% with current_id=current_id %}
+  <section class="overflow-x-auto rounded-[2rem] bg-white shadow-sm"><table class="w-full text-left text-sm">
+    <thead class="text-[11px] font-black text-slate-400"><tr><th class="px-5 py-4">기기 이름</th><th class="px-5 py-4">PC 호스트명</th><th class="px-5 py-4">상태</th><th class="px-5 py-4">등록일</th><th class="px-5 py-4">마지막 사용</th><th class="px-5 py-4">삭제</th></tr></thead>
+    <tbody>{% include 'device/_device_rows.html' %}</tbody></table></section>
+  {% endwith %}
+</div>
+{% endblock %}

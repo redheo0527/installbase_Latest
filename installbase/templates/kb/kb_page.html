@@ -1,0 +1,123 @@
+{% extends 'base.html' %}
+{% block content %}
+<link rel="stylesheet" href="/media/ui/kb/kb.css?v=8">
+<div class="st ib-page kb" id="kb" data-admin="{{ is_admin|yesno:'1,0' }}">
+  {% csrf_token %}
+  <div class="st-head st-rise">
+    <h1>Knowledge Base</h1>
+    <p>문서 {{ doc_count }}건 · 진행중 {{ monitoring_count }}건</p>
+    <div class="st-tools">
+      {% if page %}<span class="kb-saved" id="kbSaved" role="status" aria-live="polite" data-state="saved">자동 저장됨</span>{% endif %}
+      <button type="button" class="st-btn kb-only-narrow" data-open="nav" aria-controls="kbSide" aria-expanded="false"><i class="fa-solid fa-bars" aria-hidden="true"></i>문서 목록</button>
+      {% if page %}<button type="button" class="st-btn kb-only-narrow" data-open="sheet" aria-controls="kbAside" aria-expanded="false"><i class="fa-solid fa-paperclip" aria-hidden="true"></i>첨부 · 이력</button>{% endif %}
+      {% if page %}<button type="button" class="st-btn" id="kbShare"><i class="fa-solid fa-link" aria-hidden="true"></i>공유</button>{% endif %}
+      <form method="post" action="{% url 'kb_page_create' %}" style="display:contents">{% csrf_token %}
+        <input type="hidden" name="section" value="{% if page %}{{ page.section_id }}{% else %}{{ first_section.pk }}{% endif %}">
+        <button class="st-btn primary" {% if not page and not first_section %}disabled title="섹션이 있어야 페이지를 만들 수 있습니다"{% endif %}><i class="fa-solid fa-plus" aria-hidden="true"></i>새 페이지</button>
+      </form>
+    </div>
+  </div>
+
+  <div class="kb-grid">
+    <nav class="st-panel kb-side" id="kbSide" aria-label="KB 문서 목록">
+      {% include 'kb/_kb_searchbox.html' %}
+      <ul class="kb-tree" data-list="notebook">
+        {% for nb in notebooks %}
+        <li class="kb-nb" data-id="{{ nb.pk }}" style="--nb:var(--kb-{{ nb.color }})" {% if is_admin %}draggable="true"{% endif %}>
+          <div class="kb-nb-head"><button type="button" class="kb-fold" aria-controls="kbNb{{ nb.pk }}" aria-expanded="{% if page and page.section.notebook_id == nb.pk %}true{% else %}false{% endif %}"><i class="fa-solid fa-chevron-right" aria-hidden="true"></i>{{ nb.name }} <span class="kb-count">({{ nb.sections.all|length }})</span></button>
+            {% if is_admin %}<span class="kb-acts"><button type="button" class="kb-ico" data-act="add-section" data-notebook="{{ nb.pk }}" aria-label="{{ nb.name }}에 섹션 추가"><i class="fa-solid fa-plus" aria-hidden="true"></i></button><button type="button" class="kb-ico" data-act="edit-notebook" data-id="{{ nb.pk }}" data-name="{{ nb.name }}" data-color="{{ nb.color }}" aria-label="{{ nb.name }} 이름·색 바꾸기"><i class="fa-solid fa-pen" aria-hidden="true"></i></button>{% if not nb.sections.all %}<button type="button" class="kb-ico" data-act="delete" data-url="{% url 'kb_notebook_delete' nb.pk %}" data-name="{{ nb.name }}" aria-label="{{ nb.name }} 노트북 삭제"><i class="fa-solid fa-trash" aria-hidden="true"></i></button>{% endif %}</span>{% endif %}
+          </div>
+          <ul id="kbNb{{ nb.pk }}" data-list="section" data-parent="{{ nb.pk }}"{% if not page or page.section.notebook_id != nb.pk %} hidden{% endif %}>
+            {% for sec in nb.sections.all %}
+            <li class="kb-sec" data-id="{{ sec.pk }}" {% if is_admin %}draggable="true"{% endif %}>
+              <div class="kb-sec-name"><button type="button" class="kb-fold" aria-controls="kbSec{{ sec.pk }}" aria-expanded="{% if page and page.section_id == sec.pk %}true{% else %}false{% endif %}"><i class="fa-solid fa-chevron-right" aria-hidden="true"></i>{{ sec.name }} <span class="kb-count">({{ sec.pages.all|length }})</span></button>
+                {% if is_admin %}<span class="kb-acts"><button type="button" class="kb-ico" data-act="edit-section" data-id="{{ sec.pk }}" data-name="{{ sec.name }}" aria-label="{{ sec.name }} 섹션 이름 바꾸기"><i class="fa-solid fa-pen" aria-hidden="true"></i></button>{% if not sec.pages.all %}<button type="button" class="kb-ico" data-act="delete" data-url="{% url 'kb_section_delete' sec.pk %}" data-name="{{ sec.name }}" aria-label="{{ sec.name }} 섹션 삭제"><i class="fa-solid fa-trash" aria-hidden="true"></i></button>{% endif %}</span>{% endif %}
+              </div>
+              <ul id="kbSec{{ sec.pk }}" data-list="page" data-parent="{{ sec.pk }}"{% if not page or page.section_id != sec.pk %} hidden{% endif %}>
+                {% for p in sec.pages.all %}
+                <li data-id="{{ p.pk }}" draggable="true"><a class="kb-page-link" href="{% url 'kb_page' p.pk %}" {% if page and p.pk == page.pk %}aria-current="page"{% endif %}>{{ p.title }}</a></li>
+                {% empty %}<li class="kb-empty-sec">페이지 없음</li>{% endfor %}
+              </ul>
+            </li>
+            {% endfor %}
+          </ul>
+        </li>
+        {% empty %}
+        <li class="kb-none">{% if is_admin %}노트북을 먼저 만들어 주세요.{% else %}아직 노트북이 없습니다. 관리자에게 요청해 주세요.{% endif %}</li>
+        {% endfor %}
+      </ul>
+      {% if is_admin %}<button type="button" class="st-btn kb-add-nb" data-act="add-notebook"><i class="fa-solid fa-plus" aria-hidden="true"></i>노트북 추가</button>{% endif %}
+    </nav>
+
+    {% if page %}
+    <article class="st-panel kb-doc" aria-labelledby="kbTitle">
+      <div class="kb-doc-top">
+        <span class="kb-crumb">{{ page.section.notebook.name }} <i class="fa-solid fa-chevron-right" aria-hidden="true"></i> {{ page.section.name }}</span>
+        <span class="kb-status-wrap" data-v="{{ page.status }}">
+          <label class="sr-only" for="kbStatus">상태</label>
+          <select class="kb-status" id="kbStatus">{% for key, label in statuses %}<option value="{{ key }}" {% if key == page.status %}selected{% endif %}>{{ label }}</option>{% endfor %}</select>
+        </span>
+      </div>
+      <h2 class="kb-title" id="kbTitle" contenteditable="plaintext-only" spellcheck="false" role="textbox" aria-label="제목">{{ page.title }}</h2>
+      <div class="kb-tags" id="kbTags" aria-label="태그"></div>
+      <div class="kb-toolbar" id="kbToolbar" role="toolbar" aria-label="서식" aria-controls="kbEditor"></div>
+      <div class="kb-editor" id="kbEditor"></div>
+      <div class="kb-drop" id="kbDrop" tabindex="0" role="button" aria-label="스크린샷 올리기. 클릭해서 파일을 고르거나 Ctrl+V로 붙여넣기">붙여넣은 스크린샷 자리 (Ctrl V로 바로 업로드)</div>
+      <input type="file" id="kbImagePick" accept="image/png,image/jpeg,image/gif,image/webp" hidden multiple>
+      <div class="kb-doc-foot">
+        <span>작성 {{ author_name }} · 수정 {{ page.updated_at|date:"Y.m.d H:i" }}</span>
+        {% if can_delete %}<form method="post" action="{% url 'kb_page_delete' page.pk %}" onsubmit="return confirm('이 페이지를 삭제할까요? 목록에서 사라지고 이력은 남습니다.')">{% csrf_token %}<button>페이지 삭제</button></form>{% endif %}
+      </div>
+    </article>
+
+    {# base.html이 모든 <aside>에 z-index:1 !important를 걸어 하단 시트가 배경막 아래로 깔리므로 div로 둔다 #}
+    <div class="kb-aside" id="kbAside" role="complementary" aria-label="첨부파일과 수정 이력">
+      <section class="st-panel" aria-labelledby="kbFilesTitle">
+        <h2 class="kb-panel-title" id="kbFilesTitle">첨부파일</h2>
+        <ul class="kb-files" id="kbFiles">
+          {% for a in attachments %}<li class="kb-file" data-id="{{ a.pk }}"><span class="kb-badge" data-ext="{{ a.ext }}">{{ a.ext|slice:':4' }}</span><a href="{% url 'kb_file' a.pk %}" title="{{ a.original_name }} · {{ a.size|filesizeformat }}" target="_blank" rel="noopener">{{ a.original_name }}</a><button type="button" class="kb-ico" data-act="delete-file" data-url="{% url 'kb_attachment_delete' a.pk %}" aria-label="{{ a.original_name }} 삭제"><i class="fa-solid fa-xmark" aria-hidden="true"></i></button></li>{% endfor %}
+        </ul>
+        <p class="kb-none" id="kbFilesNone" {% if attachments %}hidden{% endif %}>첨부파일이 없습니다.</p>
+        <label class="st-btn kb-upload"><i class="fa-solid fa-paperclip" aria-hidden="true"></i>파일 첨부<input type="file" id="kbFilePick" hidden multiple accept=".png,.jpg,.jpeg,.gif,.webp,.pdf,.txt,.log,.zip"></label>
+      </section>
+      <section class="st-panel" aria-labelledby="kbHistTitle">
+        <h2 class="kb-panel-title" id="kbHistTitle">수정 이력</h2>
+        <ul class="kb-hist">
+          {% for h in history %}<li>{{ h.who }} · {{ h.what }}<time datetime="{{ h.when|date:'c' }}">{{ h.when|date:"Y.m.d H:i" }}</time></li>{% empty %}<li>이력이 없습니다.</li>{% endfor %}
+        </ul>
+      </section>
+    </div>
+    {% else %}
+    <section class="st-panel kb-doc" style="grid-column:span 2">
+      <p class="kb-none">{% if first_section %}페이지가 없습니다. 오른쪽 위 "새 페이지"로 첫 문서를 만들어 보세요.{% elif notebooks %}섹션이 없습니다. 노트북 옆 + 버튼으로 섹션을 만들어 주세요.{% else %}노트북 → 섹션 → 페이지 순서로 문서를 정리합니다.{% endif %}</p>
+    </section>
+    {% endif %}
+  </div>
+  <div class="kb-backdrop" data-close></div>
+
+  {% if is_admin %}
+  <dialog class="kb-dialog" id="kbDialog" aria-labelledby="kbDialogTitle">
+    <form method="post" id="kbDialogForm">{% csrf_token %}
+      <h2 id="kbDialogTitle"></h2>
+      <input type="hidden" name="id"><input type="hidden" name="notebook"><input type="hidden" name="next" value="{{ request.get_full_path }}">
+      <label class="sr-only" for="kbDialogName">이름</label>
+      <input type="text" name="name" id="kbDialogName" maxlength="100" required autocomplete="off">
+      <fieldset class="colors" id="kbDialogColors"><legend class="sr-only">색</legend>
+        {% for key, label in colors %}<label style="--c:var(--kb-{{ key }})" title="{{ label }}"><input type="radio" name="color" value="{{ key }}" aria-label="{{ label }}"><span></span></label>{% endfor %}
+      </fieldset>
+      <menu><button type="button" class="st-btn" data-close-dialog>취소</button><button class="st-btn primary">저장</button></menu>
+    </form>
+  </dialog>
+  {% endif %}
+  <div class="kb-toast" id="kbToast" role="status" aria-live="polite"></div>
+</div>
+{{ editor_state|json_script:"kbState" }}
+<script>/* 노트북·섹션 접기 펼치기. 처음엔 지금 보는 페이지가 있는 곳만 펼쳐 둔다 */
+document.getElementById('kbSide').addEventListener('click', function (e) {
+  var b = e.target.closest('.kb-fold'); if (!b) return;
+  var open = b.getAttribute('aria-expanded') !== 'true';
+  b.setAttribute('aria-expanded', open); document.getElementById(b.getAttribute('aria-controls')).hidden = !open;
+});</script>
+<script>window.KB_URLS = {notebook: "{% url 'kb_notebook_save' %}", section: "{% url 'kb_section_save' %}", reorder: "{% url 'kb_reorder' %}"};</script>
+<script src="/media/ui/kb/editor.js?v=2" defer></script>
+{% endblock %}

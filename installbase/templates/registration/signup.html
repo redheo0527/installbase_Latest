@@ -1,0 +1,106 @@
+{% extends 'base.html' %}
+
+{% block content %}
+<style>
+    @keyframes signup-appear { 
+        from { opacity: 0; transform: translateY(30px); } 
+        to { opacity: 1; transform: translateY(0); } 
+    }
+    .signup-container { 
+        min-height: calc(100vh - 200px); 
+        display: flex; 
+        align-items: center; 
+        justify-content: center; 
+    }
+    .signup-card { 
+        background: var(--ib-panel); 
+        width: 100%; 
+        max-width: 500px; 
+        padding: 3rem; 
+        border-radius: 2.5rem; 
+        box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.08); 
+        border: 1px solid #f3f4f6; 
+        animation: signup-appear 0.8s cubic-bezier(0.16, 1, 0.3, 1); 
+    }
+</style>
+
+<div class="signup-container">
+    <div class="signup-card" id="signupCard">
+        <div class="brand-logo bg-[#0067B3] w-16 h-16 rounded-2xl flex items-center justify-center mx-auto mb-8 shadow-lg shadow-blue-100">
+            <i class="fa-solid fa-user-plus text-white text-2xl"></i>
+        </div>
+        
+        <div class="text-center mb-10">
+            <h1 class="text-2xl font-black text-gray-900 mb-1 text-center">NetApp Storage</h1>
+            <h2 class="text-xl font-bold text-[#0067c5] mb-2 text-center">InstallBase</h2>
+            <p class="text-gray-400 font-medium mt-4">새 계정을 생성하세요.</p>
+        </div>
+
+        <form method="post" id="signupForm">
+            {% csrf_token %}
+            
+            {% if form.errors %}
+                <div class="mb-6 p-4 bg-red-50 border border-red-200 rounded-xl">
+                    <p class="text-red-600 text-sm font-bold mb-2">다음 오류를 확인해주세요:</p>
+                    <ul class="text-red-500 text-xs list-disc list-inside">
+                        {% for field, errors in form.errors.items %}
+                            {% for error in errors %}
+                                <li>{{ error }}</li>
+                            {% endfor %}
+                        {% endfor %}
+                    </ul>
+                </div>
+            {% endif %}
+            
+            <div class="input-group relative mb-4">
+                <input type="text" name="username" placeholder="아이디" value="{{ form.username.value|default:'' }}" class="w-full p-4 pl-12 bg-gray-50 rounded-2xl border-2 border-transparent focus:border-blue-500 focus:bg-white outline-none transition-all" required>
+                <i class="fa-solid fa-user absolute left-4 top-1/2 -translate-y-1/2 text-gray-400"></i>
+            </div>
+            
+            <div class="input-group relative mb-4">
+                <input type="text" name="last_name" placeholder="성" value="{{ form.last_name.value|default:'' }}" class="w-full p-4 pl-12 bg-gray-50 rounded-2xl border-2 border-transparent focus:border-blue-500 focus:bg-white outline-none transition-all">
+                <i class="fa-solid fa-id-card absolute left-4 top-1/2 -translate-y-1/2 text-gray-400"></i>
+            </div>
+            
+            <div class="input-group relative mb-4">
+                <input type="text" name="first_name" placeholder="이름" value="{{ form.first_name.value|default:'' }}" class="w-full p-4 pl-12 bg-gray-50 rounded-2xl border-2 border-transparent focus:border-blue-500 focus:bg-white outline-none transition-all">
+                <i class="fa-solid fa-id-card absolute left-4 top-1/2 -translate-y-1/2 text-gray-400"></i>
+            </div>
+            
+            <div class="input-group relative mb-4">
+                <input type="email" name="email" placeholder="이메일" value="{{ form.email.value|default:'' }}" class="w-full p-4 pl-12 bg-gray-50 rounded-2xl border-2 border-transparent focus:border-blue-500 focus:bg-white outline-none transition-all">
+                <i class="fa-solid fa-envelope absolute left-4 top-1/2 -translate-y-1/2 text-gray-400"></i>
+            </div>
+            
+            <div class="input-group relative mb-4">
+                <input type="password" name="password1" placeholder="비밀번호" class="w-full p-4 pl-12 bg-gray-50 rounded-2xl border-2 border-transparent focus:border-blue-500 focus:bg-white outline-none transition-all" required>
+                <i class="fa-solid fa-lock absolute left-4 top-1/2 -translate-y-1/2 text-gray-400"></i>
+            </div>
+            
+            <div class="input-group relative mb-6">
+                <input type="password" name="password2" placeholder="비밀번호 확인" class="w-full p-4 pl-12 bg-gray-50 rounded-2xl border-2 border-transparent focus:border-blue-500 focus:bg-white outline-none transition-all" required>
+                <i class="fa-solid fa-lock absolute left-4 top-1/2 -translate-y-1/2 text-gray-400"></i>
+            </div>
+
+            <button type="submit" class="w-full py-4 bg-gradient-to-r from-[#0067B3] to-[#004e89] text-white rounded-2xl font-black shadow-xl hover:-translate-y-1 transition-all mb-4">
+                회원 가입
+            </button>
+            
+            <div class="text-center">
+                <a href="{% url 'login' %}" class="text-sm text-gray-600 font-medium hover:text-[#0067c5] hover:underline">
+                    <i class="fa-solid fa-arrow-left mr-1"></i>로그인으로 돌아가기
+                </a>
+            </div>
+        </form>
+    </div>
+</div>
+
+<script>
+    document.getElementById('signupForm').onsubmit = function() {
+        const card = document.getElementById('signupCard');
+        card.style.transition = "all 0.6s cubic-bezier(0.16, 1, 0.3, 1)";
+        card.style.opacity = "0";
+        card.style.transform = "scale(0.9) translateY(-20px)";
+    };
+</script>
+{% endblock %}

@@ -1,0 +1,103 @@
+{% extends 'base.html' %}
+{% load static %}
+
+{% block content %}
+<div class="p-8">
+    <div class="mb-8">
+        <h1 class="text-3xl font-bold text-gray-900 mb-2">NetApp API 관리</h1>
+        <p class="text-gray-600">NetApp API 설정 및 테스트</p>
+    </div>
+
+    {% if messages %}
+        {% for message in messages %}
+            <div class="mb-4 p-4 rounded-lg {% if message.tags == 'error' %}bg-red-50 text-red-800{% elif message.tags == 'warning' %}bg-yellow-50 text-yellow-800{% else %}bg-green-50 text-green-800{% endif %}">
+                {{ message }}
+            </div>
+        {% endfor %}
+    {% endif %}
+
+    <div class="bg-white rounded-xl shadow-sm p-6 mb-6">
+        <h2 class="text-xl font-semibold mb-4">API 설정</h2>
+        <form method="post" action="{% url 'netapp_api_management' %}">
+            {% csrf_token %}
+            <input type="hidden" name="update_config" value="1">
+            
+            <div class="space-y-4">
+                <div>
+                    <label class="block text-sm font-medium text-gray-700 mb-2">NTAP UID</label>
+                    <input type="text" name="ntap_uid" value="{{ config.ntap_uid }}" class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent">
+                </div>
+                
+                <div>
+                    <label class="block text-sm font-medium text-gray-700 mb-2">CLIENT ID</label>
+                    <input type="text" name="client_id" value="{{ config.client_id }}" class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent">
+                </div>
+                
+                <div>
+                    <label class="block text-sm font-medium text-gray-700 mb-2">CLIENT SECRET</label>
+                    <input type="password" name="client_secret" value="{{ config.client_secret }}" class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent">
+                </div>
+
+                <div>
+                    <label class="block text-sm font-medium text-gray-700 mb-2" for="credExpires">Credential 만료일</label>
+                    <div class="flex items-center gap-3 flex-wrap">
+                        <input type="date" id="credExpires" name="credential_expires" value="{{ config.credential_expires|date:'Y-m-d' }}" max="9999-12-31" class="px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent" style="width: 180px">
+                        {% if credential_days_left is not None %}
+                            {% if credential_days_left < 0 %}<span class="px-3 py-1 rounded-full text-sm font-semibold bg-red-50 text-red-700">{{ credential_days_left|stringformat:"d"|slice:"1:" }}일 전에 만료됨</span>
+                            {% elif credential_days_left == 0 %}<span class="px-3 py-1 rounded-full text-sm font-semibold bg-red-50 text-red-700">오늘 만료</span>
+                            {% elif credential_days_left <= credential_warn_days %}<span class="px-3 py-1 rounded-full text-sm font-semibold bg-yellow-50 text-yellow-800">{{ credential_days_left }}일 남음 · 갱신 필요</span>
+                            {% else %}<span class="px-3 py-1 rounded-full text-sm bg-gray-100 text-gray-600">{{ credential_days_left }}일 남음</span>{% endif %}
+                        {% endif %}
+                    </div>
+                    <p class="mt-1 text-xs text-gray-500">만료 {{ credential_warn_days }}일 전부터 왼쪽 메뉴의 NetApp API 옆에 남은 날짜가 표시됩니다.</p>
+                </div>
+                
+                <div>
+                    <button type="submit" class="px-6 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition">
+                        설정 저장
+                    </button>
+                </div>
+            </div>
+        </form>
+    </div>
+
+    <div class="bg-white rounded-xl shadow-sm p-6 mb-6">
+        <h2 class="text-xl font-semibold mb-4">API 테스트</h2>
+        <form method="post" action="{% url 'netapp_api_management' %}">
+            {% csrf_token %}
+            <input type="hidden" name="test_api" value="1">
+            <button type="submit" class="px-6 py-2 bg-green-600 text-white rounded-lg hover:bg-green-700 transition">
+                API 테스트 실행
+            </button>
+        </form>
+        
+        {% if config.last_test_date %}
+        <div class="mt-4 p-4 bg-gray-50 rounded-lg">
+            <p class="text-sm text-gray-600">
+                <strong>마지막 테스트:</strong> {{ config.last_test_date|date:"Y-m-d H:i:s" }}<br>
+                <strong>테스트 시리얼:</strong> {{ config.last_test_serial|default:"-" }}
+            </p>
+        </div>
+        {% endif %}
+    </div>
+
+    {% if last_test_result %}
+    <div class="bg-white rounded-xl shadow-sm p-6">
+        <h2 class="text-xl font-semibold mb-4">최근 테스트 결과</h2>
+        <pre class="bg-gray-50 p-4 rounded-lg overflow-x-auto text-sm">{{ last_test_result }}</pre>
+    </div>
+    {% endif %}
+
+    <div class="bg-white rounded-xl shadow-sm p-6 mt-6">
+        <h2 class="text-xl font-semibold mb-4">스케줄러 설정</h2>
+        <p class="text-gray-600 mb-4">매일 00:30에 계약 종료일 정보를 자동으로 업데이트합니다.</p>
+        <div class="bg-gray-50 p-4 rounded-lg">
+            <code class="text-sm">
+                # Crontab 설정 예시<br>
+                # 매일 00:30에 실행<br>
+                30 0 * * * cd /srv/django/config && /srv/django/venv/bin/python manage.py update_warranty_dates >> /var/log/ib_warranty_update_log/warranty_update$(date "+%Y%m%d_%H%M%S").log 2>&1
+            </code>
+        </div>
+    </div>
+</div>
+{% endblock %}

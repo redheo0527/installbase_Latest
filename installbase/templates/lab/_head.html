@@ -1,0 +1,7 @@
+<div class="lb-title"><h1>LAB</h1><span>사무실 실습 환경</span></div>
+<nav class="lb-tabs" aria-label="LAB 구분">
+  <a href="{% url 'lab_vm' %}" {% if lab_tab == 'vm' %}aria-current="page"{% endif %}>
+    <svg aria-hidden="true" width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="2" y="3" width="12" height="8" rx="1.5"/><path d="M5.5 14h5M8 11v3"/></svg>가상 머신</a>
+  <a href="{% url 'lab_device' %}" {% if lab_tab == 'device' %}aria-current="page"{% endif %}>
+    <svg aria-hidden="true" width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="2" y="2.5" width="12" height="4" rx="1"/><rect x="2" y="9.5" width="12" height="4" rx="1"/><path d="M4.5 4.5h1M4.5 11.5h1"/></svg>물리 장비</a>
+</nav>

@@ -1,0 +1,9 @@
+{% for position in switch.rack_positions %}
+  {% if not member or position.member == member %}
+  <p class="mt-1 text-xs text-slate-600">
+    <span class="font-bold">{{ position.label }}</span>:
+    {% if position.rack_id %}<a class="font-semibold text-blue-700 hover:underline" href="{% url 'rack_detail' position.rack_id %}">{{ position.position }}</a>{% else %}미배치{% endif %}
+    {% if position.legacy %}<span class="text-amber-700">· 기존 세트 / 위치 전환 필요</span>{% endif %}
+  </p>
+  {% endif %}
+{% endfor %}

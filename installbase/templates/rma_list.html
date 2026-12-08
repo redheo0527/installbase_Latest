@@ -1,0 +1,533 @@
+{% extends 'base.html' %}
+
+{% block content %}
+<style>
+    .th-content { display: flex; align-items: center; justify-content: center; position: relative; }
+    .filter-trigger { 
+        position: relative; cursor: pointer; color: #cbd5e1; 
+        padding: 4px; margin-right: 12px; transition: color 0.2s; 
+    }
+    .filter-trigger:hover, .filter-trigger.active { color: var(--ib-blue); }
+    .sort-trigger { cursor: pointer; user-select: none; font-weight: 800; transition: color 0.2s; }
+    .filter-popup {
+        display: none; position: absolute; top: 100%; left: 0;
+        background: var(--ib-panel); border: 1px solid #e2e8f0; padding: 14px; border-radius: 12px;
+        box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.1); z-index: 110; 
+        min-width: 220px; text-transform: none; font-weight: normal; margin-top: 8px;
+    }
+    .filter-trigger:hover .filter-popup, .filter-popup:hover { display: block; }
+    .filter-trigger::after {
+        content: ''; position: absolute; top: 100%; left: 0; right: 0; height: 8px; background: transparent;
+    }
+    .filter-popup input { 
+        width: 100%; padding: 8px 12px; border: 1px solid #f1f5f9; border-radius: 8px; 
+        font-size: 12px; margin-bottom: 10px; outline: none; background: var(--ib-panel-2); color: var(--ib-text);
+    }
+    .filter-op-btn { 
+        display: block; width: 100%; text-align: left; padding: 6px 10px; 
+        font-size: 11px; color: var(--ib-muted); border-radius: 6px; margin-bottom: 2px;
+    }
+    .filter-op-btn:hover { background: var(--ib-panel-2); color: var(--ib-blue); }
+    .filter-op-btn.selected { background: var(--ib-panel-2); color: var(--ib-blue); font-weight: 800; }
+    .sort-icon { font-size: 10px; margin-left: 4px; opacity: 0.5; transition: color 0.2s; }
+    .sort-trigger.active .sort-icon { color: var(--ib-blue); opacity: 1; }
+    .pagination-container {
+        display: flex; justify-content: center; align-items: center; 
+        gap: 0.5rem; margin-top: 2rem; padding-bottom: 2rem;
+    }
+    .page-link {
+        padding: 0.5rem 1rem; border-radius: 0.75rem; background: var(--ib-panel); 
+        border: 1px solid #e2e8f0; color: var(--ib-muted); font-weight: 700; font-size: 0.875rem;
+        transition: all 0.2s;
+    }
+    .page-link:hover { background: var(--ib-panel-2); color: var(--ib-blue); border-color: #0067B3; }
+    .page-link.active { background: #0067B3; color: white; border-color: #0067B3; }
+    .page-link.disabled { opacity: 0.5; cursor: not-allowed; }
+    .rma-row-priority {
+        border-left: 4px solid #f97316 !important;
+        position: relative;
+    }
+    .rma-row-priority td:first-child {
+        border-left: 4px solid #f97316 !important;
+    }
+    .rma-row-delivery-pending {
+        border-left: 4px solid #3b82f6 !important;
+        position: relative;
+    }
+    .rma-row-delivery-pending td:first-child {
+        border-left: 4px solid #3b82f6 !important;
+    }
+    .divider-row {
+        background-color: var(--ib-panel-2);
+        height: 3px;
+    }
+    .divider-row td {
+        padding: 0;
+        border: none;
+        height: 2px;
+    }
+    .main-row { border-bottom: 1px solid #e2e8f0 !important; }
+    .main-row:last-child { border-bottom: none !important; }
+</style>
+
+<div class="ib-page">
+    <section class="ib-phero">
+        <div class="tx"><h1>RMA</h1><p>전체 {{ rma_total }}건, 미반납 {{ rma_open }}건</p></div>
+        <img class="art" src="/media/ui/img/product/AFX_2K.png" alt="">
+        <div class="acts">
+            <a class="ib-btn" href="{% url 'export_rma_excel' %}">엑셀 내보내기</a>
+            <a class="ib-btn primary" href="{% url 'rma_create' %}">RMA 등록</a>
+        </div>
+    </section>
+
+    <div class="ib-tools">
+        {% for chip in only_chips %}
+        <a class="ib-chip" href="?{% if query %}q={{ query|urlencode }}&amp;{% endif %}{% if only != chip.key %}only={{ chip.key }}{% endif %}" aria-pressed="{% if only == chip.key %}true{% else %}false{% endif %}">{{ chip.label }} <b>{{ chip.count }}</b></a>
+        {% endfor %}
+        <span class="count">{% if page_obj.paginator.count %}{{ page_obj.start_index }}–{{ page_obj.end_index }} / {{ page_obj.paginator.count }}{% else %}0건{% endif %}</span>
+        <input type="text" id="globalSearch" class="ib-tool-search" name="q" value="{{ query|default:'' }}" placeholder="이 목록에서 검색" aria-label="목록 검색어">
+        {% if query or only or request.GET.filter_0_text or request.GET.filter_1_text or request.GET.filter_2_text or request.GET.filter_3_text %}<a class="ib-link" href="?">초기화</a>{% endif %}
+        <a class="ib-link" href="{% url 'rma_deleted_list' %}">삭제된 RMA</a>
+    </div>
+
+    <div class="ib-card visible">
+        <table class="ib-table">
+            <thead><tr>
+                <th class="hide-m"><div class="th-content">
+                                <div class="filter-trigger" id="ft-0">
+                                    <i class="fa-solid fa-filter"></i>
+                                    <div class="filter-popup">
+                                        <input type="text" placeholder="고객사 검색..." onkeyup="updateFilter(0, this.value)" value="{{ filter_0_text|default:'' }}">
+                                        <div id="ops-0">
+                                            <button class="filter-op-btn {% if filter_0_op == 'contains' or not filter_0_op %}selected{% endif %}" onclick="setOp(0, 'contains')">포함</button>
+                                            <button class="filter-op-btn {% if filter_0_op == 'not_contains' %}selected{% endif %}" onclick="setOp(0, 'not_contains')">미포함</button>
+                                            <button class="filter-op-btn {% if filter_0_op == 'equals' %}selected{% endif %}" onclick="setOp(0, 'equals')">일치</button>
+                                            <button class="filter-op-btn {% if filter_0_op == 'not_equals' %}selected{% endif %}" onclick="setOp(0, 'not_equals')">불일치</button>
+                                            <button class="filter-op-btn {% if filter_0_op == 'starts' %}selected{% endif %}" onclick="setOp(0, 'starts')">시작문구</button>
+                                            <button class="filter-op-btn {% if filter_0_op == 'ends' %}selected{% endif %}" onclick="setOp(0, 'ends')">종료문구</button>
+                                        </div>
+                                    </div>
+                                </div>
+                                <span class="sort-trigger {% if sort_col == 0 %}active{% endif %}" onclick="sortTable(0, this)">고객사 <i class="fa-solid fa-sort sort-icon {% if sort_col == 0 %}{% if sort_order == 'asc' %}fa-sort-up{% else %}fa-sort-down{% endif %}{% endif %}"></i></span>
+                            </div></th>
+                <th><div class="th-content">
+                                <div class="filter-trigger" id="ft-1">
+                                    <i class="fa-solid fa-filter"></i>
+                                    <div class="filter-popup">
+                                        <input type="text" placeholder="클러스터 · 케이스 검색..." onkeyup="updateFilter(1, this.value)" value="{{ filter_1_text|default:'' }}">
+                                        <div id="ops-1">
+                                            <button class="filter-op-btn {% if filter_1_op == 'contains' or not filter_1_op %}selected{% endif %}" onclick="setOp(1, 'contains')">포함</button>
+                                            <button class="filter-op-btn {% if filter_1_op == 'not_contains' %}selected{% endif %}" onclick="setOp(1, 'not_contains')">미포함</button>
+                                            <button class="filter-op-btn {% if filter_1_op == 'equals' %}selected{% endif %}" onclick="setOp(1, 'equals')">일치</button>
+                                            <button class="filter-op-btn {% if filter_1_op == 'not_equals' %}selected{% endif %}" onclick="setOp(1, 'not_equals')">불일치</button>
+                                            <button class="filter-op-btn {% if filter_1_op == 'starts' %}selected{% endif %}" onclick="setOp(1, 'starts')">시작문구</button>
+                                            <button class="filter-op-btn {% if filter_1_op == 'ends' %}selected{% endif %}" onclick="setOp(1, 'ends')">종료문구</button>
+                                        </div>
+                                    </div>
+                                </div>
+                                <span class="sort-trigger {% if sort_col == 1 %}active{% endif %}" onclick="sortTable(1, this)">클러스터 · 케이스 <i class="fa-solid fa-sort sort-icon {% if sort_col == 1 %}{% if sort_order == 'asc' %}fa-sort-up{% else %}fa-sort-down{% endif %}{% endif %}"></i></span>
+                            </div></th>
+                <th class="hide-m"><div class="th-content">
+                                <div class="filter-trigger" id="ft-2">
+                                    <i class="fa-solid fa-filter"></i>
+                                    <div class="filter-popup">
+                                        <input type="text" placeholder="RMA 번호 검색..." onkeyup="updateFilter(2, this.value)" value="{{ filter_2_text|default:'' }}">
+                                        <div id="ops-2">
+                                            <button class="filter-op-btn {% if filter_2_op == 'contains' or not filter_2_op %}selected{% endif %}" onclick="setOp(2, 'contains')">포함</button>
+                                            <button class="filter-op-btn {% if filter_2_op == 'not_contains' %}selected{% endif %}" onclick="setOp(2, 'not_contains')">미포함</button>
+                                            <button class="filter-op-btn {% if filter_2_op == 'equals' %}selected{% endif %}" onclick="setOp(2, 'equals')">일치</button>
+                                            <button class="filter-op-btn {% if filter_2_op == 'not_equals' %}selected{% endif %}" onclick="setOp(2, 'not_equals')">불일치</button>
+                                            <button class="filter-op-btn {% if filter_2_op == 'starts' %}selected{% endif %}" onclick="setOp(2, 'starts')">시작문구</button>
+                                            <button class="filter-op-btn {% if filter_2_op == 'ends' %}selected{% endif %}" onclick="setOp(2, 'ends')">종료문구</button>
+                                        </div>
+                                    </div>
+                                </div>
+                                <span class="sort-trigger {% if sort_col == 2 %}active{% endif %}" onclick="sortTable(2, this)">RMA 번호 <i class="fa-solid fa-sort sort-icon {% if sort_col == 2 %}{% if sort_order == 'asc' %}fa-sort-up{% else %}fa-sort-down{% endif %}{% endif %}"></i></span>
+                            </div></th>
+                <th class="hide-m">파트</th>
+                <th class="hide-m">배송지</th>
+                <th class="hide-m">배송</th>
+                <th><div class="th-content">
+                                <div class="filter-trigger" id="ft-3">
+                                    <i class="fa-solid fa-filter"></i>
+                                    <div class="filter-popup">
+                                        <input type="text" placeholder="반납 상태 검색..." onkeyup="updateFilter(3, this.value)" value="{{ filter_3_text|default:'' }}">
+                                        <div id="ops-3">
+                                            <button class="filter-op-btn {% if filter_3_op == 'contains' or not filter_3_op %}selected{% endif %}" onclick="setOp(3, 'contains')">포함</button>
+                                            <button class="filter-op-btn {% if filter_3_op == 'not_contains' %}selected{% endif %}" onclick="setOp(3, 'not_contains')">미포함</button>
+                                            <button class="filter-op-btn {% if filter_3_op == 'equals' %}selected{% endif %}" onclick="setOp(3, 'equals')">일치</button>
+                                            <button class="filter-op-btn {% if filter_3_op == 'not_equals' %}selected{% endif %}" onclick="setOp(3, 'not_equals')">불일치</button>
+                                            <button class="filter-op-btn {% if filter_3_op == 'starts' %}selected{% endif %}" onclick="setOp(3, 'starts')">시작문구</button>
+                                            <button class="filter-op-btn {% if filter_3_op == 'ends' %}selected{% endif %}" onclick="setOp(3, 'ends')">종료문구</button>
+                                        </div>
+                                    </div>
+                                </div>
+                                <span class="sort-trigger {% if sort_col == 4 %}active{% endif %}" onclick="sortTable(4, this)">반납 <i class="fa-solid fa-sort sort-icon {% if sort_col == 4 %}{% if sort_order == 'asc' %}fa-sort-up{% else %}fa-sort-down{% endif %}{% endif %}"></i></span>
+                            </div></th>
+                <th class="num hide-m">관리</th>
+            </tr></thead>
+            <tbody>
+                {% for rma in rmas %}
+                {% if rma.show_divider %}<tr class="ib-divider"><td colspan="8"></td></tr>{% endif %}
+                <tr class="rma-row" data-drawer>
+                    <td class="hide-m">{% with customer=rma.case_number.target_cluster.customer %}{% if customer.logo %}<span class="ib-logo"><img src="{{ customer.logo.url }}" alt="{{ customer.name }}" loading="lazy"></span>{% else %}{{ customer.name|default:"—" }}{% endif %}{% endwith %}</td>
+                    <td><span class="ib-id">{{ rma.case_number.target_cluster.cluster_name|default:"클러스터 미지정" }}</span><span class="ib-sub ib-mono">{{ rma.case_number.case_number|default:"—" }}</span></td>
+                    <td class="hide-m ib-mono">{{ rma.rma_number }}</td>
+                    <td class="hide-m"><span class="ib-id ib-mono">{{ rma.part.part_number }}</span><span class="ib-sub">{{ rma.part.get_category_display }} - {{ rma.part.part_type }} · {{ rma.part_quantity }}개</span></td>
+                    <td class="hide-m"><span class="ib-id"{% if rma.delivery_address %} title="{{ rma.delivery_address }}"{% endif %}>{{ rma.delivery_region|default:"—" }}</span>{% if rma.delivery_address %}<span class="ib-sub" title="{{ rma.delivery_address }}">{{ rma.delivery_address }}</span>{% endif %}</td>
+                    <td class="hide-m">
+                        <span class="ib-pill {% if rma.is_delayed == 'delayed' %}neg{% elif rma.is_delayed == 'normal' %}pos{% endif %}">{{ rma.get_is_delayed_display }}</span>
+                        {% if rma.delivery_date %}<span class="ib-sub">{{ rma.delivery_date|date:"Y.m.d" }}</span>{% endif %}
+                    </td>
+                    <td>
+                        {% if rma.return_required != 'required' %}<span class="ib-pill">반납 불필요</span>
+                        {% elif rma.return_status == 'returned' %}<span class="ib-pill pos">반납 완료</span>
+                        {% else %}<span class="ib-pill warn">미반납</span>{% endif %}
+                        {% if rma.return_date %}<span class="ib-sub">{{ rma.return_date|date:"Y.m.d" }}</span>{% endif %}
+                        {% if rma.return_region %}<span class="ib-sub" {% if rma.return_address %}title="{{ rma.return_address }}"{% endif %}>{{ rma.return_region }}</span>{% endif %}
+                    </td>
+                    <td class="num hide-m"><span class="ib-row-acts">
+                        {% if rma.is_delayed == 'not_delivered' %}<button type="button" onclick="openDeliveryModal({{ rma.pk }}, '{{ rma.rma_number|escapejs }}', '{{ rma.delivery_date|date:"Y-m-d"|default:"" }}')" title="배송 완료 처리" aria-label="배송 완료 처리"><i class="fa-solid fa-truck"></i></button>{% endif %}
+                        {% if rma.return_status == 'not_returned' and rma.return_required == 'required' %}<button type="button" onclick="openReturnModal({{ rma.pk }}, '{{ rma.rma_number|escapejs }}', '{{ rma.return_destination_value|escapejs }}', '{{ rma.return_destination_label|escapejs }}', '{{ rma.return_date|date:"Y-m-d"|default:"" }}')" title="반납 처리" aria-label="반납 처리"><i class="fa-solid fa-rotate-left"></i></button>{% endif %}
+                        <a href="{% url 'rma_update' rma.pk %}" title="수정" aria-label="수정"><i class="fa-solid fa-pencil"></i></a>
+                        <form method="POST" action="{% url 'rma_delete' rma.pk %}" onsubmit="return confirm('정말로 이 RMA를 삭제하시겠습니까?');">{% csrf_token %}<button type="submit" class="danger" title="삭제" aria-label="삭제"><i class="fa-solid fa-trash"></i></button></form>
+                    </span>
+                    <template>
+                        {% with customer=rma.case_number.target_cluster.customer %}{% if customer.logo %}<img class="d-logo" src="{{ customer.logo.url }}" alt="{{ customer.name }}">{% endif %}{% endwith %}
+                        <h2>{{ rma.rma_number }}</h2>
+                        <p class="d-sub">{{ rma.case_number.target_cluster.cluster_name|default:"클러스터 미지정" }} · {{ rma.case_number.case_number|default:"케이스 없음" }}</p>
+                        <section class="d-sec"><h3>파트</h3><dl class="ib-kv"><dt>파트 번호</dt><dd>{{ rma.part.part_number }}</dd><dt>구분</dt><dd>{{ rma.part.get_category_display }} - {{ rma.part.part_type }}</dd><dt>수량</dt><dd>{{ rma.part_quantity }}개</dd></dl></section>
+                        <section class="d-sec"><h3>배송</h3><dl class="ib-kv"><dt>상태</dt><dd>{{ rma.get_is_delayed_display }}</dd><dt>배송일</dt><dd>{{ rma.delivery_date|date:"Y.m.d"|default:"—" }}</dd><dt>배송지</dt><dd>{{ rma.delivery_region|default:"—" }}</dd>{% if rma.delivery_address %}<dt>주소</dt><dd>{{ rma.delivery_address }}</dd>{% endif %}</dl></section>
+                        <section class="d-sec"><h3>반납</h3><dl class="ib-kv"><dt>상태</dt><dd>{{ rma.get_return_status_display }}</dd><dt>반납일</dt><dd>{{ rma.return_date|date:"Y.m.d"|default:"—" }}</dd><dt>반납지</dt><dd>{{ rma.return_region|default:"—" }}</dd>{% if rma.return_address %}<dt>주소</dt><dd>{{ rma.return_address }}</dd>{% endif %}</dl></section>
+                        <section class="d-sec d-acts"><a class="ib-btn primary" href="{% url 'rma_update' rma.pk %}">수정</a></section>
+                    </template></td>
+                </tr>
+                {% empty %}
+                <tr id="noResultRow"><td colspan="8" class="ib-empty">{% if query %}검색된 결과가 없습니다.{% else %}등록된 RMA가 없습니다.{% endif %}</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+
+        {% if is_paginated %}
+        <div class="pagination-container">
+            {% if page_obj.has_previous %}
+                <a href="javascript:void(0);" onclick="goToPage(1)" class="page-link">처음</a>
+                <a href="javascript:void(0);" onclick="goToPage({{ page_obj.previous_page_number }})" class="page-link">이전</a>
+            {% else %}
+                <span class="page-link disabled">처음</span>
+                <span class="page-link disabled">이전</span>
+            {% endif %}
+            
+            {% for num in page_obj.paginator.page_range %}
+                {% if page_obj.number == num %}
+                    <span class="page-link active">{{ num }}</span>
+                {% elif num > page_obj.number|add:'-3' and num < page_obj.number|add:'3' %}
+                    <a href="javascript:void(0);" onclick="goToPage({{ num }})" class="page-link">{{ num }}</a>
+                {% endif %}
+            {% endfor %}
+            
+            {% if page_obj.has_next %}
+                <a href="javascript:void(0);" onclick="goToPage({{ page_obj.next_page_number }})" class="page-link">다음</a>
+                <a href="javascript:void(0);" onclick="goToPage({{ page_obj.paginator.num_pages }})" class="page-link">마지막</a>
+            {% else %}
+                <span class="page-link disabled">다음</span>
+                <span class="page-link disabled">마지막</span>
+            {% endif %}
+        </div>
+        {% endif %}
+</div>
+
+<!-- 배송 완료 처리 모달 -->
+<div id="deliveryModal" class="hidden fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
+    <div class="bg-white rounded-2xl p-8 max-w-md w-full mx-4 shadow-2xl">
+        <div class="flex items-center justify-between mb-6">
+            <div class="flex items-center gap-4">
+                <div class="w-12 h-12 bg-blue-100 rounded-full flex items-center justify-center">
+                    <i class="fa-solid fa-truck text-blue-500 text-xl"></i>
+                </div>
+                <h3 class="text-xl font-bold text-gray-800">배송 완료 처리</h3>
+            </div>
+            <button onclick="closeDeliveryModal()" class="text-gray-400 hover:text-gray-600 text-2xl">&times;</button>
+        </div>
+        <form id="deliveryForm" method="POST" action="">
+            {% csrf_token %}
+            <div class="space-y-4">
+                <div>
+                    <label class="block text-sm font-bold text-gray-700 mb-2">RMA 번호</label>
+                    <p class="text-sm text-gray-600 font-mono" id="deliveryRmaNumber">-</p>
+                </div>
+                <div>
+                    <label for="delivery_date" class="block text-sm font-bold text-gray-700 mb-2">배송 일자 <span class="text-red-500">*</span></label>
+                    <input type="date" id="delivery_date" name="delivery_date" max="9999-12-31" required
+                           class="w-full px-4 py-2.5 rounded-xl border border-gray-200 focus:ring-2 focus:ring-blue-500 focus:border-blue-500">
+                </div>
+                <div>
+                    <label for="is_delayed" class="block text-sm font-bold text-gray-700 mb-2">배송 상태</label>
+                    <select id="is_delayed" name="is_delayed" 
+                            class="w-full px-4 py-2.5 rounded-xl border border-gray-200 focus:ring-2 focus:ring-blue-500 focus:border-blue-500">
+                        <option value="normal">정상배송</option>
+                        <option value="delayed">지연배송</option>
+                    </select>
+                </div>
+            </div>
+            <div class="flex gap-3 justify-end mt-6">
+                <button type="button" onclick="closeDeliveryModal()" class="px-6 py-2.5 bg-gray-100 text-gray-600 rounded-xl font-bold text-sm hover:bg-gray-200 transition">취소</button>
+                <button type="submit" class="px-6 py-2.5 bg-blue-500 text-white rounded-xl font-bold text-sm hover:bg-blue-600 transition">배송 완료 처리</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- 반납 처리 모달 -->
+<div id="returnModal" class="hidden fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
+    <div class="bg-white rounded-2xl p-8 max-w-md w-full mx-4 shadow-2xl">
+        <div class="flex items-center justify-between mb-6">
+            <div class="flex items-center gap-4">
+                <div class="w-12 h-12 bg-orange-100 rounded-full flex items-center justify-center">
+                    <i class="fa-solid fa-rotate-left text-orange-500 text-xl"></i>
+                </div>
+                <h3 class="text-xl font-bold text-gray-800">반납 처리</h3>
+            </div>
+            <button onclick="closeReturnModal()" class="text-gray-400 hover:text-gray-600 text-2xl">&times;</button>
+        </div>
+        <form id="returnForm" method="POST" action="">
+            {% csrf_token %}
+            <div class="space-y-4">
+                <div>
+                    <label class="block text-sm font-bold text-gray-700 mb-2">RMA 번호</label>
+                    <p class="text-sm text-gray-600 font-mono" id="returnRmaNumber">-</p>
+                </div>
+                <div>
+                    <div class="mb-2 flex items-center justify-between"><label for="return_destination" class="block text-sm font-bold text-gray-700">반납 지역 <span class="text-red-500">*</span></label><button type="button" onclick="openReturnAddressModal()" class="text-xs font-bold text-cyan-600 hover:underline"><i class="fa-solid fa-plus mr-1"></i>신규 주소</button></div>
+                    <select id="return_destination" name="return_destination" required class="w-full px-4 py-2.5 rounded-xl border border-gray-200 focus:ring-2 focus:ring-orange-500 focus:border-orange-500"></select>
+                </div>
+                <div>
+                    <label for="return_date" class="block text-sm font-bold text-gray-700 mb-2">반납 일자 <span class="text-red-500">*</span></label>
+                    <input type="date" id="return_date" name="return_date" max="9999-12-31" required
+                           class="w-full px-4 py-2.5 rounded-xl border border-gray-200 focus:ring-2 focus:ring-orange-500 focus:border-orange-500">
+                </div>
+            </div>
+            <div class="flex gap-3 justify-end mt-6">
+                <button type="button" onclick="closeReturnModal()" class="px-6 py-2.5 bg-gray-100 text-gray-600 rounded-xl font-bold text-sm hover:bg-gray-200 transition">취소</button>
+                <button type="submit" class="px-6 py-2.5 bg-orange-500 text-white rounded-xl font-bold text-sm hover:bg-orange-600 transition">반납 처리</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<div id="returnAddressModal" class="hidden fixed inset-0 bg-black/50 flex items-center justify-center z-[60]">
+    <div class="bg-white rounded-3xl p-8 max-w-lg w-full mx-4 shadow-2xl">
+        <div class="flex items-center justify-between mb-6"><div><h3 class="text-xl font-black text-gray-800">신규 RMA 주소</h3><p class="text-xs text-gray-400 mt-1">등록 후 반납지로 바로 선택됩니다.</p></div><button type="button" onclick="closeReturnAddressModal()" class="text-2xl text-gray-400">&times;</button></div>
+        <div class="space-y-4">
+            <input id="returnAddressName" maxlength="150" class="w-full p-4 rounded-2xl border border-gray-200 bg-gray-50" placeholder="주소 이름">
+            <textarea id="returnAddressValue" maxlength="500" rows="3" class="w-full p-4 rounded-2xl border border-gray-200 bg-gray-50" placeholder="주소"></textarea>
+            <p id="returnAddressError" class="hidden text-sm font-bold text-red-600"></p>
+            <div class="flex justify-end gap-2"><button type="button" onclick="closeReturnAddressModal()" class="px-5 py-3 rounded-xl bg-gray-100 font-bold text-gray-600">취소</button><button type="button" onclick="saveReturnAddress()" class="px-5 py-3 rounded-xl bg-cyan-600 font-bold text-white">등록 후 선택</button></div>
+        </div>
+    </div>
+</div>
+
+{{ delivery_destinations|json_script:"rma-return-destinations" }}
+
+<script>
+    const returnDestinations = JSON.parse(document.getElementById('rma-return-destinations').textContent || '[]');
+
+    function fillReturnDestinations(selectedValue = '', legacyLabel = '') {
+        const select = document.getElementById('return_destination');
+        select.innerHTML = '<option value="">반납지를 선택하세요</option>';
+        if (selectedValue && selectedValue.startsWith('legacy:')) select.appendChild(new Option(legacyLabel || '기존 반납 기록', selectedValue));
+        let groups = {};
+        returnDestinations.forEach(item => {
+            if (!groups[item.group]) { groups[item.group] = document.createElement('optgroup'); groups[item.group].label = item.group; select.appendChild(groups[item.group]); }
+            groups[item.group].appendChild(new Option(item.label, item.value));
+        });
+        select.value = selectedValue || '';
+    }
+    // 배송 완료 처리 모달
+    function openDeliveryModal(rmaId, rmaNumber, deliveryDate) {
+        const modal = document.getElementById('deliveryModal');
+        const form = document.getElementById('deliveryForm');
+        const rmaNumberEl = document.getElementById('deliveryRmaNumber');
+        const deliveryDateEl = document.getElementById('delivery_date');
+        
+        form.action = `/rma/${rmaId}/delivery/`;
+        rmaNumberEl.textContent = rmaNumber;
+        if (deliveryDate) {
+            deliveryDateEl.value = deliveryDate;
+        } else {
+            const today = new Date().toISOString().split('T')[0];
+            deliveryDateEl.value = today;
+        }
+        modal.classList.remove('hidden');
+    }
+    
+    function closeDeliveryModal() {
+        document.getElementById('deliveryModal').classList.add('hidden');
+    }
+    
+    document.getElementById('deliveryModal').addEventListener('click', function(e) {
+        if (e.target === this) {
+            closeDeliveryModal();
+        }
+    });
+    
+    // 반납 처리 모달
+    function openReturnModal(rmaId, rmaNumber, returnDestination, returnDestinationLabel, returnDate) {
+        const modal = document.getElementById('returnModal');
+        const form = document.getElementById('returnForm');
+        const rmaNumberEl = document.getElementById('returnRmaNumber');
+        const returnDateEl = document.getElementById('return_date');
+        
+        form.action = `/rma/${rmaId}/return/`;
+        rmaNumberEl.textContent = rmaNumber;
+        fillReturnDestinations(returnDestination, returnDestinationLabel);
+        if (returnDate) {
+            returnDateEl.value = returnDate;
+        } else {
+            const today = new Date().toISOString().split('T')[0];
+            returnDateEl.value = today;
+        }
+        modal.classList.remove('hidden');
+    }
+    
+    function closeReturnModal() {
+        document.getElementById('returnModal').classList.add('hidden');
+    }
+
+    function openReturnAddressModal() { document.getElementById('returnAddressError').classList.add('hidden'); document.getElementById('returnAddressModal').classList.remove('hidden'); }
+    function closeReturnAddressModal() { document.getElementById('returnAddressModal').classList.add('hidden'); }
+    async function saveReturnAddress() {
+        const name = document.getElementById('returnAddressName').value.trim();
+        const address = document.getElementById('returnAddressValue').value.trim();
+        const error = document.getElementById('returnAddressError');
+        if (!name || !address) { error.textContent = '주소 이름과 주소를 모두 입력하세요.'; error.classList.remove('hidden'); return; }
+        const response = await fetch('{% url "add_rma_shipping_address_ajax" %}', {method: 'POST', headers: {'X-CSRFToken': document.querySelector('[name=csrfmiddlewaretoken]').value, 'Content-Type': 'application/x-www-form-urlencoded'}, body: new URLSearchParams({name, address})});
+        const data = await response.json();
+        if (!response.ok) { error.textContent = '동일한 주소가 있거나 입력값이 올바르지 않습니다.'; error.classList.remove('hidden'); return; }
+        returnDestinations.push({value: data.value, label: data.label, group: 'RMA 배송 주소'});
+        fillReturnDestinations(data.value);
+        closeReturnAddressModal();
+    }
+    
+    document.getElementById('returnModal').addEventListener('click', function(e) {
+        if (e.target === this) {
+            closeReturnModal();
+        }
+    });
+    
+    // 필터 및 정렬 기능
+    const filterState = {
+        0: { text: '{{ filter_0_text|default:"" }}', op: '{{ filter_0_op|default:"contains" }}' },
+        1: { text: '{{ filter_1_text|default:"" }}', op: '{{ filter_1_op|default:"contains" }}' },
+        2: { text: '{{ filter_2_text|default:"" }}', op: '{{ filter_2_op|default:"contains" }}' },
+        3: { text: '{{ filter_3_text|default:"" }}', op: '{{ filter_3_op|default:"contains" }}' }
+    };
+    
+    // 필터 활성화 표시
+    Object.keys(filterState).forEach(idx => {
+        if (filterState[idx].text) {
+            document.querySelector(`#ft-${idx}`).classList.add('active');
+        }
+    });
+    
+    function updateURLParams() {
+        const params = new URLSearchParams();
+        const queryParam = document.getElementById('globalSearch').value.trim();
+        if (queryParam) {
+            params.set('q', queryParam);
+        }
+        for (let i in filterState) {
+            if (filterState[i].text) {
+                params.set(`filter_${i}_text`, filterState[i].text);
+                params.set(`filter_${i}_op`, filterState[i].op);
+            }
+        }
+        const only = new URLSearchParams(window.location.search).get('only');
+        if (only) params.set('only', only);
+        const sortCol = new URLSearchParams(window.location.search).get('sort_col');
+        const sortOrder = new URLSearchParams(window.location.search).get('sort_order');
+        if (sortCol !== null) {
+            params.set('sort_col', sortCol);
+            params.set('sort_order', sortOrder || 'desc');
+        }
+        params.set('page', '1');
+        window.history.pushState({}, '', '?' + params.toString());
+    }
+    
+    function goToPage(pageNum) {
+        const params = new URLSearchParams();
+        const queryParam = document.getElementById('globalSearch').value.trim();
+        if (queryParam) {
+            params.set('q', queryParam);
+        }
+        for (let i in filterState) {
+            if (filterState[i].text) {
+                params.set(`filter_${i}_text`, filterState[i].text);
+                params.set(`filter_${i}_op`, filterState[i].op);
+            }
+        }
+        const only = new URLSearchParams(window.location.search).get('only');
+        if (only) params.set('only', only);
+        const sortCol = new URLSearchParams(window.location.search).get('sort_col');
+        const sortOrder = new URLSearchParams(window.location.search).get('sort_order');
+        if (sortCol !== null) {
+            params.set('sort_col', sortCol);
+            params.set('sort_order', sortOrder || 'desc');
+        }
+        params.set('page', pageNum);
+        window.location.href = '?' + params.toString();
+    }
+    
+    document.getElementById('globalSearch').addEventListener('keypress', function(e) {
+        if (e.key === 'Enter') {
+            goToPage(1);
+        }
+    });
+    
+    function setOp(colIdx, op) {
+        filterState[colIdx].op = op;
+        const btns = document.querySelectorAll(`#ops-${colIdx} .filter-op-btn`);
+        btns.forEach(btn => btn.classList.remove('selected'));
+        event.currentTarget.classList.add('selected');
+        updateURLParams();
+        goToPage(1);
+    }
+    
+    function updateFilter(colIdx, value) {
+        filterState[colIdx].text = value.toLowerCase().trim();
+        const icon = document.querySelector(`#ft-${colIdx}`);
+        if (value) icon.classList.add('active'); else icon.classList.remove('active');
+        updateURLParams();
+        goToPage(1);
+    }
+    
+    function sortTable(colIdx, element) {
+        const currentSortCol = new URLSearchParams(window.location.search).get('sort_col');
+        const currentSortOrder = new URLSearchParams(window.location.search).get('sort_order');
+        let newSortOrder = 'asc';
+        if (currentSortCol == colIdx && currentSortOrder === 'asc') {
+            newSortOrder = 'desc';
+        }
+        goToPageWithSort(colIdx, newSortOrder);
+    }
+    
+    function goToPageWithSort(sortCol, sortOrder) {
+        const params = new URLSearchParams();
+        const queryParam = document.getElementById('globalSearch').value.trim();
+        if (queryParam) {
+            params.set('q', queryParam);
+        }
+        for (let i in filterState) {
+            if (filterState[i].text) {
+                params.set(`filter_${i}_text`, filterState[i].text);
+                params.set(`filter_${i}_op`, filterState[i].op);
+            }
+        }
+        params.set('sort_col', sortCol);
+        params.set('sort_order', sortOrder);
+        params.set('page', '1');
+        window.location.href = '?' + params.toString();
+    }
+</script>
+{% endblock %}

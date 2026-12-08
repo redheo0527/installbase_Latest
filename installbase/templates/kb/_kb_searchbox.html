@@ -1,0 +1,11 @@
+<form class="kb-search" method="get" action="{% url 'kb_search' %}" role="search">
+  <div class="kb-search-q">
+    <i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i>
+    <label class="sr-only" for="kbSearchQ">KB 검색어</label>
+    <input type="search" id="kbSearchQ" name="q" value="{{ query }}" placeholder="제목 · 본문 · 태그" autocomplete="off" required>
+  </div>
+  <label class="sr-only" for="kbSearchScope">검색 범위</label>
+  <select id="kbSearchScope" name="scope">
+    {% for value, name, is_section, on in search_scopes %}<option value="{{ value }}"{% if on %} selected{% endif %}>{% if is_section %}　└ {% endif %}{{ name }}</option>{% endfor %}
+  </select>
+</form>

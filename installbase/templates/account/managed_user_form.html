@@ -1,0 +1,15 @@
+{% extends 'base.html' %}
+{% block content %}
+<style>.managed-form input:not([type=checkbox]),.managed-form select,.managed-form textarea{width:100%;border:1px solid #e2e8f0;border-radius:.75rem;padding:.75rem;background:var(--ib-panel-2)}.managed-form input[type=checkbox]{margin-right:.5rem}.managed-form ul{margin-top:.4rem;font-size:.7rem;color:var(--ib-muted)}</style>
+<div class="ib-page">
+  <section class="ib-phero"><div class="tx"><p class="crumb"><a href="{% url 'user_management' %}">사용자</a> / {% if target_user %}계정 관리{% else %}새 계정{% endif %}</p><h1>{% if target_user %}{{ target_user.username }} 계정 관리{% else %}새 사용자 계정{% endif %}</h1></div><div class="acts"><a href="{% url 'user_management' %}" class="ib-btn">사용자 목록</a></div></section>
+  <div class="grid gap-6 {% if target_user %}lg:grid-cols-2{% endif %}">
+    <section class="ib-card visible p-7"><h2 class="mb-6 text-lg font-black text-slate-900">계정 정보</h2><form method="post" class="managed-form space-y-4">{% csrf_token %}<input type="hidden" name="action" value="account">
+      {% for field in form %}<div><label class="mb-1 block text-xs font-black text-slate-500">{{ field.label }}</label>{{ field }}{% if field.help_text %}<div class="mt-1 text-[11px] text-slate-400">{{ field.help_text|safe }}</div>{% endif %}{% for error in field.errors %}<p class="mt-1 text-xs font-bold text-rose-600">{{ error }}</p>{% endfor %}</div>{% endfor %}
+      <button class="ib-btn primary w-full" style="height:46px">{% if target_user %}계정 정보 저장{% else %}계정 생성{% endif %}</button>
+    </form></section>
+    {% if target_user %}<div class="grid content-start gap-6"><section class="ib-card visible p-7"><h2 class="mb-2 text-lg font-black text-slate-900">비밀번호 재설정</h2><p class="mb-6 text-xs text-slate-500">현재 비밀번호 확인 없이 새 비밀번호를 설정합니다.</p><form method="post" class="managed-form space-y-4">{% csrf_token %}<input type="hidden" name="action" value="password">{% for field in password_form %}<div><label class="mb-1 block text-xs font-black text-slate-500">{{ field.label }}</label>{{ field }}{% if field.help_text %}<div class="mt-1 text-[11px] text-slate-400">{{ field.help_text|safe }}</div>{% endif %}{% for error in field.errors %}<p class="mt-1 text-xs font-bold text-rose-600">{{ error }}</p>{% endfor %}</div>{% endfor %}<button class="ib-btn primary w-full" style="height:46px">비밀번호 재설정</button></form></section>
+    <section class="ib-card visible p-7"><h2 class="mb-2 text-lg font-black text-slate-900">OTP 초기화</h2><p class="mb-6 text-xs text-slate-500">{% if otp_registered %}OTP가 등록되어 있습니다. 휴대폰을 잃어버렸거나 바꿨으면 초기화하세요. 다음 로그인 때 OTP를 새로 등록합니다.{% else %}OTP가 아직 등록되지 않았습니다. 다음 로그인 때 등록 화면이 나옵니다.{% endif %}</p>{% if otp_registered %}<form method="post" onsubmit="return confirm('{{ target_user.username|escapejs }} 계정의 OTP를 초기화할까요? 기존 OTP 앱과 백업 코드는 더 이상 쓸 수 없습니다.');">{% csrf_token %}<input type="hidden" name="action" value="otp_reset"><button class="ib-btn w-full" style="height:46px">OTP 초기화</button></form>{% endif %}</section></div>{% endif %}
+  </div>
+</div>
+{% endblock %}

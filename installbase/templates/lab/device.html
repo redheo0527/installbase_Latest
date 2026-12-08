@@ -1,0 +1,132 @@
+{% extends base_template|default:'base.html' %}
+{% block title %}LAB · 물리 장비{% endblock %}
+{% block content %}
+<link rel="stylesheet" href="/media/ui/lab/lab.css?v=20">
+<div class="lb">
+<div class="lb-wrap">
+<header class="lb-head">
+  {% if not embedded %}{% include 'lab/_head.html' with lab_tab='device' %}{% endif %}
+  <div class="lb-tools">
+    <a class="lb-btn accent" href="{% url 'lab_device_new' %}"><svg aria-hidden="true" width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="#17181B" stroke-width="2"><path d="M6 1v10M1 6h10"/></svg>장비 등록</a>
+  </div>
+</header>
+
+{% if web_status and not web_status.ok %}
+<p class="lc-fail" role="alert">웹 중계 설정 반영에 문제가 있습니다({{ web_status.at }}): {{ web_status.error }}</p>
+{% endif %}
+
+<section class="lb-embed" id="lbEmbed" hidden aria-label="웹 관리 화면">
+  <div class="lb-embed-bar">
+    <span class="lb-ok-dot" aria-hidden="true"></span>
+    <b data-embed-title>웹 관리 화면</b>
+    <span class="mono" data-embed-addr></span>
+    <button type="button" class="lb-btn" data-embed-close>닫기</button>
+  </div>
+  <iframe title="웹 관리 화면" data-embed-frame allow="clipboard-read; clipboard-write"></iframe>
+</section>
+
+{% if devices %}
+<nav class="ld-cards lb-hide-embed" aria-label="장비">
+  {% for d in devices %}
+  <a class="ld-card lb-rise" href="{% url 'lab_device_detail' d.pk %}" {% if sel.pk == d.pk %}aria-current="page"{% endif %}>
+    <b class="lb-one">{{ d.name }}</b>
+    <span class="lb-one">{{ d.model|default:'모델 미입력' }}{% if d.version %} · {{ d.version }}{% endif %}</span>
+    <span class="mono lb-one">{{ d.ips.all.0.ip|default:'접속 IP 없음' }}</span>
+    <span class="ld-card-foot">접속 IP {{ d.ips.all|length }}개</span>
+  </a>
+  {% endfor %}
+</nav>
+{% endif %}
+
+{% if sel %}
+<section class="lb-hero lb-rise lb-hide-embed">
+  <div class="lb-hero-top">
+    <div class="lb-hero-id">
+      <div class="lb-chips">
+        <span class="lb-chip">물리 장비</span>
+        <span class="lb-chip">접속 IP {{ ips|length }}개</span>
+        {% if web_count %}<span class="lb-chip state on"><span class="d lb-blink"></span>웹 접속 허용 중 {{ web_count }}개</span>{% endif %}
+      </div>
+      <h2 class="lb-name">{{ sel.name }}</h2>
+      <p class="lb-hero-sub">{{ sel.model|default:'모델 미입력' }}{% if sel.version %} · {{ sel.version }}{% endif %}</p>
+    </div>
+    <div class="lb-hero-act">
+      <div class="row">
+        <a class="lb-btn ghost big" href="{% url 'lab_device_ip_new' sel.pk %}">접속 IP 추가</a>
+        <a class="lb-btn ghost big" href="{% url 'lab_device_edit' sel.pk %}">장비 정보 수정</a>
+        <form method="post" action="{% url 'lab_device_delete' sel.pk %}" class="ld-inline" onsubmit="return confirm('{{ sel.name|escapejs }}와 접속 IP {{ ips|length }}개를 모두 지웁니다. 웹 포트도 반납합니다.')">
+          {% csrf_token %}<button type="submit" class="lb-btn ghost big ld-del-dark">장비 삭제</button>
+        </form>
+      </div>
+      <p class="lb-hint">접속할 때마다 OTP 인증 · 웹 접속은 2시간 허용</p>
+    </div>
+  </div>
+
+  <div class="ld-ips">
+    <div class="ld-ips-head"><h3>접속 IP</h3><span>IP마다 SSH · 웹(HTTPS) · 웹 포트는 자동 배정</span></div>
+    {% for r in ips %}{% with i=r.obj %}
+    <div class="ld-ip {% if r.left_min is not None %}granted{% endif %}">
+      <span class="n mono">{{ forloop.counter|stringformat:'02d' }}</span>
+      <div class="who"><b class="lb-one">{{ i.label }}</b><span class="mono">{{ i.ip }}{% if i.web_port %} · :{{ i.web_port }}{% endif %}</span></div>
+      {% if r.left_min is not None %}<span class="ld-grant"><span class="d lb-blink"></span>웹 허용 · {{ r.left_min }}분 남음</span>{% endif %}
+      <div class="act">
+        <button type="button" class="lb-btn pw go-ssh" data-otp-open="remote" data-otp-title="SSH 접속 인증" data-otp-url="{% url 'lab_device_ssh' i.pk %}" data-target="{{ i.ip }}" data-target-label="{{ sel.name }} · {{ i.label }} ({{ i.ip }})" {% if not i.ssh %}disabled title="SSH를 쓰지 않는 IP"{% endif %} aria-label="{{ i.label }} SSH 접속">SSH</button>
+        {% if r.url %}
+        <button type="button" class="lb-btn pw go-web" data-otp-open="web" data-mode="same" data-target="{{ i.ip }}" data-target-label="{{ sel.name }} · {{ i.label }} ({{ i.ip }})" data-url="{{ r.url }}" aria-label="{{ i.label }} 웹 접속(이 화면 안)">웹 (HTTPS)</button>
+        <button type="button" class="lb-btn pw" data-otp-open="web" data-mode="new" data-target="{{ i.ip }}" data-target-label="{{ sel.name }} · {{ i.label }} ({{ i.ip }})" data-url="{{ r.url }}" aria-label="{{ i.label }} 웹 접속(새 창)" title="새 창에서 접속"><svg aria-hidden="true" width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="#fff" stroke-width="1.8"><path d="M6 3H3v10h10v-3M9 2h5v5M14 2 7.5 8.5"/></svg></button>
+        {% else %}<button type="button" class="lb-btn pw" disabled>웹 없음</button>{% endif %}
+        <a class="lb-btn pw line" href="{% url 'lab_device_ip_edit' sel.pk i.pk %}" aria-label="{{ i.label }} 수정">수정</a>
+        <form method="post" action="{% url 'lab_device_ip_delete' i.pk %}" class="ld-inline" onsubmit="return confirm('{{ i.label|escapejs }} ({{ i.ip }})를 지웁니다.{% if i.web_port %} 웹 포트 {{ i.web_port }}를 반납합니다.{% endif %}')">
+          {% csrf_token %}<button type="submit" class="lb-btn pw line ld-del-dark" aria-label="{{ i.label }} ({{ i.ip }}) 삭제">삭제</button>
+        </form>
+      </div>
+    </div>
+    {% endwith %}{% empty %}
+    <p class="lb-empty dark">접속 IP가 없습니다. <a href="{% url 'lab_device_ip_new' sel.pk %}">접속 IP 추가</a>를 누르세요.</p>
+    {% endfor %}
+  </div>
+
+  {% if ips %}
+  <div class="lb-path" role="img" aria-label="접속 경로: 내 PC에서 WARP, Installbase 서버를 거쳐 장비로">
+    <div class="hop"><b>내 PC</b><span>Cloudflare WARP</span></div>
+    <div class="line"><span>암호화 터널</span><i></i></div>
+    <div class="hop light"><b>Installbase</b><span>{{ request.get_host }}</span></div>
+    <div class="line"><span>OTP 확인 후 중계</span><i></i></div>
+    <div class="hop accent"><b>{{ sel.name }}</b><span>{{ ips.0.obj.ip }}</span></div>
+  </div>
+  {% endif %}
+</section>
+
+<div class="lb-two lb-hide-embed">
+  <section class="lb-card lb-rise" style="animation-delay: .08s">
+    <h3>접속 기록</h3>
+    {% for l in logs %}
+    <div class="lb-row lb-log">
+      <span class="ld {{ l.result }}" aria-label="{{ l.get_result_display }}"></span>
+      <span class="what lb-one"><b>{{ l.action }}</b> <span>· {{ l.target }}</span></span>
+      <span class="who">{% if l.actor %}{{ l.actor.get_full_name|default:l.actor.username }}{% else %}시스템{% endif %}</span>
+      <span class="at">{{ l.created_at|date:'m-d H:i' }}</span>
+    </div>
+    {% empty %}<p class="lb-empty">아직 기록이 없습니다.</p>{% endfor %}
+  </section>
+  <section class="lb-card lb-rise" style="animation-delay: .14s">
+    <h3>등록 정보</h3>
+    <div class="lb-row"><span class="k">이름</span><span class="v">{{ sel.name }}</span></div>
+    <div class="lb-row"><span class="k">모델</span><span class="v">{{ sel.model|default:'—' }}</span></div>
+    <div class="lb-row"><span class="k">버전</span><span class="v">{{ sel.version|default:'—' }}</span></div>
+    <div class="lb-row"><span class="k">웹 중계 포트</span><span class="v mono">{% for r in ips %}{% if r.obj.web_port %}:{{ r.obj.web_port }} {% endif %}{% empty %}—{% endfor %}</span></div>
+    {% if sel.note %}<div class="lb-row"><span class="k">메모</span><span class="v">{{ sel.note|linebreaksbr }}</span></div>{% endif %}
+  </section>
+</div>
+{% else %}
+<section class="lb-card lb-rise">
+  <h3>등록된 장비가 없습니다</h3>
+  <p class="lb-empty">오른쪽 위 <b>장비 등록</b>을 눌러 사무실 스토리지를 등록하세요. Installbase 장비를 고르면 관리 IP를 함께 가져옵니다.</p>
+</section>
+{% endif %}
+</div>
+{% include 'lab/_otp.html' %}
+</div>
+{% csrf_token %}
+<script src="/media/ui/lab/lab.js?v=15" defer data-otp-url="{% url 'lab_otp_web' %}" data-otp-auto="{{ otp_ip }}" id="lbScript"></script>
+{% endblock %}

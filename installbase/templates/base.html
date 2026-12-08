@@ -1,0 +1,230 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>NetApp IB Manager</title>
+    <script>document.documentElement.classList.add('ib-wait');setTimeout(function(){document.documentElement.classList.remove('ib-wait')},1400);</script>
+    <link rel="icon" type="image/png" href="/media/873186.png">
+    <link rel="shortcut icon" type="image/png" href="/media/873186.png">
+    {# 폰트·아이콘은 외부 CDN 대신 서버에서 직접 내보낸다. 외부망이 느리거나 막힌 PC에서도 화면이 바로 뜬다 #}
+    <link rel="stylesheet" href="/media/ui/fa/css/all.min.css?v=1">
+    <link rel="stylesheet" href="/media/ui/gfonts.css?v=1">
+    <link rel="stylesheet" href="/media/ui/ib.css?v=38">
+    <script src="/media/ui/motion.js?v=8" defer></script>
+    <style>
+        /* 아바타 모달 최상위 표시 - 사이드바보다 앞에 */
+        #avatarModal {
+            z-index: 9999 !important;
+            position: fixed !important;
+        }
+        #avatarModal > div {
+            z-index: 10000 !important;
+            position: relative !important;
+        }
+        
+        /* 직급별 아바타 효과 */
+        .avatar-container {
+            position: relative;
+        }
+        .avatar-glow {
+            position: absolute;
+            inset: -4px;
+            border-radius: 1rem;
+            opacity: 0;
+            transition: opacity 0.3s ease;
+            pointer-events: none;
+        }
+        .avatar-container:hover .avatar-glow {
+            opacity: 1;
+        }
+        .rank-glow-5 {
+            animation: rotate-glow 3s linear infinite;
+        }
+        .rank-glow-6 {
+            animation: pulse-glow 2s ease-in-out infinite;
+        }
+        @keyframes rotate-glow {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+        @keyframes pulse-glow {
+            0%, 100% { opacity: 0.6; transform: scale(1); }
+            50% { opacity: 0.9; transform: scale(1.05); }
+        }
+        .avatar-badge {
+            position: absolute;
+            top: -4px;
+            right: -4px;
+            font-size: 16px;
+            z-index: 10;
+        }
+    </style>
+    <link rel="stylesheet" href="/media/ui/tw.css?v=1">
+    <link rel="stylesheet" href="/media/ui/datepick/flatpickr.min.css?v=1">
+    <link rel="stylesheet" href="/media/ui/datepick/ib-date.css?v=7">
+    <script src="/media/ui/datepick/flatpickr.min.js?v=1" defer></script>
+    <script src="/media/ui/datepick/ko.js?v=1" defer></script>
+    <script src="/media/ui/datepick/ib-date.js?v=6" defer></script>
+</head>
+<body>
+<div class="ib-shell">
+    <aside class="ib-side" id="ibSide">
+        <a class="ib-brand" href="{% url 'dashboard' %}" aria-label="InstallBase 운영 현황">
+            <img class="etech" src="/media/ui/img/brand/etech-w.png" alt="이테크시스템">
+            <span>InstallBase<small>이테크시스템 NetApp 장비 관리</small></span>
+        </a>
+        <nav class="ib-nav" aria-label="주 메뉴">
+            <a href="{% url 'dashboard' %}" {% if request.resolver_match.url_name == 'dashboard' %}aria-current="page"{% endif %}><svg width="17" height="17" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="M2 8h4v6H2zM7 2h3v12H7zM12 5h2v9h-2z"/></svg>운영 현황</a>
+            <a href="{% url 'installbase_list' %}" {% if request.resolver_match.url_name == 'installbase_list' or request.resolver_match.url_name == 'installbase_create' or request.resolver_match.url_name == 'installbase_detail' or request.resolver_match.url_name == 'installbase_update' or request.resolver_match.url_name == 'installbase_deleted_list' or request.resolver_match.url_name == 'active_iq_cluster_view' %}aria-current="page"{% endif %}><svg width="17" height="17" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="M2 3h12v4H2zM2 9h12v4H2z"/></svg>스토리지</a>
+            <a href="{% url 'clusterswitch_list' %}" {% if request.resolver_match.url_name == 'clusterswitch_list' or request.resolver_match.url_name == 'clusterswitch_create' or request.resolver_match.url_name == 'clusterswitch_update' or request.resolver_match.url_name == 'clusterswitch_deleted_list' or request.resolver_match.url_name == 'clusterswitch_connections' %}aria-current="page"{% endif %}><svg width="17" height="17" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="M2 5h12M2 11h12M5 3v4M11 9v4"/></svg>스위치</a>
+            <a href="{% url 'rack_list' %}" {% if request.resolver_match.url_name == 'rack_list' or request.resolver_match.url_name == 'rack_detail' or request.resolver_match.url_name == 'rack_create' or request.resolver_match.url_name == 'rack_edit' %}aria-current="page"{% endif %}><svg width="17" height="17" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="M3 2h10v12H3zM3 6h10M3 10h10"/></svg>Rack 구성도</a>
+            <a href="{% url 'issue_list' %}" {% if request.resolver_match.url_name == 'issue_list' or request.resolver_match.url_name == 'issue_create' or request.resolver_match.url_name == 'issue_update' or request.resolver_match.url_name == 'issue_detail' or request.resolver_match.url_name == 'issue_deleted_list' %}aria-current="page"{% endif %}><svg width="17" height="17" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="M8 2 14.5 13.500h-13zM8 7v3M8 11.500v.5"/></svg><span>이슈</span>{% if nav_issue_count %}<b aria-label="처리 대기 {{ nav_issue_count }}건">{{ nav_issue_count }}</b>{% endif %}</a>
+            <a href="{% url 'rma_list' %}" {% if request.resolver_match.url_name == 'rma_list' or request.resolver_match.url_name == 'rma_create' or request.resolver_match.url_name == 'rma_update' or request.resolver_match.url_name == 'rma_deleted_list' %}aria-current="page"{% endif %}><svg width="17" height="17" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="M2 5l6-3 6 3v6l-6 3-6-3zM2 5l6 3 6-3M8 8v6"/></svg><span>RMA</span>{% if nav_rma_count %}<b aria-label="처리 대기 {{ nav_rma_count }}건">{{ nav_rma_count }}</b>{% endif %}</a>
+            <a href="{% url 'aiq_health' %}" {% if request.resolver_match.url_name == 'aiq_health' %}aria-current="page"{% endif %}><svg width="17" height="17" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="M1.500 8.500h3l1.500-4 3 8 1.500-4h4"/></svg><span>AutoSupport · 위험</span>{% if nav_aiq_alert %}<b aria-label="확인 필요 {{ nav_aiq_alert }}개">{{ nav_aiq_alert }}</b>{% endif %}</a>
+            <a href="{% url 'contract_expiry' %}" {% if request.resolver_match.url_name == 'contract_expiry' %}aria-current="page"{% endif %}><svg width="17" height="17" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><rect x="2" y="3" width="12" height="11" rx="1.5"/><path d="M2 6.500h12M5.500 1.500v3M10.500 1.500v3M8 8.500v2l1.500 1"/></svg><span>계약 만료 예정</span></a>
+            <a href="{% url 'inspection_home' %}" {% if request.resolver_match.url_name|slice:':11' == 'inspection_' %}aria-current="page"{% endif %}><svg width="17" height="17" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="M5.5 2.5h5v2h-5zM4.5 3.5h-1v10h9v-10h-1M5.5 8l1.5 1.5L10.5 6"/></svg>정기점검</a>
+            <a href="{% url 'engineer_home' %}" {% if request.resolver_match.url_name|slice:':9' == 'engineer_' %}aria-current="page"{% endif %}><svg width="17" height="17" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><circle cx="6" cy="5" r="2.5"/><path d="M1.5 13.5c0-2.500 2-4 4.500-4s4.500 1.500 4.500 4M11 3a2.500 2.500 0 0 1 0 4.500M12.500 9.700c1.300.5 2 1.800 2 3.800"/></svg>담당 엔지니어</a>
+            <a href="{% url 'kb_home' %}" {% if request.resolver_match.url_name|slice:':3' == 'kb_' %}aria-current="page"{% endif %}><svg width="17" height="17" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="M3 2.5h8.5a1.5 1.5 0 0 1 1.5 1.5v9.5H4.5A1.5 1.5 0 0 1 3 12V2.5Z"/><path d="M3 12a1.5 1.5 0 0 1 1.5-1.5H13M6 5.5h4"/></svg>Knowledge Base</a>
+            <a href="{% url 'lab_vm' %}" {% if request.resolver_match.url_name|slice:':4' == 'lab_' %}aria-current="page"{% endif %}><svg width="17" height="17" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="M6 2h4M7 2v4.5L3 13a1 1 0 0 0 .9 1.5h8.2A1 1 0 0 0 13 13L9 6.5V2M5 10h6"/></svg>LAB</a>
+            <div class="ib-nav-group">주소</div>
+            <a href="{% url 'idc_location_list' %}" {% if request.resolver_match.url_name == 'idc_location_list' %}aria-current="page"{% endif %}><svg width="17" height="17" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="M8 14s5-4.2 5-8A5 5 0 0 0 3 6c0 3.8 5 8 5 8zM8 7.500a1.5 1.5 0 1 0 0-3 1.5 1.5 0 0 0 0 3z"/></svg>IDC</a>
+            <a href="{% url 'rma_shipping_address_list' %}" {% if request.resolver_match.url_name == 'rma_shipping_address_list' or request.resolver_match.url_name == 'rma_shipping_address_create' or request.resolver_match.url_name == 'rma_shipping_address_update' %}aria-current="page"{% endif %}><svg width="17" height="17" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="M2 4h12v9H2zM2 5l6 4 6-4"/></svg>RMA 배송지</a>
+            {% if user.is_staff or user.is_superuser %}
+            <div class="ib-nav-group">관리</div>
+            <a href="{% url 'hardware_model_rules' %}" {% if request.resolver_match.url_name == 'hardware_model_rules' or request.resolver_match.url_name == 'product_hardware_rule_create' or request.resolver_match.url_name == 'product_hardware_rule_update' or request.resolver_match.url_name == 'switch_hardware_rule_create' or request.resolver_match.url_name == 'switch_hardware_rule_update' or request.resolver_match.url_name == 'shelf_hardware_rule_create' or request.resolver_match.url_name == 'shelf_hardware_rule_update' %}aria-current="page"{% endif %}><svg width="17" height="17" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="M4 4h8v8H4zM6 2v2M10 2v2M6 12v2M10 12v2M2 6h2M2 10h2M12 6h2M12 10h2"/></svg>모델 규칙</a>
+            <a href="{% url 'part_list' %}" {% if request.resolver_match.url_name == 'part_list' or request.resolver_match.url_name == 'part_create' or request.resolver_match.url_name == 'part_update' %}aria-current="page"{% endif %}><svg width="17" height="17" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="M8 1.500l5.500 3v6L8 13.500l-5.500-3v-6zM2.500 4.500 8 7.500l5.500-3M8 7.500v6"/></svg>RMA 파트</a>
+            <a href="{% url 'user_management' %}" {% if request.resolver_match.url_name == 'user_management' or request.resolver_match.url_name == 'managed_user_create' or request.resolver_match.url_name == 'managed_user_edit' %}aria-current="page"{% endif %}><svg width="17" height="17" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="M8 8a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM2.5 14c.5-3 2.7-4 5.5-4s5 1 5.5 4"/></svg>사용자</a>
+            <a href="{% url 'netapp_api_management' %}" {% if request.resolver_match.url_name == 'netapp_api_management' %}aria-current="page"{% endif %}><svg width="17" height="17" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="M10 2a4 4 0 0 0-3.8 5.200L2 11.500V14h2.500l.5-1.500h1.500V11l1.2-1.200A4 4 0 1 0 10 2z"/></svg><span>NetApp API</span>{% if nav_api_days_left is not None %}<b title="NetApp API Credential 만료일" aria-label="{% if nav_api_days_left < 0 %}Credential 만료됨{% else %}Credential 만료까지 {{ nav_api_days_left }}일{% endif %}">{% if nav_api_days_left < 0 %}만료{% elif nav_api_days_left == 0 %}D-DAY{% else %}D-{{ nav_api_days_left }}{% endif %}</b>{% endif %}</a>
+            <a href="{% url 'change_log_list' %}" {% if request.resolver_match.url_name == 'change_log_list' %}aria-current="page"{% endif %}><svg width="17" height="17" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="M3 3h10M3 8h10M3 13h6"/></svg>변경 이력</a>
+            {% endif %}
+        </nav>
+        <div class="ib-powered"><img src="/media/ui/img/brand/netapp-w.png" alt="NetApp"></div>
+        {% if user.is_authenticated %}
+        <div class="ib-me">
+            <button type="button" class="ib-plain" onclick="openAvatarModal()" aria-label="아바타 변경"><img src="/avatar/?seed={% if user_profile.avatar_seed %}{{ user_profile.avatar_seed }}{% else %}{{ user.username }}{% endif %}" alt=""></button>
+            <span><a href="{% url 'profile_settings' %}" style="font-size:13px;font-weight:500;color:inherit">{% if user.last_name or user.first_name %}{{ user.last_name }}{{ user.first_name }}{% else %}{{ user.username }}{% endif %}</a></span>
+            <form method="post" action="{% url 'logout' %}" style="display:inline">{% csrf_token %}<button type="submit">로그아웃</button></form>
+        </div>
+        {% endif %}
+    </aside>
+
+    <!-- 아바타 선택 모달 - 사이드바 밖으로 이동하여 최상위에 표시 -->
+    <div id="avatarModal" class="hidden fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center" style="z-index: 99999 !important; position: fixed !important;" onclick="closeAvatarModal(event)">
+        <div class="bg-white rounded-3xl p-8 max-w-2xl w-full mx-4 shadow-2xl max-h-[90vh] overflow-hidden flex flex-col relative" style="z-index: 100000 !important; position: relative !important;" onclick="event.stopPropagation()">
+            <div class="flex items-center justify-between mb-6">
+                <h3 class="text-xl font-black text-gray-800">아바타 선택</h3>
+                <button onclick="closeAvatarModal()" class="text-gray-400 hover:text-gray-600 transition">
+                    <i class="fa-solid fa-times text-xl"></i>
+                </button>
+            </div>
+            <div class="grid grid-cols-6 gap-3 mb-6 overflow-y-auto flex-1">
+                {% for i in "0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ"|make_list %}
+                    {% with seed=user.username|add:i|add:"avatar" %}
+                    <div class="cursor-pointer group relative" onclick="selectAvatar('{{ seed }}')">
+                        <img loading="lazy" src="/avatar/?seed={{ seed }}" 
+                             alt="Avatar {{ seed }}" 
+                             class="w-full rounded-xl border-2 border-gray-200 group-hover:border-[#0067b1] transition-all shadow-sm">
+                        <div class="absolute inset-0 bg-[#0067b1]/0 group-hover:bg-[#0067b1]/10 rounded-xl transition-all"></div>
+                    </div>
+                    {% endwith %}
+                {% endfor %}
+                {% for i in "0123456789"|make_list %}
+                    {% with seed=user.username|add:"netapp"|add:i %}
+                    <div class="cursor-pointer group relative" onclick="selectAvatar('{{ seed }}')">
+                        <img loading="lazy" src="/avatar/?seed={{ seed }}" 
+                             alt="Avatar {{ seed }}" 
+                             class="w-full rounded-xl border-2 border-gray-200 group-hover:border-[#0067b1] transition-all shadow-sm">
+                        <div class="absolute inset-0 bg-[#0067b1]/0 group-hover:bg-[#0067b1]/10 rounded-xl transition-all"></div>
+                    </div>
+                    {% endwith %}
+                {% endfor %}
+            </div>
+            <div class="flex gap-3 justify-end pt-4 border-t border-gray-100">
+                <button onclick="closeAvatarModal()" class="px-6 py-2.5 bg-gray-100 text-gray-600 rounded-xl font-bold text-sm hover:bg-gray-200 transition">취소</button>
+            </div>
+        </div>
+    </div>
+    
+    <script>
+        function getCookie(name) {
+            let cookieValue = null;
+            if (document.cookie && document.cookie !== '') {
+                const cookies = document.cookie.split(';');
+                for (let i = 0; i < cookies.length; i++) {
+                    const cookie = cookies[i].trim();
+                    if (cookie.substring(0, name.length + 1) === (name + '=')) {
+                        cookieValue = decodeURIComponent(cookie.substring(name.length + 1));
+                        break;
+                    }
+                }
+            }
+            return cookieValue;
+        }
+        
+        function openAvatarModal() {
+            document.getElementById('avatarModal').classList.remove('hidden');
+        }
+        
+        function closeAvatarModal(event) {
+            if (event && event.target !== event.currentTarget && !event.target.closest('.bg-white')) {
+                return;
+            }
+            document.getElementById('avatarModal').classList.add('hidden');
+        }
+        
+        function selectAvatar(seed) {
+            const csrftoken = '{{ csrf_token }}';  // 쿠키 이름(ib_csrftoken)과 무관하게 페이지 토큰을 쓴다
+            fetch('/ajax/update-avatar/', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'X-CSRFToken': csrftoken
+                },
+                body: JSON.stringify({ seed: seed })
+            })
+            .then(response => response.json())
+            .then(data => {
+                if (data.success) {
+                    location.reload();
+                } else {
+                    alert('아바타 업데이트에 실패했습니다: ' + (data.error || '알 수 없는 오류'));
+                }
+            })
+            .catch(error => {
+                console.error('Error:', error);
+                alert('아바타 업데이트 중 오류가 발생했습니다.');
+            });
+        }
+    </script>
+
+    <div class="ib-main">
+        <header class="ib-top">
+            <button type="button" class="ib-menu" aria-label="메뉴 열기" onclick="event.stopPropagation(); document.getElementById('ibSide').classList.toggle('open')"><i class="fa-solid fa-bars"></i></button>
+            <form class="ib-search" action="{% url 'global_search' %}" method="get" role="search"><i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i><input id="ibQ" name="q" placeholder="클러스터, 시리얼, 케이스 번호 검색" aria-label="통합 검색어" value="{% if request.resolver_match.url_name == 'global_search' %}{{ request.GET.q|default:'' }}{% endif %}" autocomplete="off"><kbd>Ctrl K</kbd></form>
+        </header>
+        <main class="ib-scroll">
+            {% if messages %}{% for message in messages %}<div class="ib-msg {% if message.tags == 'error' %}error{% endif %}">{{ message }}</div>{% endfor %}{% endif %}
+            {% block content %}{% endblock %}
+        </main>
+    </div>
+</div>
+<script>document.addEventListener('keydown',function(e){if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='k'){e.preventDefault();var q=document.getElementById('ibQ');q.focus();q.select();}});</script>
+<script>document.addEventListener('click',function(e){if(e.target.closest('a,button,input,select,textarea,label'))return;var row=e.target.closest('tr[data-href]');if(row&&!row.classList.contains('main-row'))window.location.href=row.dataset.href;});</script>
+<style>.ib-field-error{margin:10px 2px 0;padding:9px 12px;border-radius:10px;background:#FDE7E5;color:#B42318;font-size:13px;font-weight:600}</style>
+<script>
+// 숨긴 입력칸(예: 담당 엔지니어 select)이 필수인데 비어 있으면 브라우저가 아무 말 없이 저장을 막는다. 그 칸이 있는 보이는 영역에 이유를 적고 그리로 스크롤한다.
+(function(){var shown=false;document.addEventListener('invalid',function(e){var el=e.target;if(shown||el.offsetParent!==null||el.type==='hidden')return;var box=el.parentElement;while(box&&box.offsetParent===null&&box!==document.body)box=box.parentElement;if(!box)return;shown=true;setTimeout(function(){shown=false;},0);
+var label=(box.querySelector('label')||{}).textContent||'필수 항목';var msg=box.querySelector(':scope > .ib-field-error');if(!msg){msg=document.createElement('p');msg.className='ib-field-error';msg.setAttribute('role','alert');box.appendChild(msg);var clear=function(){if(el.checkValidity()){msg.remove();box.removeEventListener('click',later);}},later=function(){setTimeout(clear,0);};box.addEventListener('click',later);}
+msg.textContent='\''+label.trim().replace(/\s*\*$/,'')+'\' 항목을 선택해야 저장할 수 있습니다.';box.scrollIntoView({behavior:'smooth',block:'center'});},true);})();
+</script>
+<script>
+(() => {  // 좁은 화면에서 열린 메뉴는 바깥을 누르거나 Esc로 닫는다
+    const side = document.getElementById('ibSide');
+    if (!side) return;
+    document.addEventListener('click', (e) => { if (side.classList.contains('open') && !side.contains(e.target)) side.classList.remove('open'); });
+    document.addEventListener('keydown', (e) => { if (e.key === 'Escape') side.classList.remove('open'); });
+})();
+</script>
+</body>
+</html>

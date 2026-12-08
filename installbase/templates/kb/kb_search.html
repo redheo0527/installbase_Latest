@@ -1,0 +1,36 @@
+{% extends 'base.html' %}
+{% block title %}KB 검색{% endblock %}
+{% block content %}
+<link rel="stylesheet" href="/media/ui/kb/kb.css?v=7">
+<div class="st ib-page kb">
+  <div class="st-head st-rise">
+    <h1>Knowledge Base 검색</h1>
+    <p>{% if query %}<b>{{ scope_name }}</b>에서 “{{ query }}” · {{ results|length }}건{% if results|length == 100 %} (최근 수정 100건까지){% endif %}{% else %}찾을 말을 입력하세요{% endif %}</p>
+    <div class="st-tools"><a class="st-btn" href="{% url 'kb_home' %}"><i class="fa-solid fa-book" aria-hidden="true"></i>문서 목록으로</a></div>
+  </div>
+
+  <div class="kb-search-grid">
+    <aside class="st-panel kb-search-side" aria-label="검색 조건">
+      {% include 'kb/_kb_searchbox.html' %}
+      <p class="kb-search-help">띄어 쓴 단어가 <b>모두</b> 들어 있는 문서를 찾습니다. 범위에서 노트북이나 섹션을 고르면 그 안에서만 찾습니다.</p>
+    </aside>
+
+    <section class="st-panel kb-results" aria-label="검색 결과">
+      {% for r in results %}
+      <a class="kb-result" href="{% url 'kb_page' r.page.pk %}" style="--nb:var(--kb-{{ r.page.section.notebook.color }})">
+        <span class="kb-result-path"><i aria-hidden="true"></i>{{ r.page.section.notebook.name }}<span aria-hidden="true">›</span>{{ r.page.section.name }}</span>
+        <span class="kb-result-title">{{ r.page.title|default:"제목 없음" }}</span>
+        {% if r.snippet %}<span class="kb-result-snip">{{ r.snippet.pre }}<mark>{{ r.snippet.hit }}</mark>{{ r.snippet.post }}</span>{% endif %}
+        <span class="kb-result-meta">
+          {% if r.status %}<span class="kb-result-status" data-v="{{ r.page.status }}">{{ r.status }}</span>{% endif %}
+          {% for tag in r.page.tags|slice:":5" %}<span class="kb-result-tag">#{{ tag }}</span>{% endfor %}
+          <span class="kb-result-date">{{ r.page.updated_at|date:"Y.m.d" }} 수정</span>
+        </span>
+      </a>
+      {% empty %}
+      <div class="kb-results-empty">{% if query %}<b>찾는 문서가 없습니다.</b><span>단어를 줄이거나 범위를 ‘전체’로 바꿔 보세요.</span>{% else %}<b>왼쪽에 검색어를 입력하세요.</b><span>제목, 본문, 태그에서 찾습니다.</span>{% endif %}</div>
+      {% endfor %}
+    </section>
+  </div>
+</div>
+{% endblock %}

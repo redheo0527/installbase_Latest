@@ -1,0 +1,647 @@
+{% extends 'base.html' %}
+{% block content %}
+{% include 'installbase/_rack_diagram_style.html' %}
+<div class="rack-page ib-page ib-stack">
+  <section class="ib-phero">
+    <div class="tx">
+      <p class="crumb"><a href="{% url 'rack_list' %}">Rack 구성도</a> / {{ rack.customer.name }} · {{ rack.idc_location.name|default:rack.location }}</p>
+      <h1 id="layoutTitle" >{{ rack_service_name }}</h1>
+      <p id="layoutSummary" >{% for member in racks %}{{ member.space_number|default:member.name }} · {{ member.total_u }}U{% if not forloop.last %} / {% endif %}{% endfor %}</p>
+    </div>
+    <div class="acts"><a href="{% url 'rack_detail' rack.pk %}" class="ib-btn">조회</a><button id="addRack" type="button" class="ib-btn">+ 랙 추가</button><button id="moveService" type="button" class="ib-btn">다른 서비스로 이동</button><button id="saveBtn" type="button" class="ib-btn primary">배치 저장</button></div>
+  </section>
+  <section class="rounded-2xl border {% if health_issues %}border-amber-200 bg-amber-50{% else %}border-emerald-200 bg-emerald-50{% endif %} p-4"><div class="flex items-center justify-between"><h2 class="font-black {% if health_issues %}text-amber-900{% else %}text-emerald-900{% endif %}">현재 Rack 구성 점검</h2><span class="rounded-full bg-white px-3 py-1 text-xs font-black">{{ health_issues|length }}건</span></div>{% if health_issues %}<div class="mt-3 grid gap-2 md:grid-cols-2">{% for issue in health_issues %}<p class="rounded-xl bg-white px-3 py-2 text-xs font-bold {% if issue.level == 'error' %}text-rose-700{% else %}text-amber-700{% endif %}">{{ issue.message }}</p>{% endfor %}</div>{% else %}<p class="mt-1 text-xs font-bold text-emerald-700">현재 저장된 배치에서 문제가 발견되지 않았습니다.</p>{% endif %}</section>
+  <p class="text-sm text-slate-500">랙은 최대 10대까지 구성할 수 있습니다. 랙 추가·삭제와 장비 배치는 ‘배치 저장’을 누르면 함께 반영됩니다.</p>
+  <dialog id="rackDialog" class="rounded-2xl border p-6 shadow-xl" style="width:min(440px,95vw)">
+    <form id="rackForm" class="space-y-4">
+      <h2 class="text-xl font-black">랙 추가</h2>
+      <p class="text-sm text-slate-500">현재 구성도와 같은 고객사·IDC에 추가합니다.</p>
+      <label class="block text-sm font-bold">층수<input id="newRackFloor" required maxlength="50" class="block w-full border rounded-lg p-2 mt-1"></label>
+      <label class="block text-sm font-bold">상면 번호<input id="newRackSpace" required maxlength="100" class="block w-full border rounded-lg p-2 mt-1"></label>
+      <label class="block text-sm font-bold">랙 종류<select id="newRackType" class="block w-full border rounded-lg p-2 mt-1"><option value="server">서버 랙</option><option value="netapp_storage">NetApp 스토리지 랙</option></select></label>
+      <label class="block text-sm font-bold">높이 (U)<input id="newRackHeight" type="number" required min="1" max="100" step="1" value="42" class="block w-full border rounded-lg p-2 mt-1"></label>
+      <div class="flex justify-end gap-2"><button id="cancelRack" type="button" class="border rounded-lg px-4 py-2">취소</button><button type="submit" class="bg-blue-700 text-white rounded-lg px-4 py-2 font-bold">추가</button></div>
+    </form>
+  </dialog>
+  <dialog id="moveServiceDialog" class="rounded-2xl border p-6 shadow-xl" style="width:min(460px,95vw)">
+    <form id="moveServiceForm" method="post" class="space-y-4">{% csrf_token %}
+      <h2 class="text-xl font-black">다른 서비스로 이동</h2>
+      <p class="text-sm text-slate-500">같은 고객사·IDC의 다른 서비스로 랙과 랙 안의 장비 배치를 옮깁니다. 저장하지 않은 배치 변경은 옮겨지지 않으니 먼저 ‘배치 저장’을 누르세요.</p>
+      <label class="block text-sm font-bold">옮길 랙<select id="moveServiceRack" required class="block w-full border rounded-lg p-2 mt-1">{% for member in racks %}<option value="{% url 'rack_move_service' member.pk %}">{{ member.space_number|default:member.name }} · {{ member.total_u }}U</option>{% endfor %}</select></label>
+      <label class="block text-sm font-bold">옮겨 갈 서비스<select id="moveServiceTarget" name="target" required class="block w-full border rounded-lg p-2 mt-1">{% for target in move_targets %}<option value="{{ target.id }}">{{ target.service_name }} ({{ target.racks }})</option>{% endfor %}<option value="new">+ 새 서비스 만들기</option></select></label>
+      <label id="moveServiceNameRow" class="block text-sm font-bold" hidden>새 서비스명<input id="moveServiceName" name="service_name" maxlength="200" class="block w-full border rounded-lg p-2 mt-1"></label>
+      <div class="flex justify-end gap-2"><button id="cancelMoveService" type="button" class="border rounded-lg px-4 py-2">취소</button><button type="submit" class="bg-blue-700 text-white rounded-lg px-4 py-2 font-bold">이동</button></div>
+    </form>
+  </dialog>
+  <div id="notice" class="hidden rounded-xl p-3 text-sm" role="status" aria-live="polite"></div>
+
+  <section class="bg-white rounded-2xl border p-5 shadow-sm space-y-4">
+    <div><h2 class="font-black text-xl">장비 추가</h2><p class="mt-1 text-sm text-slate-500">장비와 대상 랙을 선택하세요. 장비 모델의 Unit 높이로 빈 공간에 추가됩니다.</p></div>
+    <div class="rounded-xl border border-blue-100 bg-blue-50/50 p-3">
+      <label for="storagePicker" class="block text-sm font-bold text-blue-900 mb-2">스토리지</label>
+      <div class="flex flex-wrap gap-2 items-end">
+        <select id="storagePicker" class="min-w-0 flex-1 basis-64 border rounded-lg p-2 bg-white" aria-label="추가할 스토리지"><option value="">스토리지 선택</option></select>
+        <label class="text-xs font-bold text-slate-600 {% if not is_multi_rack %}hidden{% endif %}">대상 랙<select id="storageRack" class="block mt-1 border rounded-lg bg-white p-2 text-sm">{% for member in racks %}<option value="{{ member.pk }}" {% if member.pk == rack.pk %}selected{% endif %}>{{ member.space_number|default:member.name }}</option>{% endfor %}</select></label>
+        <button id="addStorage" type="button" class="bg-blue-700 text-white rounded-lg px-4 py-2 font-bold">스토리지 추가</button>
+      </div>
+    </div>
+    <div class="rounded-xl border border-violet-100 bg-violet-50/50 p-3">
+      <label for="switchPicker" class="block text-sm font-bold text-violet-900 mb-2">스위치</label>
+      <div class="flex flex-wrap gap-2 items-end">
+        <select id="switchPicker" class="min-w-0 flex-1 basis-64 border rounded-lg p-2 bg-white" aria-label="추가할 스위치"><option value="">스위치 선택</option></select>
+        <label class="text-xs font-bold text-slate-600 {% if not is_multi_rack %}hidden{% endif %}">대상 랙<select id="switchRack" class="block mt-1 border rounded-lg bg-white p-2 text-sm">{% for member in racks %}<option value="{{ member.pk }}" {% if member.pk == rack.pk %}selected{% endif %}>{{ member.space_number|default:member.name }}</option>{% endfor %}</select></label>
+        <button id="addSwitch" type="button" class="bg-violet-700 text-white rounded-lg px-4 py-2 font-bold">스위치 추가</button>
+      </div>
+    </div>
+    <div id="shelf-picker-panel" class="hidden rounded-xl border border-emerald-100 bg-emerald-50/50 p-3">
+      <label for="shelfPicker" class="block text-sm font-bold text-emerald-900 mb-2">배치한 Controller의 Shelf</label>
+      <div class="flex flex-wrap gap-2 items-end">
+        <select id="shelfPicker" class="min-w-0 flex-1 basis-64 rounded-lg border bg-white p-2" aria-label="추가할 Shelf"><option value="">Shelf 선택</option></select>
+        <label class="text-xs font-bold text-slate-600 {% if not is_multi_rack %}hidden{% endif %}">대상 랙<select id="shelfRack" class="block mt-1 border rounded-lg bg-white p-2 text-sm">{% for member in racks %}<option value="{{ member.pk }}" {% if member.pk == rack.pk %}selected{% endif %}>{{ member.space_number|default:member.name }}</option>{% endfor %}</select></label>
+        <button id="addShelf" type="button" class="rounded-lg bg-emerald-700 px-4 py-2 font-bold text-white">Shelf 추가</button>
+      </div>
+    </div>
+    <div class="flex flex-wrap items-end gap-2 border-t pt-4">
+      <label class="text-sm font-bold text-slate-700 {% if not is_multi_rack %}hidden{% endif %}">Blank 대상 랙<select id="blankRack" class="block mt-1 border rounded-lg bg-white p-2 text-sm">{% for member in racks %}<option value="{{ member.pk }}" {% if member.pk == rack.pk %}selected{% endif %}>{{ member.space_number|default:member.name }}</option>{% endfor %}</select></label>
+      <label class="text-sm font-bold text-slate-700">Blank 높이 (U)<input id="blankHeight" type="number" min="1" max="100" step="1" value="1" class="block mt-1 w-28 rounded-lg border p-2"></label>
+      <button type="button" id="addBlank" class="border border-slate-300 text-slate-700 font-bold rounded-lg px-4 py-2">+ Blank</button>
+    </div>
+  </section>
+
+  <section class="bg-white rounded-2xl border p-5 shadow-sm">
+    <div class="rack-section-heading"><h2 class="font-black text-xl">Rack 전면</h2><button id="saveAllRackImage" type="button" class="rack-save-all" {% if not is_multi_rack %}hidden{% endif %}>전체 랙 사진 저장</button></div>
+    <p class="mt-1 mb-4 text-sm text-slate-500">장비를 드래그해 U 위치 또는 랙을 옮기세요. 랙을 클릭하면 장비 정보가 펼쳐지고 다시 클릭하면 접힙니다.</p>
+    <p id="rackImageStatus" class="rack-image-status" role="status" aria-live="polite"></p>
+    <div id="rackClusterLegend" class="rack-cluster-legend" role="list" aria-label="클러스터별 장비 테두리 색상" hidden></div>
+    <div id="rackPanels" class="racks-strip">
+      {% include 'installbase/_rack_panels.html' %}
+    </div>
+  </section>
+
+  <section class="bg-white rounded-2xl border p-5 shadow-sm">
+    <h2 class="font-black text-xl">표 기반 배치</h2>
+    <p class="mt-1 mb-3 text-sm text-slate-500">추가한 장비와 위치를 확인하거나 삭제할 수 있습니다. 위치는 구성도에서 드래그하고, Blank 메모는 아래에서 입력하세요.</p>
+    <div class="overflow-x-auto"><table class="rack-table w-full"><thead><tr><th>랙</th><th>장비 / 모델</th><th>위치</th><th>Unit</th><th></th></tr></thead><tbody id="placementRows"></tbody></table></div>
+  </section>
+</div>
+{{ racks_json|json_script:"rack-metadata" }}
+{{ rack_json|json_script:"initial-placements" }}
+{{ items_json|json_script:"all-rack-items" }}
+{% include 'installbase/_rack_diagram_script.html' %}
+<script>
+(() => {
+  const racks = JSON.parse(document.getElementById('rack-metadata').textContent);
+  let placements = JSON.parse(document.getElementById('initial-placements').textContent);
+  const allItems = JSON.parse(document.getElementById('all-rack-items').textContent);
+  const rows = document.getElementById('placementRows');
+  const notice = document.getElementById('notice');
+  const saveButton = document.getElementById('saveBtn');
+  const grids = new Map(racks.map(rack => {
+    const grid = document.getElementById('rack-grid-' + rack.id);
+    return [Number(rack.id), {rack, grid, labels: grid.querySelector('.rack-labels'), slots: grid.querySelector('.rack-slots')}];
+  }));
+  let topologyEdited = false;
+  let newRackId = 0;
+  let tempId = 0;
+  let selectedId = null;
+  const persistedRackTop = new Map(racks.map(rack => [Number(rack.id), Math.max(0, ...placements.filter(item => Number(item.rack_id) === Number(rack.id)).map(item => Number(item.start_u) + Number(item.height_u) - 1))]));
+  // 스위치는 #1/#2, 노드별로 놓는 컨트롤러(AFX)는 노드 번호까지 봐야 같은 장비인지 알 수 있다
+  const unitOf = item => item.item_type === 'switch' ? ':' + item.switch_member : item.item_type === 'asset' && item.node ? ':n' + item.node : '';
+  const itemKey = item => item.item_type + ':' + (item.item_id ?? item.id) + unitOf(item);
+  const choiceValue = item => String(item.id) + unitOf(item);
+  const itemFor = placement => allItems.find(item => itemKey(item) === itemKey(placement)) || placement;
+  const isPlaced = item => placements.some(other => {
+    if (other.item_type !== item.item_type || Number(other.item_id) !== Number(item.id)) return false;
+    if (item.item_type === 'asset') return !other.node || !item.node || other.node === item.node;
+    if (item.item_type !== 'switch') return true;
+    return other.switch_member === item.switch_member || ['pair', 'legacy'].includes(other.switch_member) || ['pair', 'legacy'].includes(item.switch_member);
+  });
+  const rackFor = id => racks.find(rack => Number(rack.id) === Number(id));
+  const msg = (text, ok = false) => {
+    notice.textContent = text;
+    notice.className = 'rounded-xl p-3 text-sm ' + (ok ? 'bg-emerald-50 text-emerald-800' : 'bg-rose-50 text-rose-800');
+  };
+
+  function canPlace(rackId, startU, heightU, ignoreId = null) {
+    const rack = rackFor(rackId);
+    if (!rack || !Number.isInteger(startU) || !Number.isInteger(heightU) || startU < 1 || heightU < 1 || startU + heightU - 1 > rack.total_u) return false;
+    return placements.every(existing => Number(existing.rack_id) !== Number(rackId) || String(existing.id) === String(ignoreId)
+      || startU + heightU <= Number(existing.start_u) || Number(existing.start_u) + Number(existing.height_u) <= startU);
+  }
+  function firstAvailable(rackId, heightU) {
+    const rack = rackFor(rackId);
+    if (!rack) return null;
+    for (let start = 1; start + heightU - 1 <= rack.total_u; start++) if (canPlace(rackId, start, heightU)) return start;
+    return null;
+  }
+  function refreshPickers() {
+    const controllers = new Set(placements.filter(item => item.item_type === 'asset').map(item => Number(item.item_id)));
+    for (const [type, id, label] of [['asset', 'storagePicker', '스토리지 선택'], ['switch', 'switchPicker', '스위치 선택'], ['shelf', 'shelfPicker', 'Shelf 선택']]) {
+      const picker = document.getElementById(id), selected = picker.value;
+      picker.replaceChildren(new Option(label, ''));
+      allItems.filter(item => item.item_type === type && !isPlaced(item)
+        && (type !== 'shelf' || controllers.has(Number(item.controller_id)))).forEach(item => {
+        const shelfContext = type === 'shelf'
+          ? [item.controller_label, item.connected_nodes ? `연결 노드 ${item.connected_nodes}` : '연결 노드 미입력'].filter(Boolean).join(' · ') + ' · '
+          : '';
+        const controllerContext = type === 'asset' && item.cluster && item.cluster !== item.label
+          ? `${item.cluster} · `
+          : '';
+        picker.add(new Option(`${controllerContext}${shelfContext}${item.label} · ${item.model}${type === 'switch' && item.serial ? ' · ' + item.serial : ''}`, choiceValue(item)));
+      });
+      if ([...picker.options].some(option => option.value === selected)) picker.value = selected;
+    }
+    document.getElementById('shelf-picker-panel').classList.toggle('hidden', document.getElementById('shelfPicker').options.length <= 1);
+  }
+  function clearTargets() {
+    document.querySelectorAll('.drop-target, .drop-target-invalid').forEach(slot => slot.classList.remove('drop-target', 'drop-target-invalid'));
+  }
+  function dropTarget(event, placement) {
+    const slot = document.elementFromPoint(event.clientX, event.clientY)?.closest('.rack-slot');
+    if (!slot) return null;
+    const rackId = Number(slot.closest('.rack-grid').dataset.rackId);
+    const rack = rackFor(rackId), height = Number(placement.height_u);
+    const start = Math.max(1, Math.min(rack.total_u - height + 1, Number(slot.dataset.u) - height + 1));
+    return {rackId, start, valid: canPlace(rackId, start, height, placement.id)};
+  }
+  function attachDrag(element, placement) {
+    element.addEventListener('pointerdown', event => {
+      if (event.button !== 0 || !event.isPrimary) return;
+      event.preventDefault();
+      const pointerId = event.pointerId, noteClick = placement.item_type === 'blank';
+      element.setPointerCapture(pointerId);
+      selectedId = placement.id;
+      element.classList.add('is-selected');
+      let moved = false;
+      const move = current => {
+        if (current.pointerId !== pointerId) return;
+        moved = moved || Math.hypot(current.clientX - event.clientX, current.clientY - event.clientY) > 4;
+        clearTargets();
+        const target = moved ? dropTarget(current, placement) : null;
+        if (target) {
+          const slots = grids.get(target.rackId).slots;
+          for (let u = target.start; u < target.start + Number(placement.height_u); u++) {
+            const slot = slots.querySelector(`[data-u="${u}"]`);
+            if (slot) slot.classList.add(target.valid ? 'drop-target' : 'drop-target-invalid');
+          }
+        }
+      };
+      const finish = (current, commit) => {
+        if (current.pointerId !== pointerId) return;
+        element.removeEventListener('pointermove', move);
+        element.removeEventListener('pointerup', up);
+        element.removeEventListener('pointercancel', cancel);
+        const target = commit && moved ? dropTarget(current, placement) : null;
+        if (target?.valid) { placement.rack_id = target.rackId; placement.start_u = target.start; }
+        else if (target) msg('선택한 랙에 장비를 놓을 수 없습니다. 빈 U 위치를 선택하세요.');
+        if (element.hasPointerCapture(pointerId)) element.releasePointerCapture(pointerId);
+        clearTargets();
+        renderAll();
+        // Blank는 끌지 않고 클릭하면 그림 위에서 바로 메모를 고친다
+        if (commit && !moved && noteClick) editBlankNote(placement);
+      };
+      const up = current => finish(current, true), cancel = current => finish(current, false);
+      element.addEventListener('pointermove', move);
+      element.addEventListener('pointerup', up);
+      element.addEventListener('pointercancel', cancel);
+    });
+    element.addEventListener('keydown', event => {
+      if (event.key === 'ArrowUp' || event.key === 'ArrowDown') {
+        event.preventDefault();
+        const start = Number(placement.start_u) + (event.key === 'ArrowUp' ? 1 : -1);
+        if (canPlace(placement.rack_id, start, Number(placement.height_u), placement.id)) placement.start_u = start;
+        selectedId = placement.id;
+        renderAll();
+      }
+    });
+  }
+  function syncRackPanels() {
+    const panelHost = document.getElementById('rackPanels');
+    for (const [id, entry] of grids) {
+      if (!rackFor(id)) { entry.grid.closest('.rack-column').remove(); grids.delete(id); }
+    }
+    racks.forEach((rack, index) => {
+      if (!grids.has(Number(rack.id))) {
+        const column = createRackColumn(rack, true), grid = column.querySelector('.rack-grid');
+        const labels = grid.querySelector('.rack-labels'), slots = grid.querySelector('.rack-slots');
+        grids.set(Number(rack.id), {rack, grid, labels, slots});
+      }
+      const column = grids.get(Number(rack.id)).grid.closest('.rack-column');
+      panelHost.appendChild(column);
+      const numberLabel = column.querySelector('.rack-space-label');
+      if (numberLabel) numberLabel.textContent = rack.space_number;
+      const serviceLabel = column.querySelector('.rack-service-label');
+      if (serviceLabel) serviceLabel.textContent = rack.service_name;
+      const heightLabel = column.querySelector('.rack-height-label');
+      if (heightLabel) heightLabel.textContent = rack.total_u + 'U';
+      const previous = column.querySelector('.move-rack-left'), next = column.querySelector('.move-rack-right');
+      if (previous) previous.disabled = index === 0;
+      if (next) next.disabled = index === racks.length - 1;
+    });
+  }
+  function refreshRackTargets() {
+    for (const id of ['storageRack', 'switchRack', 'shelfRack', 'blankRack']) {
+      const select = document.getElementById(id), selected = select.value;
+      select.replaceChildren(...racks.map(rack => new Option(rack.space_number, rack.id)));
+      if ([...select.options].some(option => option.value === selected)) select.value = selected;
+      select.closest('label').classList.toggle('hidden', racks.length <= 1);
+    }
+    for (const id of ['addStorage', 'addSwitch', 'addShelf', 'addBlank']) document.getElementById(id).disabled = !racks.length;
+    document.getElementById('addRack').disabled = racks.length >= 10 || saveButton.disabled;
+    document.getElementById('layoutTitle').textContent = racks.length ? racks[0].service_name : 'Rack 구성도 삭제 예정';
+    document.getElementById('layoutSummary').textContent = racks.map(rack => rack.space_number + ' · ' + rack.total_u + 'U').join(' / ');
+  }
+  // 다른 서비스로 이동: 저장된 랙만 서버에서 바로 옮긴다(배치 저장과 별개)
+  const moveDialog = document.getElementById('moveServiceDialog'), moveForm = document.getElementById('moveServiceForm');
+  const moveTarget = document.getElementById('moveServiceTarget'), moveNameRow = document.getElementById('moveServiceNameRow'), moveName = document.getElementById('moveServiceName');
+  const syncMoveTarget = () => { const isNew = moveTarget.value === 'new'; moveNameRow.hidden = !isNew; moveName.required = isNew; };
+  moveTarget.addEventListener('change', syncMoveTarget); syncMoveTarget();
+  document.getElementById('moveService').addEventListener('click', () => moveDialog.showModal());
+  document.getElementById('cancelMoveService').addEventListener('click', () => moveDialog.close());
+  moveForm.addEventListener('submit', event => {
+    const rackSelect = document.getElementById('moveServiceRack');
+    if (topologyEdited && !window.confirm('저장하지 않은 랙 추가·삭제·순서 변경이 있습니다. 저장하지 않고 이 랙을 옮길까요?')) { event.preventDefault(); return; }
+    moveForm.action = rackSelect.value;
+  });
+  const rackDialog = document.getElementById('rackDialog');
+  document.getElementById('addRack').addEventListener('click', () => {
+    if (racks.length >= 10 || saveButton.disabled) return;
+    const source = racks[0];
+    document.getElementById('newRackFloor').value = source?.floor || '';
+    document.getElementById('newRackType').value = source?.rack_type_code || 'netapp_storage';
+    document.getElementById('newRackHeight').value = source?.total_u || 42;
+    document.getElementById('newRackSpace').value = '';
+    rackDialog.showModal();
+  });
+  document.getElementById('cancelRack').addEventListener('click', () => rackDialog.close());
+  document.getElementById('rackForm').addEventListener('submit', event => {
+    event.preventDefault();
+    if (racks.length >= 10 || saveButton.disabled) return;
+    const floor = document.getElementById('newRackFloor').value.trim(), space = document.getElementById('newRackSpace').value.trim();
+    const kind = document.getElementById('newRackType').value, height = Number(document.getElementById('newRackHeight').value);
+    if (!floor || !space || !Number.isInteger(height) || height < 1 || height > 100) return;
+    if (racks.some(rack => rack.floor === floor && rack.space_number === space && rack.rack_type_code === kind)) {
+      document.getElementById('newRackSpace').setCustomValidity('같은 층수·상면 번호·종류의 Rack이 이미 있습니다.');
+      document.getElementById('newRackSpace').reportValidity(); return;
+    }
+    racks.push({id: --newRackId, service_name: racks[0]?.service_name || '서비스 미지정', floor, space_number: space, rack_type_code: kind, rack_type: document.getElementById('newRackType').selectedOptions[0].textContent, total_u: height});
+    topologyEdited = true; rackDialog.close(); renderAll(); msg('랙을 추가했습니다. 배치 저장을 눌러 반영하세요.', true);
+  });
+  document.getElementById('rackForm').addEventListener('input', () => document.getElementById('newRackSpace').setCustomValidity(''));
+
+  let rackNumberSave = Promise.resolve();
+  let rackHeightSave = Promise.resolve();
+  let rackServiceSave = Promise.resolve();
+  const rackNumberUrl = rackId => '{% url "rack_update_number" 999999 %}'.replace('999999', encodeURIComponent(rackId));
+  const rackHeightUrl = rackId => '{% url "rack_update_height" 999999 %}'.replace('999999', encodeURIComponent(rackId));
+  const rackServiceUrl = rackId => '{% url "rack_update_service" 999999 %}'.replace('999999', encodeURIComponent(rackId));
+
+  async function readJsonResponse(response, fallbackMessage) {
+    try {
+      return await response.json();
+    } catch (error) {
+      return {ok: false, error: `${fallbackMessage} (HTTP ${response.status})`};
+    }
+  }
+
+  async function persistRackService(rackId, serviceName, original) {
+    const response = await fetch(rackServiceUrl(rackId), {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json', 'X-CSRFToken': '{{ csrf_token }}'},
+      body: JSON.stringify({service_name: serviceName}),
+    });
+    const data = await readJsonResponse(response, '서비스명 저장 중 서버 오류가 발생했습니다.');
+    if (!response.ok || !data.ok) {
+      racks.forEach(rack => { rack.service_name = original; });
+      renderAll();
+      msg(data.error || '서비스명 수정에 실패했습니다.');
+      throw new Error(data.error || '서비스명 수정에 실패했습니다.');
+    }
+    racks.forEach(rack => { rack.service_name = data.service_name; });
+    renderAll();
+    msg('서비스명을 수정했습니다.', true);
+  }
+
+  async function persistRackNumber(rack, original) {
+    const response = await fetch(rackNumberUrl(rack.id), {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json', 'X-CSRFToken': '{{ csrf_token }}'},
+      body: JSON.stringify({space_number: rack.space_number}),
+    });
+    const data = await readJsonResponse(response, '랙 번호 저장 중 서버 오류가 발생했습니다.');
+    if (!response.ok || !data.ok) {
+      rack.space_number = original;
+      renderAll();
+      msg(data.error || '랙 번호 수정에 실패했습니다.');
+      throw new Error(data.error || '랙 번호 수정에 실패했습니다.');
+    }
+    rack.space_number = data.space_number;
+    renderAll();
+    msg('랙 번호를 수정했습니다.', true);
+  }
+
+  async function persistRackHeight(rack, totalU, original) {
+    const response = await fetch(rackHeightUrl(rack.id), {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json', 'X-CSRFToken': '{{ csrf_token }}'},
+      body: JSON.stringify({total_u: totalU}),
+    });
+    const data = await readJsonResponse(response, '랙 높이 저장 중 서버 오류가 발생했습니다.');
+    if (!response.ok || !data.ok) {
+      rack.total_u = original;
+      renderAll();
+      msg(data.error || '랙 높이 수정에 실패했습니다.');
+      throw new Error(data.error || '랙 높이 수정에 실패했습니다.');
+    }
+    rack.total_u = data.total_u;
+    renderAll();
+    msg(`랙 높이를 ${data.total_u}U로 수정했습니다.`, true);
+  }
+
+  function finishRackServiceEdit(input, cancel = false) {
+    if (!input) return true;
+    const original = input.dataset.original || '';
+    const value = cancel ? original : input.value.trim();
+    if (!value || value.length > 200) {
+      msg('서비스명을 1~200자로 입력하세요.'); input.focus(); return false;
+    }
+    input.remove();
+    document.querySelectorAll('.rack-service-label').forEach(label => { label.textContent = value; label.hidden = false; });
+    racks.forEach(rack => { rack.service_name = value; });
+    if (!cancel && value !== original) {
+      const persistedRack = racks.find(rack => Number(rack.id) > 0);
+      if (persistedRack) rackServiceSave = rackServiceSave.catch(() => {}).then(() => persistRackService(persistedRack.id, value, original));
+    }
+    renderAll();
+    return true;
+  }
+
+  function beginRackServiceEdit(button) {
+    const currentNumber = document.querySelector('.rack-space-input');
+    if (currentNumber && !finishRackNumberEdit(currentNumber)) return;
+    const currentHeight = document.querySelector('.rack-height-input');
+    if (currentHeight && !finishRackHeightEdit(currentHeight)) return;
+    const current = document.querySelector('.rack-service-input');
+    if (current && !finishRackServiceEdit(current)) return;
+    const rack = rackFor(Number(button.dataset.rackId));
+    const label = button.parentElement.querySelector('.rack-service-label');
+    if (!rack || !label) return;
+    label.hidden = true;
+    const input = document.createElement('input'); input.type = 'text'; input.maxLength = 200;
+    input.className = 'rack-service-input'; input.value = rack.service_name; input.dataset.original = rack.service_name;
+    label.after(input); input.focus(); input.select();
+    input.addEventListener('blur', () => finishRackServiceEdit(input));
+    input.addEventListener('keydown', event => {
+      if (event.key === 'Enter') { event.preventDefault(); input.blur(); }
+      if (event.key === 'Escape') { event.preventDefault(); finishRackServiceEdit(input, true); }
+    });
+  }
+
+  function finishRackNumberEdit(input, cancel = false) {
+    if (!input) return true;
+    const rackId = Number(input.dataset.rackId), rack = rackFor(rackId);
+    const label = input.parentElement.querySelector('.rack-space-label');
+    const original = input.dataset.original || rack?.space_number || '';
+    const value = cancel ? original : input.value.trim();
+    if (!rack || !value || value.length > 100) {
+      msg('랙 번호를 1~100자로 입력하세요.'); input.focus(); return false;
+    }
+    if (!cancel && racks.some(other => Number(other.id) !== rackId && other.floor === rack.floor
+      && other.rack_type_code === rack.rack_type_code && other.space_number === value)) {
+      msg('같은 층과 종류에 동일한 랙 번호가 이미 있습니다.'); input.focus(); return false;
+    }
+    rack.space_number = value;
+    input.remove();
+    if (label) { label.textContent = value; label.hidden = false; }
+    if (!cancel && value !== original) {
+      topologyEdited = true;
+      if (rackId > 0) {
+        rackNumberSave = rackNumberSave.catch(() => {}).then(() => persistRackNumber(rack, original));
+      } else {
+        msg('새 랙 번호를 변경했습니다. 배치 저장을 눌러 반영하세요.', true);
+      }
+    }
+    renderAll();
+    return true;
+  }
+
+  function beginRackNumberEdit(button) {
+    const currentService = document.querySelector('.rack-service-input');
+    if (currentService && !finishRackServiceEdit(currentService)) return;
+    const currentHeight = document.querySelector('.rack-height-input');
+    if (currentHeight && !finishRackHeightEdit(currentHeight)) return;
+    const current = document.querySelector('.rack-space-input');
+    if (current && !finishRackNumberEdit(current)) return;
+    const rack = rackFor(Number(button.dataset.rackId));
+    const label = button.parentElement.querySelector('.rack-space-label');
+    if (!rack || !label) return;
+    label.hidden = true;
+    const input = document.createElement('input'); input.type = 'text'; input.maxLength = 100;
+    input.className = 'rack-space-input'; input.value = rack.space_number; input.dataset.original = rack.space_number; input.dataset.rackId = rack.id;
+    label.after(input); input.focus(); input.select();
+    input.addEventListener('blur', () => finishRackNumberEdit(input));
+    input.addEventListener('keydown', event => {
+      if (event.key === 'Enter') { event.preventDefault(); input.blur(); }
+      if (event.key === 'Escape') { event.preventDefault(); finishRackNumberEdit(input, true); }
+    });
+  }
+
+  function finishRackHeightEdit(input, cancel = false) {
+    if (!input) return true;
+    const rackId = Number(input.dataset.rackId), rack = rackFor(rackId);
+    const label = input.parentElement.querySelector('.rack-height-label');
+    const original = Number(input.dataset.original || rack?.total_u || 0);
+    const value = cancel ? original : Number(input.value);
+    const highestU = Math.max(0, ...placements.filter(item => Number(item.rack_id) === rackId)
+      .map(item => Number(item.start_u) + Number(item.height_u) - 1));
+    if (!rack || !Number.isInteger(value) || value < 1 || value > 100) {
+      msg('랙 높이를 1~100U의 정수로 입력하세요.'); input.focus(); return false;
+    }
+    if (!cancel && highestU > value) {
+      msg(`U${highestU}까지 배치된 장비가 있습니다. 랙 높이를 줄이려면 장비를 먼저 옮기세요.`); input.focus(); return false;
+    }
+    rack.total_u = value;
+    input.remove();
+    if (label) { label.textContent = value + 'U'; label.hidden = false; }
+    if (!cancel && value !== original) {
+      topologyEdited = true;
+      const persistedTop = persistedRackTop.get(rackId) || 0;
+      if (rackId > 0 && value >= persistedTop) {
+        rackHeightSave = rackHeightSave.catch(() => {}).then(() => persistRackHeight(rack, value, original));
+      } else {
+        msg('랙 높이를 변경했습니다. 배치 저장을 누르면 장비 이동과 함께 반영됩니다.', true);
+      }
+    }
+    renderAll();
+    return true;
+  }
+
+  function beginRackHeightEdit(button) {
+    const currentService = document.querySelector('.rack-service-input');
+    if (currentService && !finishRackServiceEdit(currentService)) return;
+    const currentNumber = document.querySelector('.rack-space-input');
+    if (currentNumber && !finishRackNumberEdit(currentNumber)) return;
+    const current = document.querySelector('.rack-height-input');
+    if (current && !finishRackHeightEdit(current)) return;
+    const rack = rackFor(Number(button.dataset.rackId));
+    const label = button.parentElement.querySelector('.rack-height-label');
+    if (!rack || !label) return;
+    label.hidden = true;
+    const input = document.createElement('input'); input.type = 'number'; input.min = '1'; input.max = '100'; input.step = '1';
+    input.className = 'rack-height-input'; input.value = rack.total_u; input.dataset.original = rack.total_u; input.dataset.rackId = rack.id;
+    label.after(input); input.focus(); input.select();
+    input.addEventListener('blur', () => finishRackHeightEdit(input));
+    input.addEventListener('keydown', event => {
+      if (event.key === 'Enter') { event.preventDefault(); input.blur(); }
+      if (event.key === 'Escape') { event.preventDefault(); finishRackHeightEdit(input, true); }
+    });
+  }
+
+  document.getElementById('rackPanels').addEventListener('click', event => {
+    const editService = event.target.closest('.edit-rack-service');
+    if (editService && !saveButton.disabled) { beginRackServiceEdit(editService); return; }
+    const editNumber = event.target.closest('.edit-rack-number');
+    if (editNumber && !saveButton.disabled) { beginRackNumberEdit(editNumber); return; }
+    const editHeight = event.target.closest('.edit-rack-height');
+    if (editHeight && !saveButton.disabled) { beginRackHeightEdit(editHeight); return; }
+    const move = event.target.closest('.move-rack');
+    if (move && !saveButton.disabled) {
+      const rackId = Number(move.dataset.rackId), from = racks.findIndex(rack => Number(rack.id) === rackId);
+      const to = from + Number(move.dataset.direction);
+      if (from >= 0 && to >= 0 && to < racks.length) {
+        const [moved] = racks.splice(from, 1); racks.splice(to, 0, moved);
+        topologyEdited = true; renderAll(); msg('랙 순서를 변경했습니다. 배치 저장을 눌러 반영하세요.', true);
+      }
+      return;
+    }
+    const button = event.target.closest('.remove-rack');
+    if (!button || saveButton.disabled) return;
+    const rackId = Number(button.dataset.rackId), removed = placements.filter(item => Number(item.rack_id) === rackId);
+    // 다른 랙에 같은 컨트롤러의 다른 노드가 남아 있으면 Shelf를 그대로 둘 수 있다
+    const kept = new Set(placements.filter(item => Number(item.rack_id) !== rackId && item.item_type === 'asset').map(item => Number(item.item_id)));
+    const controllerIds = new Set(removed.filter(item => item.item_type === 'asset' && !kept.has(Number(item.item_id))).map(item => Number(item.item_id)));
+    if (placements.some(item => Number(item.rack_id) !== rackId && item.item_type === 'shelf' && controllerIds.has(Number(item.controller_id)))) return msg('다른 랙에 이 Controller의 Shelf가 남아 있습니다. Shelf를 먼저 제거하거나 Controller를 다른 랙으로 옮기세요.');
+    const prompt = racks.length === 1 ? '마지막 랙입니다. 배치 저장 시 구성도가 삭제됩니다. 장비 등록 정보는 유지됩니다. 랙을 삭제할까요?' : '이 랙과 랙 안의 장비 배치를 삭제할까요? 장비 등록 정보는 유지되며 배치 저장 시 반영됩니다.';
+    if (!window.confirm(prompt)) return;
+    placements = placements.filter(item => Number(item.rack_id) !== rackId);
+    racks.splice(racks.findIndex(rack => Number(rack.id) === rackId), 1);
+    topologyEdited = true; renderAll(); msg('랙 삭제를 예약했습니다. 배치 저장을 눌러 반영하세요.', true);
+  });
+  function renderRacks() {
+    syncRackPanels();
+    renderRackDevices(grids, placements, {itemFor, selectedId, onDevice: attachDrag});
+  }
+  function renderRows() {
+    rows.replaceChildren();
+    placements.forEach(placement => {
+      const item = itemFor(placement), row = document.createElement('tr');
+      row.classList.toggle('is-selected', String(placement.id) === String(selectedId));
+      const cell = text => {const td = document.createElement('td'); td.textContent = text; row.appendChild(td); return td;};
+      cell(rackFor(placement.rack_id).space_number);
+      const name = cell(item.label || 'Blank');
+      if (placement.item_type === 'blank') {
+        const note = document.createElement('input'); note.type = 'text'; note.className = 'blank-note'; note.maxLength = 200;
+        note.placeholder = 'Blank'; note.setAttribute('aria-label', 'Blank');
+        note.value = placement.note === 'Blank' ? '' : (placement.note || '');
+        note.addEventListener('input', () => {placement.note = note.value; renderRacks();}); name.appendChild(note);
+      } else {
+        const model = document.createElement('div'); model.className = 'mt-1 text-xs text-slate-500';
+        model.textContent = placement.item_type === 'shelf'
+          ? [item.model, item.connected_nodes ? `연결 노드 ${item.connected_nodes}` : '연결 노드 미입력'].filter(Boolean).join(' · ')
+          : [placement.item_type === 'asset' && item.cluster ? `클러스터 ${item.cluster}` : '', item.model, item.serial, item.twin_units ? '트윈레일 · 2대 / 1U' : ''].filter(Boolean).join(' · ');
+        name.appendChild(model);
+        if (placement.legacy) {
+          const convert = document.createElement('button'); convert.type = 'button'; convert.className = 'legacy-switch-convert mt-2 text-xs font-bold text-blue-700'; convert.textContent = '#1 / #2 개별 배치로 전환';
+          convert.addEventListener('click', () => {
+            placements = placements.filter(other => other !== placement);
+            renderAll();
+            msg('기존 세트 배치를 해제했습니다. 스위치 #1과 #2를 각각 선택해 실제 랙 위치를 지정한 뒤 저장하세요.');
+          });
+          name.appendChild(convert);
+        }
+      }
+      const end = Number(placement.start_u) + Number(placement.height_u) - 1;
+      cell(`U${placement.start_u}${end === Number(placement.start_u) ? '' : '–U' + end}`);
+      cell(placement.height_u + 'U');
+      const remove = document.createElement('button'); remove.type = 'button'; remove.className = 'font-bold text-rose-600'; remove.textContent = '삭제';
+      remove.addEventListener('click', () => {
+        if (placement.item_type === 'asset' && !placements.some(other => other !== placement && other.item_type === 'asset' && Number(other.item_id) === Number(placement.item_id))
+            && placements.some(other => other.item_type === 'shelf' && Number(other.controller_id) === Number(placement.item_id))) {
+          msg('이 Controller의 Shelf를 구성도에서 먼저 제거하세요.'); return;
+        }
+        placements = placements.filter(other => other !== placement);
+        renderAll();
+      });
+      cell('').appendChild(remove); rows.appendChild(row);
+    });
+    if (!placements.length) {const row = document.createElement('tr'), cell = document.createElement('td'); cell.colSpan = 5; cell.className = 'p-6 text-center text-slate-500'; cell.textContent = '추가된 장비가 없습니다.'; row.appendChild(cell); rows.appendChild(row);}
+  }
+  function renderAll() { renderRacks(); renderRows(); refreshPickers(); refreshRackTargets(); }
+  // 다른 곳을 누르거나 Enter면 반영, Esc면 취소. 서버 저장은 다른 변경과 같이 '배치 저장'으로 한다
+  function editBlankNote(placement) {
+    const label = document.querySelector(`.rack-device[data-placement-id="${CSS.escape(String(placement.id))}"] .device-fallback`);
+    if (!label) return;
+    const input = document.createElement('input');
+    input.type = 'text'; input.className = 'blank-inline-input'; input.maxLength = 200; input.placeholder = 'Blank';
+    input.setAttribute('aria-label', 'Blank 메모');
+    input.value = placement.note === 'Blank' ? '' : (placement.note || '');
+    let done = false;
+    const finish = save => { if (done) return; done = true; if (save) placement.note = input.value.trim(); renderAll(); };
+    input.addEventListener('pointerdown', event => event.stopPropagation());  // 입력칸 클릭이 끌기로 번지지 않게
+    input.addEventListener('keydown', event => {
+      event.stopPropagation();  // 화살표 키가 장비 이동으로 번지지 않게
+      if (event.key === 'Enter') { event.preventDefault(); finish(true); }
+      else if (event.key === 'Escape') { event.preventDefault(); finish(false); }
+    });
+    input.addEventListener('blur', () => finish(true));
+    label.replaceWith(input); input.focus(); input.select();
+  }
+  function addItem(type, pickerId, rackId) {
+    const picker = document.getElementById(pickerId), item = allItems.find(item => item.item_type === type && choiceValue(item) === picker.value);
+    if (!item) return msg('추가할 장비를 선택하세요.');
+    if (isPlaced(item)) return msg('이미 배치된 장비입니다.');
+    if (type === 'shelf' && !placements.some(other => other.item_type === 'asset' && Number(other.item_id) === Number(item.controller_id))) return msg('해당 Controller를 구성도에 먼저 배치하세요.');
+    const height = Number(item.unit_height) || 1, start = firstAvailable(rackId, height);
+    if (start === null) return msg('선택한 랙에 장비를 수용할 연속된 빈 공간이 없습니다.');
+    placements.push({...item, id: 'new-' + (++tempId), rack_id: rackId, item_id: Number(item.id), start_u: start, height_u: height});
+    picker.value = ''; renderAll();
+  }
+  for (const [button, type, picker, target] of [['addStorage', 'asset', 'storagePicker', 'storageRack'], ['addSwitch', 'switch', 'switchPicker', 'switchRack'], ['addShelf', 'shelf', 'shelfPicker', 'shelfRack']]) {
+    document.getElementById(button).addEventListener('click', () => addItem(type, picker, Number(document.getElementById(target).value)));
+  }
+  document.getElementById('addBlank').addEventListener('click', () => {
+    const rackId = Number(document.getElementById('blankRack').value), height = Number(document.getElementById('blankHeight').value);
+    if (!Number.isInteger(height) || height < 1 || height > 100) return msg('Blank 높이는 1~100U의 정수로 입력하세요.');
+    const start = firstAvailable(rackId, height);
+    if (start === null) return msg('선택한 랙에 Blank를 놓을 빈 공간이 없습니다.');
+    const id = ++tempId;
+    placements.push({id: 'blank-new-' + id, item_type: 'blank', item_id: -id, rack_id: rackId, label: 'Blank', start_u: start, height_u: height, note: ''});
+    renderAll();
+  });
+  saveButton.addEventListener('click', async () => {
+    const activeRackService = document.querySelector('.rack-service-input');
+    if (activeRackService && !finishRackServiceEdit(activeRackService)) return;
+    const activeRackNumber = document.querySelector('.rack-space-input');
+    if (activeRackNumber && !finishRackNumberEdit(activeRackNumber)) return;
+    const activeRackHeight = document.querySelector('.rack-height-input');
+    if (activeRackHeight && !finishRackHeightEdit(activeRackHeight)) return;
+    placements.forEach(item => {
+      if (item.item_type === 'blank') item.note = (item.note || '').trim() || 'Blank';
+    });
+    if (placements.some(item => !canPlace(item.rack_id, Number(item.start_u), Number(item.height_u), item.id))) return msg('랙 범위 또는 장비 위치가 겹치는지 확인하세요.');
+    const payload = {edit_racks: topologyEdited, racks: racks.map(rack => ({rack_id: rack.id, floor: rack.floor, space_number: rack.space_number, rack_type: rack.rack_type_code, total_u: rack.total_u, placements: placements.filter(item => Number(item.rack_id) === Number(rack.id)).map(item => ({item_type: item.item_type, item_id: item.item_id, switch_member: item.switch_member || '', asset_node: item.node || '', start_u: item.start_u, height_u: item.height_u, note: item.note || ''}))}))};
+    saveButton.disabled = true;
+    try {
+      await Promise.all([rackNumberSave, rackHeightSave, rackServiceSave]);
+      const response = await fetch('{% url "rack_save_placements" rack.pk %}', {method: 'POST', headers: {'Content-Type': 'application/json', 'X-CSRFToken': '{{ csrf_token }}'}, body: JSON.stringify(payload)});
+      const data = await readJsonResponse(response, '랙 배치 저장 중 서버 오류가 발생했습니다.');
+      if (!response.ok || !data.ok) throw new Error(data.error || '저장에 실패했습니다.');
+      msg(data.message, true);
+      window.location.assign(data.redirect_url);
+    } catch (error) {msg(error.message || '저장 요청에 실패했습니다.');}
+    finally {saveButton.disabled = false;}
+  });
+  renderAll();
+})();
+</script>
+{% endblock %}

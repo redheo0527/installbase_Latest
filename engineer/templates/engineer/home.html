@@ -1,0 +1,519 @@
+{% extends 'base.html' %}
+{% block title %}담당 엔지니어{% endblock %}
+{% block content %}
+<style>
+    .en-flt { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: 4px 18px 10px; }
+    .en-flt input[type=search] { flex: 1 1 220px; }
+    .en-flt input[type=search], .en-flt select, .en-abar select { height: 38px; padding: 0 10px; border: 1px solid var(--ib-line-2); border-radius: 10px; background: var(--ib-panel); font-size: 14px; color: var(--ib-text); }
+    .en-meta { display: flex; align-items: center; gap: 12px; padding: 0 18px 8px; font-size: 13px; color: var(--ib-muted); }
+    .en-meta label { display: inline-flex; align-items: center; gap: 6px; margin-left: auto; cursor: pointer; }
+    .en-wrap { overflow-x: auto; }
+    .en-table { min-width: 820px; }
+    .en-table td { height: 52px; }
+    .en-table .ck { width: 44px; text-align: center; }
+    .en-table .ck input, .en-meta input { all: revert; width: 18px; height: 18px; margin: 0; accent-color: var(--ib-blue); cursor: pointer; vertical-align: middle; }
+    .en-table .ck input::before, .en-meta input::before { content: none; }  /* 전역 토글 스위치 손잡이 끄기 */
+    .en-abar[hidden], .en-abar [hidden] { display: none !important; }
+    .en-table .n { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+    .en-table tr.on td { background: var(--ib-panel-3); }
+    .en-table tr.del td { opacity: .55; }
+    .en-cn b { display: block; font-weight: 600; overflow-wrap: anywhere; }
+    .en-cn small { display: block; font-size: 12.5px; color: var(--ib-muted); }
+    .en-tag { display: inline-flex; align-items: center; height: 24px; margin: 2px 4px 2px 0; padding: 0 9px; border-radius: 12px; font-size: 13px; white-space: nowrap; }
+    .en-tag.p { background: var(--ib-blue); color: #fff; font-weight: 600; }
+    .en-tag.s { background: var(--ib-panel-3); color: var(--ib-text); }
+    .en-tag.none { background: #fbefdc; color: var(--ib-amber); }
+    .en-tag.gone { background: #fbe7e6; color: var(--ib-red); text-decoration: line-through; }
+    .en-tag.add { box-shadow: 0 0 0 2px var(--ib-green); }
+    .en-dash { color: var(--ib-faint); }
+    .en-abar { position: sticky; bottom: 12px; z-index: 5; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 12px; padding: 12px 16px; border: 1px solid var(--ib-line-2); border-radius: 14px; background: var(--ib-panel); box-shadow: 0 10px 30px rgba(10, 42, 86, .18); }
+    .en-abar .cnt { font-weight: 700; margin-right: 4px; }
+    .en-abar .sp { flex: 1; }
+    .en-abar .arr { color: var(--ib-muted); }
+    .en-dlg { width: min(860px, calc(100vw - 24px)); max-height: calc(100dvh - 32px); padding: 0; border: 1px solid var(--ib-line); border-radius: 16px; background: var(--ib-panel); color: var(--ib-text); box-shadow: 0 24px 60px rgba(10, 30, 60, .3); }
+    .en-dlg[open] { display: flex; flex-direction: column; }
+    .en-dlg::backdrop { background: rgba(10, 25, 50, .45); }
+    .en-dlg header { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 16px 20px 0; }
+    .en-dlg h2 { font-size: 18px; font-weight: 700; }
+    .en-dlg .desc { padding: 4px 20px 0; font-size: 14px; color: var(--ib-muted); }
+    .en-dlg .body { flex: 1; overflow: auto; padding: 0 20px; }
+    .en-dlg footer { display: flex; justify-content: flex-end; gap: 8px; padding: 12px 20px 16px; border-top: 1px solid var(--ib-line); }
+    .en-x { width: 36px; height: 36px; border-radius: 8px; font-size: 20px; color: var(--ib-muted); }
+    .en-sum { display: flex; flex-wrap: wrap; gap: 10px; padding: 12px 20px; }
+    .en-sum div { padding: 8px 14px; border-radius: 10px; background: var(--ib-panel-2); font-size: 14px; }
+    .en-sum b { margin-right: 4px; font-size: 20px; }
+    .en-sum .warn { background: #fbefdc; color: var(--ib-amber); }
+    .en-chip { display: inline-block; padding: 1px 9px; border-radius: 10px; font-size: 12px; font-weight: 700; white-space: nowrap; }
+    .en-chip.ok { background: #e3f3ea; color: var(--ib-green); } .en-chip.warn { background: #fbefdc; color: var(--ib-amber); } .en-chip.mute { background: var(--ib-panel-2); color: var(--ib-muted); } .en-chip.bad { background: #fbe7e6; color: var(--ib-red); }
+    .en-prev { position: fixed; right: 24px; bottom: 24px; z-index: 30; box-shadow: 0 10px 30px rgba(10, 42, 86, .25); }
+    .en-prev[hidden] { display: none !important; }
+    .en-toast { position: fixed; left: 50%; bottom: 96px; z-index: 40; max-width: 90vw; padding: 10px 16px; border-radius: 10px; background: var(--ib-text); color: #fff; font-size: 14px; opacity: 0; transform: translate(-50%, 12px); transition: opacity .2s, transform .2s; pointer-events: none; }
+    .en-toast.show { opacity: 1; transform: translate(-50%, 0); }
+    .en-er + .en-er { border-top: 1px solid var(--ib-line); }
+    .en-eh { display: grid; grid-template-columns: minmax(130px, 180px) minmax(120px, 1fr) auto; gap: 18px; align-items: center; width: 100%; padding: 12px 18px; text-align: left; }
+    .en-eh:hover { background: var(--ib-panel-2); }
+    .en-eh .nm b { display: block; font-weight: 600; }
+    .en-eh .nm small { font-size: 12.5px; color: var(--ib-muted); }
+    .en-bar { display: flex; height: 20px; border-radius: 5px; overflow: hidden; background: var(--ib-panel-2); }
+    .en-bar span { display: block; height: 100%; }
+    .en-bar .p { background: var(--ib-blue); } .en-bar .s { background: #9cc0ee; }
+    .en-st { display: flex; gap: 18px; font-size: 12.5px; color: var(--ib-muted); }
+    .en-st span { min-width: 54px; text-align: right; }
+    .en-st b { display: block; font-size: 16px; color: var(--ib-text); font-variant-numeric: tabular-nums; }
+    .en-ed { padding: 0 18px 14px; }
+    .en-ed .ib-table td { height: 40px; }
+    .en-lg { display: flex; align-items: center; gap: 12px; font-size: 13px; color: var(--ib-muted); }
+    .en-lg span, .en-lg select { white-space: nowrap; }
+    .en-shead { flex-wrap: wrap; gap: 10px; }
+    .en-lg i { display: inline-block; width: 12px; height: 12px; margin-right: 5px; border-radius: 3px; vertical-align: -1px; }
+    .en-lg select { height: 34px; padding: 0 8px; border: 1px solid var(--ib-line-2); border-radius: 10px; background: var(--ib-panel); color: var(--ib-text); }
+    @media (max-width: 720px) { .en-eh { grid-template-columns: 1fr; gap: 8px; } .en-st { justify-content: flex-start; } }
+    .ib-tab .en-chip { margin-left: 6px; vertical-align: 1px; }
+    .en-kp2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .en-foot { display: flex; flex-wrap: wrap; gap: 8px; padding: 12px 18px 16px; }
+    .en-hs { padding: 12px 18px; border-top: 1px solid var(--ib-line); }
+    .en-hs .hd { display: flex; align-items: center; gap: 12px; }
+    .en-hs .hd > div { flex: 1; min-width: 0; }
+    .en-hs .hd b { display: block; font-weight: 600; overflow-wrap: anywhere; }
+    .en-hs .hd small { font-size: 12.5px; color: var(--ib-muted); }
+    .en-hs details { margin-top: 6px; }
+    .en-hs summary { cursor: pointer; font-size: 13px; color: var(--ib-blue); }
+    .en-hs .ib-table td { height: 44px; }
+    .en-mt td { height: 52px; }
+    .en-rk { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0; }
+    .en-rk .en-tag button { margin-left: 6px; font-size: 15px; line-height: 1; color: var(--ib-muted); }
+    .en-rkadd { display: flex; gap: 8px; }
+    .en-rkadd input { flex: 1; height: 38px; padding: 0 10px; border: 1px solid var(--ib-line-2); border-radius: 10px; background: var(--ib-panel); color: var(--ib-text); }
+    .en-incl { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 6px 14px; margin-top: 8px; }
+    .en-incl label { display: flex; align-items: center; gap: 8px; font-size: 14px; cursor: pointer; }
+    .en-incl input { all: revert; width: 18px; height: 18px; margin: 0; accent-color: var(--ib-blue); }
+    .en-incl input::before { content: none; }
+    .en-incl small { color: var(--ib-muted); }
+    .en-dlg h3 { margin-top: 14px; font-size: 14px; font-weight: 700; }
+    @media (max-width: 720px) { .en-hero { flex-wrap: wrap; } }
+    @media (prefers-reduced-motion: reduce) { .en-toast { transition: none; } }
+</style>
+<div class="ib-page">
+    <section class="ib-phero en-hero">
+        <div class="tx"><h1>담당 엔지니어</h1><p>스토리지 클러스터 단위로 주담당 1명, 부담당 여러 명을 정합니다</p></div>
+        <div class="acts"><button type="button" class="ib-btn" id="rulesBtn">엔지니어 기준</button><button type="button" class="ib-btn" id="xls">엑셀 export</button></div>
+    </section>
+    <div class="ib-tabs" role="tablist">
+        <button type="button" class="ib-tab" role="tab" data-t="sum" aria-selected="true">현황</button>
+        <button type="button" class="ib-tab" role="tab" data-t="asg" aria-selected="false">장비 배정</button>
+        <button type="button" class="ib-tab" role="tab" data-t="un" aria-selected="false">미지정 장비<span class="en-chip warn" id="unN" hidden></span></button>
+        <button type="button" class="ib-tab" role="tab" data-t="me" aria-selected="false">내 담당</button>
+        <button type="button" class="ib-tab" role="tab" data-t="log" aria-selected="false">변경 이력</button>
+    </div>
+
+    <section id="v-un" hidden>
+        <div class="ib-kpis en-kp2" id="unkp"></div>
+        <section class="ib-card">
+            <div class="ib-card-head"><div><h2>미지정 장비</h2><p class="ib-note" style="margin:2px 0 0">주담당이 없거나 퇴사자·비활성 계정만 주담당인 장비입니다. "배정하기"를 누르면 장비 배정 탭에서 주담당 지정으로 이어집니다.</p></div></div>
+            <div class="en-wrap"><table class="ib-table en-table en-mt"><thead><tr><th>클러스터</th><th>고객사 · 사이트</th><th class="n">노드</th><th>상태</th><th>현재 담당</th><th></th></tr></thead><tbody id="unrows"></tbody></table></div>
+            <div class="en-foot"><button type="button" class="ib-btn primary" id="goNop">주담당 없음 전체 배정하기</button><button type="button" class="ib-btn" id="goNone">담당 없음만 배정하기</button></div>
+        </section>
+    </section>
+
+    <section id="v-me" hidden>
+        <div class="ib-kpis" id="mekp"></div>
+        <section class="ib-card"><div class="ib-card-head"><h2>고객사별</h2></div><div class="en-wrap" id="mecu"></div></section>
+        <section class="ib-card" style="margin-top:16px"><div class="ib-card-head"><h2>담당 장비</h2></div>
+            <div class="en-wrap"><table class="ib-table en-table en-mt"><thead><tr><th>클러스터</th><th>고객사 · 사이트</th><th class="n">노드</th><th>내 역할</th><th>함께 담당</th></tr></thead><tbody id="merows"></tbody></table></div></section>
+    </section>
+
+    <section class="ib-card" id="v-log" hidden>
+        <div class="ib-card-head"><div><h2>변경 이력</h2><p class="ib-note" style="margin:2px 0 0">일괄 작업 단위로 남습니다(최근 100개). 되돌리기는 그 뒤에 다시 바뀌지 않은 장비만 원래대로 돌립니다.</p></div></div>
+        <div id="logs"><div class="ib-empty">불러오는 중…</div></div>
+    </section>
+
+    <section id="v-sum">
+        <div class="ib-kpis" id="kp"></div>
+        <section class="ib-card">
+            <div class="ib-card-head en-shead"><div><h2>엔지니어별 담당</h2><p class="ib-note" style="margin:2px 0 0">노드 수 기준, 삭제한 장비 제외 · 이름을 누르면 고객사별 내역</p></div>
+                <div class="en-lg"><span><i style="background:var(--ib-blue)"></i>주담당</span><span><i style="background:#9cc0ee"></i>부담당</span>
+                    <select id="sortBy" aria-label="정렬"><option value="all">전체 노드순</option><option value="p">주담당 노드순</option><option value="name">이름순</option></select></div></div>
+            <div id="elist"><div class="ib-empty">불러오는 중…</div></div>
+        </section>
+    </section>
+
+    <section class="ib-card" id="v-asg" hidden>
+        <div class="ib-card-head"><h2>장비 배정</h2></div>
+        <p class="ib-note" style="margin:0 18px 10px">장비를 골라 담당을 추가·제거·교체합니다. 이미 담당이면 건너뛰고, 적용 전에 결과를 미리 봅니다.</p>
+        <div class="en-flt">
+            <input type="search" id="q" placeholder="클러스터명, IP, 시리얼, 사이트" aria-label="검색">
+            <select id="fCu" aria-label="고객사"></select>
+            <select id="fEn" aria-label="엔지니어"></select>
+            <select id="fRo" aria-label="역할"><option value="">역할 전체</option><option value="p">주담당</option><option value="s">부담당</option></select>
+            <select id="fSt" aria-label="상태"><option value="">상태 전체</option><option value="nop">주담당 없음</option><option value="none">담당 없음</option></select>
+            <button type="button" class="ib-btn" id="fClr">필터 지우기</button>
+        </div>
+        <div class="en-meta"><span id="rc">불러오는 중…</span><label><input type="checkbox" id="showDel"> 삭제한 장비 보기</label></div>
+        <div class="en-wrap"><table class="ib-table en-table">
+            <thead><tr><th class="ck"><input type="checkbox" id="all" aria-label="현재 목록 전체 선택"></th><th>클러스터</th><th>고객사 · 사이트</th><th class="n">노드</th><th>주담당</th><th>부담당</th></tr></thead>
+            <tbody id="rows"></tbody>
+        </table></div>
+    </section>
+
+    <div class="en-abar" id="abar" hidden>
+        <span class="cnt" id="selN"></span>
+        <select id="op" aria-label="작업"><option value="add">부담당 추가</option><option value="primary">주담당 지정</option><option value="remove">담당 빼기</option><option value="replace">담당 교체 A → B</option></select>
+        <select id="eA" aria-label="엔지니어 A"></select><span class="arr" id="arr">→</span><select id="eB" aria-label="넘겨받을 엔지니어 B"></select>
+        <select id="oldP" aria-label="기존 주담당 처리"><option value="sub">기존 주담당은 부담당으로</option><option value="remove">기존 주담당은 빼기</option></select>
+        <span class="sp"></span>
+        <button type="button" class="ib-btn" id="unsel">선택 해제</button>
+        <button type="button" class="ib-btn primary" id="pv">미리보기</button>
+    </div>
+</div>
+
+<dialog class="en-dlg" id="dlg" aria-labelledby="dlgT">
+    <header><h2 id="dlgT">적용 전 미리보기</h2><button type="button" class="en-x" id="dlgX" aria-label="닫기">×</button></header>
+    <p class="desc" id="dlgDesc"></p>
+    <div class="en-sum" id="dlgSum"></div>
+    <div class="body"><table class="ib-table"><thead><tr><th>클러스터</th><th>변경 전</th><th>변경 후</th><th>결과</th></tr></thead><tbody id="dlgRows"></tbody></table></div>
+    <footer><button type="button" class="ib-btn" id="dlgC">취소</button><button type="button" class="ib-btn primary" id="dlgOk">적용</button></footer>
+</dialog>
+<dialog class="en-dlg" id="rdlg" aria-labelledby="rdlgT">
+    <header><h2 id="rdlgT">엔지니어 기준</h2><button type="button" class="en-x" id="rX" aria-label="닫기">×</button></header>
+    <div class="body" style="padding-bottom:14px">
+        <h3>제외 직급</h3>
+        <p class="ib-note" style="margin:2px 0 0">이 직급인 사람은 엔지니어 수·새 배정 대상에서 빠집니다. 이미 맡은 담당은 그대로 남습니다.</p>
+        <div class="en-rk" id="ranks"></div>
+        <div class="en-rkadd"><input id="rankIn" list="rankList" maxlength="50" placeholder="직급 이름" aria-label="추가할 직급"><datalist id="rankList"></datalist><button type="button" class="ib-btn" id="rankAdd">추가</button></div>
+        <h3>제외 직급이지만 엔지니어로 포함</h3>
+        <div class="en-incl" id="incl"></div>
+    </div>
+    <footer><button type="button" class="ib-btn" id="rC">취소</button><button type="button" class="ib-btn primary" id="rOk">저장</button></footer>
+</dialog>
+<button type="button" class="ib-btn primary en-prev" id="prevSel" hidden>이전 선택 장비</button>
+<div class="en-toast" id="toast" role="status" aria-live="polite"></div>
+
+<script>
+{
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
+const CSRF = '{{ csrf_token }}';
+const URLS = {board: '{% url "engineer_api_board" %}', summary: '{% url "engineer_api_summary" %}', history: '{% url "engineer_api_history" %}', rule: '{% url "engineer_api_rule" %}', xls: '{% url "engineer_export" %}', undo: '{% url "engineer_api_undo" 0 %}', plan: '{% url "engineer_api_plan" %}', apply: '{% url "engineer_api_apply" %}'};
+const toast = t => { const e = $('toast'); e.textContent = t; e.classList.add('show'); clearTimeout(toast.t); toast.t = setTimeout(() => e.classList.remove('show'), 3200); };
+
+const ME = {{ me }};
+let C = [], P = new Map(), SEL = new Set(), LAST = [], PEND = null, S = [], XR = [], TAB = 'sum', OPEN = null;
+let F = {q: '', cu: '', en: '', ro: '', st: '', del: false};
+const gone = u => !!u && (u.resigned || u.inactive);
+const label = id => { const u = P.get(id); return u ? u.name + (u.resigned ? ' (퇴사)' : u.inactive ? ' (비활성)' : '') : `#${id}`; };
+const tag = (id, cls) => `<span class="en-tag ${cls}${gone(P.get(id)) ? ' gone' : ''}">${esc(label(id))}</span>`;
+const status = c => {
+    const any = [c.p, ...c.s].some(x => x != null && !gone(P.get(x)));
+    return !any ? 'none' : (c.p == null || gone(P.get(c.p))) ? 'nop' : 'ok';
+};
+const nodes = list => list.reduce((a, c) => a + c.nodes, 0);
+
+async function post(url, body) {
+    const r = await fetch(url, {method: 'POST', headers: {'Content-Type': 'application/json', 'X-CSRFToken': CSRF}, body: JSON.stringify(body)});
+    let d = {};
+    try { d = await r.json(); } catch (e) {}
+    if (!r.ok || !d.ok) throw new Error(d.error || `서버 오류(${r.status})`);
+    return d;
+}
+
+async function load() {
+    const r = await fetch(URLS.board, {headers: {'Accept': 'application/json'}});
+    if (!r.ok) { $('rc').textContent = '목록을 불러오지 못했습니다. 새로 고쳐 주세요.'; return; }
+    const [d, s] = await Promise.all([r.json(), fetch(URLS.summary).then(x => x.ok ? x.json() : {engineers: []})]);
+    C = d.clusters; P = new Map(d.people.map(u => [u.id, u])); XR = d.excluded_ranks; S = s.engineers;
+}
+
+/* ---------- 탭 ---------- */
+function go(t) {
+    TAB = t;
+    document.querySelectorAll('.ib-tab[data-t]').forEach(b => b.setAttribute('aria-selected', b.dataset.t === t));
+    ['sum', 'asg', 'un', 'me', 'log'].forEach(x => { $('v-' + x).hidden = x !== t; });
+    renderUnCount(); renderBar();
+    if (t === 'sum') renderSum();
+    else if (t === 'asg') { renderFilters(); render(); }
+    else if (t === 'un') renderUn();
+    else if (t === 'me') renderMe();
+    else { renderBar(); loadLog(); }
+}
+document.querySelectorAll('.ib-tab[data-t]').forEach(b => b.addEventListener('click', () => go(b.dataset.t)));
+
+/* ---------- 현황 ---------- */
+function renderSum() {
+    const L = C.filter(c => !c.del), un = L.filter(c => status(c) !== 'ok');
+    const goneL = L.filter(c => [c.p, ...c.s].some(x => x != null && gone(P.get(x))));
+    const goneNames = [...new Set(goneL.flatMap(c => [c.p, ...c.s]).filter(x => x != null && gone(P.get(x))))].map(x => P.get(x).name);
+    const engN = [...P.values()].filter(u => u.can).length;
+    const kpi = (cls, lb, val, note) => `<div class="ib-kpi ${cls}"><div class="lb">${lb}</div><div class="val">${val}</div><div class="note">${note}</div></div>`;
+    $('kp').innerHTML = kpi('', '엔지니어', engN, '제외 직급 ' + esc(XR.join('·') || '없음'))
+        + kpi('', '관리 클러스터', L.length, '노드 ' + nodes(L))
+        + kpi(un.length ? 'warn' : '', '주담당 없는 클러스터', un.length, '담당 없음 ' + L.filter(c => status(c) === 'none').length)
+        + kpi(goneL.length ? 'bad' : '', '퇴사자 담당 남은 클러스터', goneL.length, esc(goneNames.join(', ') || '없음'));
+    const byId = new Map(S.map(e => [e.id, e]));
+    const ids = new Set([...[...P.values()].filter(u => u.can).map(u => u.id), ...byId.keys()]);
+    const rows = [...ids].map(id => ({u: P.get(id) || {id, name: `#${id}`, rank: ''}, ...(byId.get(id) || {pn: 0, sn: 0, pc: 0, sc: 0, cu: []})}));
+    const sb = $('sortBy').value;
+    rows.sort((a, b) => sb === 'name' ? a.u.name.localeCompare(b.u.name, 'ko') : sb === 'p' ? b.pn - a.pn || a.u.name.localeCompare(b.u.name, 'ko')
+        : (b.pn + b.sn) - (a.pn + a.sn) || a.u.name.localeCompare(b.u.name, 'ko'));
+    const mx = Math.max(1, ...rows.map(r => r.pn + r.sn));
+    $('elist').innerHTML = rows.length ? rows.map(r => `<div class="en-er"><button type="button" class="en-eh" data-e="${r.u.id}" aria-expanded="${OPEN === r.u.id}">
+        <span class="nm"><b>${esc(r.u.name)}${gone(r.u) ? ` <span class="en-chip bad">${r.u.resigned ? '퇴사' : '비활성'}</span>` : ''}</b><small>${esc(r.u.rank || '')}</small></span>
+        <span class="en-bar" title="주 ${r.pn} / 부 ${r.sn} 노드"><span class="p" style="width:${r.pn / mx * 100}%"></span><span class="s" style="width:${r.sn / mx * 100}%"></span></span>
+        <span class="en-st"><span><b>${r.pn}<small style="font-size:12px;color:var(--ib-muted)">/${r.sn}</small></b>노드 주/부</span><span><b>${r.pc + r.sc}</b>클러스터</span><span><b>${r.cu.length}</b>고객사</span></span></button>
+        ${OPEN === r.u.id ? detail(r) : ''}</div>`).join('') : '<div class="ib-empty">엔지니어가 없습니다.</div>';
+}
+function detail(r) {
+    const body = r.cu.length ? r.cu.map(c => `<tr><td>${esc(c.name)}</td><td class="num">${c.pc + c.sc}</td><td class="num">${c.pn}</td><td class="num">${c.sn}</td></tr>`).join('')
+        : '<tr><td colspan="4"><div class="ib-empty">담당 장비가 없습니다.</div></td></tr>';
+    return `<div class="en-ed"><table class="ib-table"><thead><tr><th>고객사</th><th class="num">클러스터</th><th class="num">주담당 노드</th><th class="num">부담당 노드</th></tr></thead><tbody>${body}</tbody></table>
+        <button type="button" class="ib-btn" style="margin-top:10px" data-go="${r.u.id}">이 엔지니어 장비 배정 화면에서 보기</button></div>`;
+}
+$('elist').addEventListener('click', e => {
+    const g = e.target.closest('[data-go]');
+    if (g) { F = {q: '', cu: '', en: +g.dataset.go, ro: '', st: '', del: false}; SEL.clear(); go('asg'); window.scrollTo(0, 0); return; }
+    const b = e.target.closest('.en-eh');
+    if (!b) return;
+    OPEN = OPEN === +b.dataset.e ? null : +b.dataset.e;
+    renderSum();
+});
+$('sortBy').addEventListener('change', renderSum);
+
+/* ---------- 미지정 장비 ---------- */
+const unassigned = () => C.filter(c => !c.del && status(c) !== 'ok');
+const people = c => [c.p != null && tag(c.p, 'p'), ...c.s.map(x => tag(x, 's'))].filter(Boolean).join('') || '<span class="en-dash">-</span>';
+function renderUnCount() { const n = unassigned().length; $('unN').hidden = !n; $('unN').textContent = n; }
+function renderUn() {
+    const nop = unassigned(), none = nop.filter(c => status(c) === 'none');
+    $('unkp').innerHTML = `<div class="ib-kpi ${nop.length ? 'warn' : ''}"><div class="lb">주담당 없음 (퇴사자 주담당 포함)</div><div class="val">${nop.length}</div><div class="note">노드 ${nodes(nop)}</div></div>`
+        + `<div class="ib-kpi ${none.length ? 'bad' : ''}"><div class="lb">담당 없음</div><div class="val">${none.length}</div><div class="note">재직 중인 담당이 한 명도 없음 · 노드 ${nodes(none)}</div></div>`;
+    $('unrows').innerHTML = nop.length ? nop.map(c => `<tr><td class="en-cn"><b>${esc(c.name)}</b><small>${esc(c.ip || '-')}</small></td>
+        <td class="en-cn"><b>${esc(c.customer)}</b><small>${esc(c.site || '-')}</small></td><td class="n">${c.nodes}</td>
+        <td>${status(c) === 'none' ? '<span class="en-chip bad">담당 없음</span>' : '<span class="en-chip warn">주담당 없음</span>'}</td>
+        <td>${people(c)}</td><td class="n"><button type="button" class="ib-btn" data-asg="${c.id}">배정하기</button></td></tr>`).join('')
+        : '<tr><td colspan="6"><div class="ib-empty">미지정 장비가 없습니다.</div></td></tr>';
+    $('goNop').disabled = !nop.length; $('goNone').disabled = !none.length;
+}
+function toAssign(st, list, filter = {}) {
+    F = {q: '', cu: '', en: '', ro: '', st, del: false, ...filter};
+    SEL = new Set(list.map(c => c.id));
+    go('asg');
+    $('op').value = 'primary'; $('eA').value = ''; renderBar();
+    window.scrollTo(0, 0);
+}
+$('unrows').addEventListener('click', e => {
+    const b = e.target.closest('[data-asg]');
+    if (!b) return;
+    const c = C.find(x => x.id === +b.dataset.asg);
+    toAssign('', [c], {cu: c.customer, q: c.name});
+});
+$('goNop').addEventListener('click', () => toAssign('nop', unassigned()));
+$('goNone').addEventListener('click', () => toAssign('none', unassigned().filter(c => status(c) === 'none')));
+
+/* ---------- 내 담당 ---------- */
+function renderMe() {
+    const L = C.filter(c => !c.del), mine = L.filter(c => c.p === ME || c.s.includes(ME));
+    const Pm = mine.filter(c => c.p === ME), Sm = mine.filter(c => c.p !== ME);
+    const cus = [...new Set(mine.map(c => c.customer))];
+    const kpi = (lb, val, note) => `<div class="ib-kpi"><div class="lb">${lb}</div><div class="val">${val}</div><div class="note">${note}</div></div>`;
+    $('mekp').innerHTML = kpi('주담당 노드', nodes(Pm), `${Pm.length}개 클러스터`) + kpi('부담당 노드', nodes(Sm), `${Sm.length}개 클러스터`)
+        + kpi('고객사', cus.length, '&nbsp;') + kpi('전체 클러스터', mine.length, `노드 ${nodes(mine)}`);
+    const rows = cus.map(cu => { const p = Pm.filter(c => c.customer === cu), s = Sm.filter(c => c.customer === cu); return {cu, n: p.length + s.length, pn: nodes(p), sn: nodes(s)}; })
+        .sort((a, b) => (b.pn + b.sn) - (a.pn + a.sn) || a.cu.localeCompare(b.cu, 'ko'));
+    $('mecu').innerHTML = rows.length ? `<table class="ib-table en-mt"><thead><tr><th>고객사</th><th class="num">클러스터</th><th class="num">주담당 노드</th><th class="num">부담당 노드</th></tr></thead><tbody>`
+        + rows.map(r => `<tr><td>${esc(r.cu)}</td><td class="num">${r.n}</td><td class="num">${r.pn}</td><td class="num">${r.sn}</td></tr>`).join('') + '</tbody></table>'
+        : '<div class="ib-empty">맡은 장비가 없습니다.</div>';
+    $('merows').innerHTML = mine.length ? mine.map(c => `<tr><td class="en-cn"><b>${esc(c.name)}</b><small>${esc(c.ip || '-')}</small></td>
+        <td class="en-cn"><b>${esc(c.customer)}</b><small>${esc(c.site || '-')}</small></td><td class="n">${c.nodes}</td>
+        <td>${c.p === ME ? '<span class="en-tag p">주담당</span>' : '<span class="en-tag s">부담당</span>'}</td>
+        <td>${[c.p, ...c.s].filter(x => x != null && x !== ME).map(x => tag(x, x === c.p ? 'p' : 's')).join('') || '<span class="en-dash">-</span>'}</td></tr>`).join('')
+        : '<tr><td colspan="5"><div class="ib-empty">맡은 장비가 없습니다.</div></td></tr>';
+}
+
+/* ---------- 변경 이력 ---------- */
+const fmt = iso => { const d = new Date(iso), z = n => String(n).padStart(2, '0'); return `${d.getFullYear()}-${z(d.getMonth() + 1)}-${z(d.getDate())} ${z(d.getHours())}:${z(d.getMinutes())}`; };
+async function loadLog() {
+    const r = await fetch(URLS.history, {headers: {'Accept': 'application/json'}});
+    if (!r.ok) { $('logs').innerHTML = '<div class="ib-empty">이력을 불러오지 못했습니다.</div>'; return; }
+    const d = await r.json();
+    Object.entries(d.people).forEach(([id, u]) => { if (!P.has(+id)) P.set(+id, {id: +id, ...u}); });
+    $('logs').innerHTML = d.batches.length ? d.batches.map(b => `<div class="en-hs"><div class="hd"><div><b>${esc(b.description)}</b>
+        <small>${fmt(b.at)} · ${esc(b.by)} · 변경 ${b.items.length}개${b.skipped ? ` · 건너뜀 ${b.skipped}개` : ''}</small>
+        ${b.undone ? ' <span class="en-chip mute">되돌림</span>' : ''}</div>
+        ${b.undoable && b.items.length ? `<button type="button" class="ib-btn" data-undo="${b.id}">되돌리기</button>` : ''}</div>
+        ${b.items.length ? `<details><summary>변경 내역 보기</summary><div class="en-wrap"><table class="ib-table"><tbody>${b.items.map(i => `<tr>
+            <td class="en-cn"><b>${esc(i.name)}</b><small>${esc(i.customer)}</small></td><td>${view(i.before)}</td><td class="en-dash">→</td><td>${view(i.after, i.before)}</td></tr>`).join('')}</tbody></table></div></details>` : ''}</div>`).join('')
+        : '<div class="ib-empty">아직 변경 이력이 없습니다. 장비 배정에서 작업하면 여기에 쌓입니다.</div>';
+}
+$('logs').addEventListener('click', async e => {
+    const b = e.target.closest('[data-undo]');
+    if (!b || !confirm('이 작업을 되돌릴까요? 그 뒤에 다시 바뀐 장비는 건너뜁니다.')) return;
+    b.disabled = true;
+    try {
+        const d = await post(URLS.undo.replace('/0/', `/${b.dataset.undo}/`), {});
+        await load();
+        await loadLog();
+        renderUnCount();
+        toast(`${d.changed}개 되돌림` + (d.skipped ? ` · ${d.skipped}개는 이후 바뀌어 건너뜀` : ''));
+    } catch (err) { toast(err.message); b.disabled = false; }
+});
+
+/* ---------- 필터·표 ---------- */
+function filtered() {
+    const q = F.q.trim().toLowerCase();
+    return C.filter(c => (F.del || !c.del) && (!F.cu || c.customer === F.cu)
+        && (!q || [c.name, c.ip, c.site, c.customer, ...c.serials].some(x => (x || '').toLowerCase().includes(q)))
+        && (!F.en || (F.ro === 'p' ? c.p === F.en : F.ro === 's' ? c.s.includes(F.en) : c.p === F.en || c.s.includes(F.en)))
+        && (!F.st || (F.st === 'nop' ? status(c) !== 'ok' : status(c) === 'none')));
+}
+function renderFilters() {
+    $('fCu').innerHTML = '<option value="">고객사 전체</option>' + [...new Set(C.filter(c => F.del || !c.del).map(c => c.customer))].sort((a, b) => a.localeCompare(b, 'ko'))
+        .map(c => `<option${F.cu === c ? ' selected' : ''}>${esc(c)}</option>`).join('');
+    $('fEn').innerHTML = '<option value="">엔지니어 전체</option>' + [...P.values()].map(u => `<option value="${u.id}"${F.en === u.id ? ' selected' : ''}>${esc(label(u.id))}</option>`).join('');
+    $('q').value = F.q; $('fRo').value = F.ro; $('fSt').value = F.st; $('showDel').checked = F.del;
+}
+function render() {
+    const R = filtered();
+    SEL = new Set([...SEL].filter(id => R.some(c => c.id === id && !c.del)));
+    $('rc').textContent = `${R.length}개 클러스터 · 노드 ${nodes(R.filter(c => !c.del))}`;
+    $('rows').innerHTML = R.length ? R.map(c => `<tr class="${SEL.has(c.id) ? 'on' : ''}${c.del ? ' del' : ''}">
+        <td class="ck">${c.del ? '' : `<input type="checkbox" value="${c.id}"${SEL.has(c.id) ? ' checked' : ''} aria-label="${esc(c.name)} 선택">`}</td>
+        <td class="en-cn"><b>${esc(c.name)}${c.del ? ' <span class="en-chip mute">삭제됨</span>' : ''}</b><small>${esc(c.ip || '-')}</small></td>
+        <td class="en-cn"><b>${esc(c.customer)}</b><small>${esc(c.site || '-')}</small></td>
+        <td class="n">${c.nodes}</td>
+        <td>${c.p != null ? tag(c.p, 'p') : '<span class="en-tag none">없음</span>'}</td>
+        <td>${c.s.map(x => tag(x, 's')).join('') || '<span class="en-dash">-</span>'}</td></tr>`).join('')
+        : '<tr><td colspan="6"><div class="ib-empty">조건에 맞는 장비가 없습니다.</div></td></tr>';
+    const live = R.filter(c => !c.del);
+    $('all').checked = live.length > 0 && live.every(c => SEL.has(c.id));
+    renderBar();
+}
+
+/* ---------- 작업바 ---------- */
+function opts(list, cur) { return '<option value="">엔지니어 선택</option>' + list.map(u => `<option value="${u.id}"${cur === u.id ? ' selected' : ''}>${esc(label(u.id))}${u.rank ? ' · ' + esc(u.rank) : ''}</option>`).join(''); }
+function renderBar() {
+    $('prevSel').hidden = !(TAB === 'asg' && !SEL.size && LAST.length);
+    $('abar').hidden = !(TAB === 'asg' && SEL.size);
+    if ($('abar').hidden) return;
+    $('selN').textContent = `${SEL.size}개 선택 · 노드 ${nodes(C.filter(c => SEL.has(c.id)))}`;
+    const op = $('op').value, a = +$('eA').value || null, b = +$('eB').value || null;
+    const loose = op === 'remove' || op === 'replace';  // 빼기·교체의 A는 퇴사자도 고를 수 있다
+    const can = [...P.values()].filter(u => u.can);
+    $('eA').innerHTML = opts(loose ? [...P.values()] : can, a ?? (loose ? F.en || null : null));
+    $('eB').innerHTML = opts(can, b);
+    $('arr').hidden = $('eB').hidden = op !== 'replace';
+    $('oldP').hidden = op !== 'primary';
+}
+
+$('q').addEventListener('input', e => { F.q = e.target.value; clearTimeout(render.t); render.t = setTimeout(render, 150); });
+[['fCu', 'cu'], ['fRo', 'ro'], ['fSt', 'st']].forEach(([id, k]) => $(id).addEventListener('change', e => { F[k] = e.target.value; render(); }));
+$('fEn').addEventListener('change', e => { F.en = +e.target.value || ''; render(); });
+$('showDel').addEventListener('change', e => { F.del = e.target.checked; renderFilters(); render(); });
+$('fClr').addEventListener('click', () => { F = {q: '', cu: '', en: '', ro: '', st: '', del: false}; renderFilters(); render(); });
+$('rows').addEventListener('change', e => { const v = +e.target.value; if (!v) return; e.target.checked ? SEL.add(v) : SEL.delete(v); render(); });
+$('all').addEventListener('change', e => { filtered().filter(c => !c.del).forEach(c => e.target.checked ? SEL.add(c.id) : SEL.delete(c.id)); render(); });
+$('op').addEventListener('change', () => { $('eA').value = ''; renderBar(); });
+$('unsel').addEventListener('click', () => { SEL.clear(); render(); });
+// 필터에 가려지면 선택이 풀리므로 필터를 지우고 다시 고른다
+$('prevSel').addEventListener('click', () => {
+    const live = LAST.filter(id => C.some(c => c.id === id && !c.del));
+    if (!live.length) { toast('이전에 선택한 장비가 없습니다.'); return; }
+    F = {q: '', cu: '', en: '', ro: '', st: '', del: false}; renderFilters();
+    SEL = new Set(live); render();
+    toast(`이전 선택 ${live.length}개를 다시 골랐습니다.`);
+});
+
+/* ---------- 미리보기·적용 ---------- */
+const request = () => ({cluster_ids: [...SEL], op: $('op').value, a: +$('eA').value || null, b: +$('eB').value || null, old_primary: $('oldP').value});
+const view = (st, ref) => {
+    const t = (id, cls) => tag(id, cls + (ref && ref.p !== id && !ref.s.includes(id) ? ' add' : ''));
+    return (st.p != null ? t(st.p, 'p') : '<span class="en-tag none">주 없음</span>') + st.s.map(x => t(x, 's')).join('');
+};
+$('pv').addEventListener('click', async () => {
+    const req = request();
+    if (!req.a) { toast('엔지니어를 고르세요.'); return; }
+    if (req.op === 'replace' && !req.b) { toast('넘겨받을 엔지니어를 고르세요.'); return; }
+    $('pv').disabled = true;
+    try {
+        const d = await post(URLS.plan, req);
+        Object.entries(d.people).forEach(([id, u]) => { if (!P.has(+id)) P.set(+id, {id: +id, ...u}); });
+        PEND = req;
+        const ch = d.rows.filter(r => !r.skip), sk = d.rows.filter(r => r.skip);
+        $('dlgDesc').textContent = d.description;
+        $('dlgSum').innerHTML = `<div><b>${d.changed}</b>변경</div><div><b>${d.skipped}</b>건너뜀</div>` + (d.lost_primary ? `<div class="warn"><b>${d.lost_primary}</b>주담당 없어짐</div>` : '');
+        $('dlgRows').innerHTML = [...ch, ...sk].map(r => `<tr><td class="en-cn"><b>${esc(r.name)}</b><small>${esc(r.customer)}</small></td>
+            <td>${view(r.before)}</td><td>${r.skip ? '<span class="en-dash">그대로</span>' : view(r.after, r.before)}</td>
+            <td>${r.skip ? `<span class="en-chip mute">${esc(r.skip)}</span>` : r.warn ? `<span class="en-chip warn">${esc(r.warn)}</span>` : '<span class="en-chip ok">변경</span>'}</td></tr>`).join('');
+        $('dlgOk').disabled = !d.changed;
+        $('dlg').showModal();
+        $('dlgOk').focus();
+    } catch (e) { toast(e.message); }
+    finally { $('pv').disabled = false; }
+});
+const closeDlg = () => $('dlg').close();
+$('dlgX').addEventListener('click', closeDlg);
+$('dlgC').addEventListener('click', closeDlg);
+$('dlgOk').addEventListener('click', async () => {
+    $('dlgOk').disabled = true;
+    try {
+        const d = await post(URLS.apply, PEND);
+        closeDlg();
+        LAST = [...PEND.cluster_ids];
+        SEL.clear();
+        await load();
+        go(TAB);
+        toast(`${d.changed}개 적용` + (d.skipped ? ` · ${d.skipped}개 건너뜀` : '') + (d.lost_primary ? ` · 주담당 없어짐 ${d.lost_primary}개` : ''));
+    } catch (e) { toast(e.message); $('dlgOk').disabled = false; }
+});
+
+/* ---------- 엔지니어 기준 ---------- */
+let RULE = null;
+function renderRules() {
+    $('ranks').innerHTML = RULE.excluded_ranks.map((r, i) => `<span class="en-tag s">${esc(r)}<button type="button" data-rk="${i}" aria-label="${esc(r)} 제외 해제">×</button></span>`).join('')
+        || '<span class="en-dash">제외 직급 없음</span>';
+    $('rankList').innerHTML = RULE.ranks.filter(r => !RULE.excluded_ranks.includes(r)).map(r => `<option value="${esc(r)}">`).join('');
+    const ex = RULE.users.filter(u => RULE.excluded_ranks.includes(u.rank));
+    $('incl').innerHTML = ex.length ? ex.map(u => `<label><input type="checkbox" value="${u.id}"${RULE.included.includes(u.id) ? ' checked' : ''}>${esc(u.name)} <small>${esc(u.rank)}</small></label>`).join('')
+        : '<span class="en-dash">제외 직급인 재직 사용자가 없습니다.</span>';
+}
+$('rulesBtn').addEventListener('click', async () => {
+    const r = await fetch(URLS.rule, {headers: {'Accept': 'application/json'}});
+    if (!r.ok) { toast('기준을 불러오지 못했습니다.'); return; }
+    RULE = await r.json();
+    renderRules();
+    $('rdlg').showModal();
+});
+$('ranks').addEventListener('click', e => { const b = e.target.closest('[data-rk]'); if (!b) return; RULE.excluded_ranks.splice(+b.dataset.rk, 1); renderRules(); });
+const addRank = () => { const v = $('rankIn').value.trim(); if (v && !RULE.excluded_ranks.includes(v)) RULE.excluded_ranks.push(v); $('rankIn').value = ''; renderRules(); };
+$('rankAdd').addEventListener('click', addRank);
+$('rankIn').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); addRank(); } });
+$('incl').addEventListener('change', e => { const v = +e.target.value; RULE.included = e.target.checked ? [...RULE.included, v] : RULE.included.filter(x => x !== v); });
+$('rX').addEventListener('click', () => $('rdlg').close());
+$('rC').addEventListener('click', () => $('rdlg').close());
+$('rOk').addEventListener('click', async () => {
+    $('rOk').disabled = true;
+    try {
+        const shown = new Set(RULE.users.filter(u => RULE.excluded_ranks.includes(u.rank)).map(u => u.id));
+        await post(URLS.rule, {excluded_ranks: RULE.excluded_ranks, included: RULE.included.filter(id => shown.has(id))});
+        $('rdlg').close();
+        await load();
+        go(TAB);
+        toast('엔지니어 기준을 저장했습니다.');
+    } catch (e) { toast(e.message); }
+    finally { $('rOk').disabled = false; }
+});
+
+/* ---------- 엑셀 ---------- */
+$('xls').addEventListener('click', () => {
+    // 배정 탭에서는 현재 필터의 장비만(장비별 시트), 다른 탭에서는 시트 3개 전체
+    location.href = TAB === 'asg' ? URLS.xls + '?ids=' + filtered().filter(c => !c.del).map(c => c.id).join(',') : URLS.xls;
+});
+
+(async () => {
+    await load();
+    const want = +new URLSearchParams(location.search).get('cluster');
+    const c = want && C.find(x => x.id === want && !x.del);
+    if (c) { F.cu = c.customer; F.q = c.name; SEL.add(c.id); }  // 장비 수정 화면 "담당 엔지니어에서 변경"으로 온 경우
+    go(c ? 'asg' : 'sum');
+})();
+}
+</script>
+{% endblock %}

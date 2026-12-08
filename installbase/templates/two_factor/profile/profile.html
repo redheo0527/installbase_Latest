@@ -1,0 +1,13 @@
+{% extends "two_factor/_base_focus.html" %}
+{% block content %}
+<h1>OTP 관리</h1>
+{% if default_device %}
+<p>Google OTP가 등록되어 있습니다. 남은 백업 코드는 {{ backup_tokens }}개입니다.</p>
+<a class="btn" href="{% url 'two_factor:backup_tokens' %}">백업 코드 보기</a>
+<a href="{% url 'two_factor:disable' %}">휴대폰을 바꿨나요? OTP 다시 등록</a>
+{% else %}
+<p>아직 OTP가 등록되지 않았습니다.</p>
+<a class="btn" href="{% url 'two_factor:setup' %}">OTP 등록</a>
+{% endif %}
+<a href="{% url 'dashboard' %}">Installbase로 돌아가기</a>
+{% endblock %}

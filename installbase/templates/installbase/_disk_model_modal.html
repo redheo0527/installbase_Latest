@@ -1,0 +1,49 @@
+<div id="disk-model-modal" class="fixed inset-0 modal-backdrop hidden items-center justify-center z-[100] p-4">
+  <div class="w-full max-w-md rounded-3xl bg-white p-8 shadow-2xl">
+    <h3 class="mb-5 text-xl font-black">신규 디스크 모델</h3>
+    <form id="disk-model-form" class="space-y-4">
+      {% csrf_token %}
+      <input type="hidden" name="category" value="disk">
+      <label>디스크 모델 / 파트 넘버<input name="part_number" maxlength="100" required></label>
+      <label>디스크 타입<input name="part_type" maxlength="50" placeholder="예: SAS / NL-SAS / NVMe / NVMe-CAP / SSD" required></label>
+      <label>설명<textarea name="description" rows="2" placeholder="예: 16TB NL-SAS for DS460C"></textarea></label>
+      <p id="disk-model-error" class="text-sm text-rose-700" role="alert"></p>
+      <div class="flex gap-3">
+        <button type="button" id="close-disk-model-modal" class="flex-1 rounded-xl bg-gray-100 p-3 font-bold">취소</button>
+        <button type="submit" class="flex-1 rounded-xl bg-cyan-600 p-3 font-bold text-white">등록</button>
+      </div>
+    </form>
+  </div>
+</div>
+<script>
+(() => {
+  const modal = document.getElementById('disk-model-modal');
+  const form = document.getElementById('disk-model-form');
+  const error = document.getElementById('disk-model-error');
+  document.querySelectorAll('[data-open-disk-model]').forEach(button => button.addEventListener('click', () => {
+    error.textContent = '';
+    modal.classList.remove('hidden');
+    modal.classList.add('flex');
+  }));
+  function close() { modal.classList.add('hidden'); modal.classList.remove('flex'); }
+  document.getElementById('close-disk-model-modal').addEventListener('click', close);
+  form.addEventListener('submit', async event => {
+    event.preventDefault();
+    const submit = form.querySelector('[type="submit"]');
+    submit.disabled = true;
+    error.textContent = '';
+    try {
+      const response = await fetch('{% url "add_part_ajax" %}', {method: 'POST', body: new FormData(form)});
+      const model = await response.json();
+      if (!response.ok) throw new Error(model.error || '등록에 실패했습니다.');
+      window.dispatchEvent(new CustomEvent('disk-model-created', {detail: {...model, part_number: model.name}}));
+      close();
+      form.reset();
+    } catch (failure) {
+      error.textContent = failure.message || '등록 요청에 실패했습니다.';
+    } finally {
+      submit.disabled = false;
+    }
+  });
+})();
+</script>

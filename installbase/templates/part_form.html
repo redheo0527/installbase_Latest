@@ -1,0 +1,41 @@
+{% extends 'base.html' %}
+{% block title %}{% if object %}{{ object.part_number }}{% else %}파트 등록{% endif %}{% endblock %}
+{% block content %}
+<style>
+  .pt-form input, .pt-form select, .pt-form textarea { width:100%; border:1px solid var(--ib-line-2); border-radius:12px; padding:12px; background:var(--ib-panel-2); color:var(--ib-text); font-size:14px; }
+  .pt-form label { display:block; margin-bottom:6px; font-size:13px; font-weight:600; color:var(--ib-muted); }
+  .pt-form .help { margin-top:6px; font-size:12px; color:var(--ib-muted); }
+  .pt-form .err { margin-top:6px; font-size:13px; font-weight:600; color:#B42318; }
+  .pt-danger { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:12px; margin-top:16px; padding:16px 20px; }
+  .pt-danger p { font-size:13px; color:var(--ib-muted); }
+</style>
+<div class="ib-page">
+  <section class="ib-phero">
+    <div class="tx"><p class="crumb"><a href="{% url 'part_list' %}">RMA 파트</a> / {% if object %}수정{% else %}등록{% endif %}</p><h1>{% if object %}{{ object.part_number }}{% else %}새 파트 등록{% endif %}</h1>{% if object %}<p>RMA·디스크 {{ usage_count }}건에서 사용 중</p>{% endif %}</div>
+    <div class="acts"><a class="ib-btn" href="{% url 'part_list' %}">목록</a></div>
+  </section>
+
+  <section class="ib-card visible mx-auto max-w-3xl p-8">
+    <form method="post" class="pt-form space-y-5">{% csrf_token %}
+      {% for error in form.non_field_errors %}<p class="err">{{ error }}</p>{% endfor %}
+      {% for field in form %}
+      <div>
+        <label for="{{ field.id_for_label }}">{{ field.label }}</label>
+        {% if field.name == 'part_type' %}<input type="text" name="part_type" id="{{ field.id_for_label }}" value="{{ field.value|default:'' }}" maxlength="50" required list="partTypes" autocomplete="off"><datalist id="partTypes">{% for t in part_types %}<option value="{{ t }}">{% endfor %}</datalist>{% else %}{{ field }}{% endif %}
+        {% if field.help_text %}<p class="help">{{ field.help_text }}</p>{% endif %}
+        {% for error in field.errors %}<p class="err">{{ error }}</p>{% endfor %}
+      </div>
+      {% endfor %}
+      {% if object and usage_count %}<p class="help">파트 넘버를 바꾸면 이 파트를 쓰는 RMA {{ usage_count }}건에도 바뀐 값이 보입니다.</p>{% endif %}
+      <button class="ib-btn primary w-full" style="height:46px">{% if object %}저장{% else %}등록{% endif %}</button>
+    </form>
+  </section>
+
+  {% if object %}
+  <section class="ib-card visible mx-auto max-w-3xl pt-danger">
+    <p>{% if usage_count %}RMA·디스크 {{ usage_count }}건에서 쓰고 있어 삭제할 수 없습니다.{% else %}쓰는 곳이 없는 파트입니다. 삭제하면 되돌릴 수 없습니다.{% endif %}</p>
+    {% if not usage_count %}<form method="post" action="{% url 'part_delete' object.pk %}" onsubmit="return confirm('{{ object.part_number|escapejs }} 파트를 삭제할까요?');">{% csrf_token %}<button class="ib-btn" style="color:#B42318">삭제</button></form>{% endif %}
+  </section>
+  {% endif %}
+</div>
+{% endblock %}

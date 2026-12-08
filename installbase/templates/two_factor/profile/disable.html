@@ -1,0 +1,11 @@
+{% extends "two_factor/_base_focus.html" %}
+{% block content %}
+<h1>OTP 다시 등록</h1>
+<p>지금 등록된 OTP와 백업 코드를 지우고 새 휴대폰으로 다시 등록합니다. 지운 뒤에는 등록을 마쳐야 Installbase를 쓸 수 있습니다.</p>
+<form method="post"{% if form.errors %} class="bad"{% endif %}>{% csrf_token %}
+{% if form.errors %}<p class="err" role="alert">아래 항목에 체크해야 진행됩니다.</p>{% endif %}
+<label class="check">{{ form.understand }} 기존 OTP를 지우는 데 동의합니다</label>
+<button type="submit">지우고 다시 등록</button>
+</form>
+<a href="{% url 'two_factor:profile' %}">취소</a>
+{% endblock %}

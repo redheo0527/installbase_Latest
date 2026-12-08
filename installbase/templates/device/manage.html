@@ -1,0 +1,21 @@
+{% extends 'base.html' %}
+{% block title %}외부 접속 기기{% endblock %}
+{% block content %}
+<div class="mx-auto max-w-6xl px-5 py-8">
+  <header class="mb-7"><p class="text-xs font-black uppercase tracking-[.2em] text-[#0067c5]">System</p><h1 class="mt-2 text-3xl font-black text-slate-900">외부 접속 기기</h1>
+    <p class="mt-2 text-sm text-slate-500">외부(WARP)에서 전용 프로그램으로 접속하는 기기입니다. 승인된 기기만 외부에서 들어올 수 있습니다. 차단·삭제하면 다음 요청부터 막힙니다. 승인 대기 {{ pending|length }}개. <a class="font-bold text-[#0067c5] underline" href="{% url 'user_management' %}">사용자 관리</a></p></header>
+  {% include 'device/_messages.html' %}
+  <section class="overflow-x-auto rounded-[2rem] bg-white shadow-sm"><table class="w-full text-left text-sm">
+    <thead class="text-[11px] font-black text-slate-400"><tr><th class="px-5 py-4">사용자</th><th class="px-5 py-4">기기 이름</th><th class="px-5 py-4">PC 호스트명</th><th class="px-5 py-4">상태</th><th class="px-5 py-4">등록일</th><th class="px-5 py-4">마지막 사용</th><th class="px-5 py-4 text-right">관리</th></tr></thead>
+    <tbody>{% for d in devices %}<tr class="border-t border-slate-100">
+      <td class="px-5 py-4 font-bold">{{ d.user.last_name }}{{ d.user.first_name|default:d.user.username }}<span class="block text-xs text-slate-400" style="font-weight:400">{{ d.user.username }}</span></td>
+      <td class="px-5 py-4">{{ d.name }}</td><td class="px-5 py-4 text-slate-500">{{ d.hostname|default:'-' }}</td>
+      <td class="px-5 py-4"><span class="rounded-full px-3 py-1 text-[10px] font-black {% if d.status == 'active' %}bg-emerald-50 text-emerald-700{% elif d.status == 'pending' %}bg-amber-50 text-amber-700{% else %}bg-rose-50 text-rose-700{% endif %}">{{ d.get_status_display }}</span></td>
+      <td class="px-5 py-4 text-xs text-slate-500">{{ d.created_at|date:'Y-m-d H:i' }}</td><td class="px-5 py-4 text-xs text-slate-500">{{ d.last_used_at|date:'Y-m-d H:i'|default:'-' }}</td>
+      <td class="px-5 py-4"><div class="flex justify-end gap-2">
+        {% if d.status != 'active' %}<form method="post" action="{% url 'device_action' d.pk 'approve' %}">{% csrf_token %}<button class="ib-btn primary">승인</button></form>{% endif %}
+        {% if d.status != 'revoked' %}<form method="post" action="{% url 'device_action' d.pk 'revoke' %}" onsubmit="return confirm('{{ d|escapejs }} 기기를 차단합니다. 다음 요청부터 외부 접속이 막힙니다.')">{% csrf_token %}<button class="ib-btn">차단</button></form>{% endif %}
+        <form method="post" action="{% url 'device_action' d.pk 'delete' %}" onsubmit="return confirm('{{ d|escapejs }} 기기를 지웁니다.')">{% csrf_token %}<button class="ib-btn danger">삭제</button></form>
+      </div></td></tr>{% empty %}<tr><td colspan="7" class="px-5 py-12 text-center text-slate-400">등록된 기기가 없습니다.</td></tr>{% endfor %}</tbody></table></section>
+</div>
+{% endblock %}

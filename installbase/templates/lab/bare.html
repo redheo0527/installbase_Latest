@@ -1,0 +1,19 @@
+<!DOCTYPE html>
+{# LAB 화면 안 탭(iframe)에 띄울 때의 틀: 사이드바·검색 없이 본문만. 바깥 LAB 화면의 콘솔 탭을 유지하려고 쓴다 #}
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>{% block title %}LAB{% endblock %}</title>
+<link rel="stylesheet" href="/media/ui/fa/css/all.min.css?v=1">
+<link rel="stylesheet" href="/media/ui/gfonts.css?v=1">
+<link rel="stylesheet" href="/media/ui/ib.css?v=38">
+<base target="_self">
+</head>
+<body>
+<main class="ib-scroll lb-bare">
+{% if messages %}{% for message in messages %}<div class="ib-msg {% if message.tags == 'error' %}error{% endif %}">{{ message }}</div>{% endfor %}{% endif %}
+{% block content %}{% endblock %}
+</main>
+</body>
+</html>

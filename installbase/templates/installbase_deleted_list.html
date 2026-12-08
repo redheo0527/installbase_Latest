@@ -1,0 +1,47 @@
+{% extends 'base.html' %}
+
+{% block content %}
+<div class="ib-page">
+    <section class="ib-phero">
+        <div class="tx"><h1>삭제된 장비</h1><p>삭제 처리된 장비 {{ installbases|length }}건, 삭제일시 순</p></div>
+        <img class="art" src="/media/ui/img/product/AFX_2K.png" alt="">
+    </section>
+
+    <form class="ib-tools" method="get">
+        <span class="count">{{ installbases|length }}건</span>
+        <input type="text" class="ib-tool-search" name="q" value="{{ query|default:'' }}" placeholder="이 목록에서 검색" aria-label="목록 검색어">
+        {% if query %}<a class="ib-link" href="?">초기화</a>{% endif %}
+        <a class="ib-link" href="{% url 'installbase_list' %}">일반 목록으로</a>
+    </form>
+
+    <div class="ib-card visible">
+        <table class="ib-table">
+            <thead><tr>
+                <th class="hide-m">장비</th>
+                <th>클러스터</th>
+                <th class="hide-m">고객사</th>
+                <th class="hide-m">계약 종료</th>
+                <th class="num">삭제일시</th>
+                <th class="num">관리</th>
+            </tr></thead>
+            <tbody>
+                {% for item in installbases %}
+                <tr>
+                    <td class="hide-m">{% if item.product.image %}<img class="ib-dev" src="{{ item.product.image.url }}" alt="{{ item.product.model_name }}" loading="lazy">{% endif %}</td>
+                    <td><a class="ib-id" href="{% url 'installbase_detail' item.pk %}">{{ item.cluster_name|default:"—" }}</a><span class="ib-sub ib-mono">{{ item.product.model_name|default:"" }}{% if item.serial_number_1 %} · {{ item.serial_number_1 }}{% endif %}</span></td>
+                    <td class="hide-m">{{ item.customer|default:"—" }}<span class="ib-sub">{{ item.project|default:"" }}</span></td>
+                    <td class="hide-m">{{ item.contract_end_date|date:"Y.m.d"|default:"—" }}</td>
+                    <td class="num">{{ item.deleted_at|date:"Y.m.d H:i" }}</td>
+                    <td class="num"><span class="ib-row-acts">
+                        <form method="post" action="{% url 'installbase_restore' item.pk %}" onsubmit="return confirm('이 장비의 삭제를 취소하시겠습니까?');">{% csrf_token %}<button type="submit" title="삭제 취소" aria-label="삭제 취소"><i class="fa-solid fa-rotate-left"></i></button></form>
+                        {% if user.is_staff or user.is_superuser %}<form method="post" action="{% url 'deleted_purge' 'installbase' item.pk %}" onsubmit="return confirm('완전 삭제하면 되돌릴 수 없습니다. 정말 지울까요?');">{% csrf_token %}<button type="submit" class="danger" title="완전 삭제" aria-label="완전 삭제"><i class="fa-solid fa-trash"></i></button></form>{% endif %}
+                    </span></td>
+                </tr>
+                {% empty %}
+                <tr><td colspan="6" class="ib-empty">{% if query %}검색된 결과가 없습니다.{% else %}삭제된 장비가 없습니다.{% endif %}</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endblock %}

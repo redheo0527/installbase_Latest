@@ -1,0 +1,22 @@
+[Unit]
+Description=Django Gunicorn Service
+After=network.target
+
+[Service]
+User=nginx
+Group=nginx
+
+WorkingDirectory=/srv/django/config
+
+Environment="PATH=/srv/django/venv/bin"
+ExecStart=/srv/django/venv/bin/python3 -m gunicorn \
+    config.wsgi:application \
+    --workers 4 \
+    --timeout 90 \
+    --bind 127.0.0.1:8000
+
+Restart=always
+
+[Install]
+WantedBy=multi-user.target
+

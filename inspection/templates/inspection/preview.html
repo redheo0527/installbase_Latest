@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>미리보기 · {{ insp.title }}</title>
+{% if not pdf %}<link rel="stylesheet" href="/media/ui/gfonts.css?v=1">{% endif %}{# PDF는 서버 글꼴(Noto Sans CJK KR)을 쓴다. 웹 글꼴 385조각을 읽으면 2분 걸린다 #}
+<style>
+{% include 'inspection/_report.css' %}
+{% if pdf %}/* PDF: 고정 굵기 TTF(Pretendard에서 뽑음). 서버의 Noto CJK는 글꼴 줄이기에 1분 넘게 걸린다 */
+@font-face { font-family: RPDF; src: url(/media/ui/fonts/pdf/Pretendard-400.ttf); font-weight: 400; }
+@font-face { font-family: RPDF; src: url(/media/ui/fonts/pdf/Pretendard-500.ttf); font-weight: 500; }
+@font-face { font-family: RPDF; src: url(/media/ui/fonts/pdf/Pretendard-700.ttf); font-weight: 700; }
+@font-face { font-family: RPDF; src: url(/media/ui/fonts/pdf/Pretendard-800.ttf); font-weight: 800; }
+.R { font-family: RPDF, sans-serif; }
+/* WeasyPrint는 세로 flex의 margin-top:auto를 못 따라가서 바닥글·서명란을 쪽 아래에 직접 붙인다 */
+.R .page { display: block; position: relative; height: 297mm; overflow: hidden; }
+.R .cover .in { display: block; }
+.R footer.pf { position: absolute; left: 15mm; right: 15mm; bottom: 8mm; }
+.R .signs { position: absolute; left: 18mm; right: 18mm; bottom: 16mm; }
+.R .kpi { display: flex; } .R .kpi div { flex: 1; }
+{% endif %}/* 화면 전용: 책상 위 종이 + 위쪽 도구 막대 */
+body { background: #d6dbe2; }
+.pvbar { position: sticky; top: 0; z-index: 5; display: flex; flex-wrap: wrap; gap: 10px; align-items: center; padding: 10px 16px; background: #0a2a56; color: #e8eef7; }
+.pvbar .t { flex: 1; min-width: 0; font-size: 13px; color: #b9c8dc; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pvbar a, .pvbar button { display: inline-flex; align-items: center; height: 36px; padding: 0 14px; border: 1px solid rgba(255,255,255,.25); border-radius: 10px; background: rgba(255,255,255,.08); color: #fff; font: 500 14px "IBM Plex Sans KR", "Pretendard", sans-serif; text-decoration: none; cursor: pointer; }
+.pvbar .pri { background: #0067c5; border-color: #0067c5; }
+.pvbar button:disabled { opacity: .5; cursor: not-allowed; }
+.miss { max-width: 210mm; margin: 14px auto 0; padding: 12px 16px; border-radius: 10px; background: #fff4e5; border: 1px solid #f1c27d; color: #6b3d00; font-size: 13px; }
+.miss b { display: block; margin-bottom: 4px; font-size: 14px; }
+.miss ul { margin: 0; padding-left: 18px; }
+body.embed { margin: 0; padding: 2px 0 8px; }
+/* 서명본 등록 카드: 서명 전 표지만 */
+body.cover-only .R .page:not(.cover), body.cover-only .miss { display: none; }
+/* 칸이 좁아도 휴대폰 배치로 바뀌지 않게 A4 그대로 두고, 아래 스크립트가 칸에 맞게 줄인다 */
+body.cover-only { margin: 0; padding: 0; overflow: hidden; }
+body.cover-only .R .page.cover { width: 210mm; height: 297mm; min-height: 297mm; margin: 0; padding: 0; box-shadow: none; transform-origin: 0 0; }
+body.cover-only .R .cover .in { padding: 22mm 18mm 14mm; }
+body.cover-only .R .cover .cust { margin-top: 44mm; }
+body.cover-only .R .cover h1 { font-size: 38px; }
+body.cover-only .R .cover .sub { font-size: 24px; }
+body.cover-only .R .signs { margin-top: auto; }
+@media print { body { background: #fff; } .pvbar, .miss { display: none; } }
+</style>
+</head>
+<body class="{% if embed %}embed{% endif %}{% if cover_only %} cover-only{% endif %}">
+{% if not embed %}<div class="pvbar">
+    <a href="{% url 'inspection_edit' insp.pk %}">‹ 작성으로</a>
+    <span class="t">{{ insp.title }} · {% if single %}단일 장비형{% else %}다수 장비형{% endif %} · {{ pages }}쪽</span>
+    <button type="button" onclick="window.print()">인쇄</button>
+    {% if insp.status != 'draft' %}<a class="pri" href="{% url 'inspection_download' insp.pk %}">내려받기 (PDF)</a>{% else %}<button type="button" class="pri" disabled title="점검 완료 저장 후 내려받을 수 있습니다">내려받기 (PDF)</button>{% endif %}
+</div>{% endif %}
+{% if problems and not pdf %}
+<div class="miss" role="status"><b>아직 채우지 않은 곳이 있습니다 ({{ problems|length }}건)</b><ul>{% for p in problems|slice:":12" %}<li>{{ p }}</li>{% endfor %}{% if problems|length > 12 %}<li>외 {{ problems|length|add:"-12" }}건</li>{% endif %}</ul></div>
+{% endif %}
+<main class="R">{% include 'inspection/_report_doc.html' %}</main>
+{% if cover_only %}<script>
+(() => {
+    const fit = () => {
+        const p = document.querySelector('.R .page.cover');
+        if (!p) return;
+        const k = Math.min(innerWidth / p.offsetWidth, innerHeight / p.offsetHeight);
+        p.style.transform = `scale(${k})`;
+        p.style.marginLeft = `${(innerWidth - p.offsetWidth * k) / 2}px`;
+        p.style.marginTop = `${(innerHeight - p.offsetHeight * k) / 2}px`;
+    };
+    addEventListener('load', fit);
+    addEventListener('resize', fit);
+})();
+</script>{% endif %}
+</body>
+</html>

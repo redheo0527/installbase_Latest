@@ -1,0 +1,2 @@
+# Installbase LAB: Django(nginx 계정)가 웹 중계 nginx 설정 생성 유닛만 시작할 수 있게 한다
+nginx ALL=(root) NOPASSWD: /usr/bin/systemctl start --no-block ib-lab-nginx.service

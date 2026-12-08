@@ -1,0 +1,331 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="ib-page">
+
+    <!-- 페이지 헤더 -->
+    <section class="ib-phero">
+        <div class="tx">
+            <h1>IDC 설치 위치</h1>
+            <p>고객사별 IDC 설치 위치와 주소를 관리합니다.</p>
+        </div>
+        <div class="acts"><a href="{% url 'idc_location_list' %}{% if not show_archived %}?status=archived{% endif %}" class="ib-btn">{% if show_archived %}활성 IDC 보기{% else %}보관함{% endif %}</a></div>
+    </section>
+
+    <!-- 메시지 -->
+    {% if messages %}
+        <div class="space-y-2 mb-6">
+            {% for message in messages %}
+                <div class="rounded-xl px-4 py-3 text-sm
+                    {% if message.tags == 'success' %}
+                        bg-green-50 text-green-700
+                    {% elif message.tags == 'error' %}
+                        bg-red-50 text-red-700
+                    {% else %}
+                        bg-blue-50 text-blue-700
+                    {% endif %}">
+                    {{ message }}
+                </div>
+            {% endfor %}
+        </div>
+    {% endif %}
+
+    <div class="grid grid-cols-1 lg:grid-cols-3 gap-6 items-start">
+
+        <!-- IDC 등록 / 수정 폼 -->
+        <div class="lg:col-span-1">
+            <div class="ib-card visible p-6">
+
+                <h2 class="text-lg font-bold text-gray-800 mb-6 flex items-center gap-2">
+                    {% if editing_location %}
+                        <i class="fa-solid fa-pen-to-square text-cyan-500"></i>
+                        IDC 정보 수정
+                    {% else %}
+                        <i class="fa-solid fa-plus text-cyan-500"></i>
+                        IDC 등록
+                    {% endif %}
+                </h2>
+
+                <form method="post" class="space-y-5">
+                    {% csrf_token %}
+
+                    <input type="hidden"
+                           name="edit_id"
+                           value="{{ editing_location.pk|default:'' }}">
+                    <input type="hidden" name="customer_type" value="{{ customer_type }}">
+
+                    <!-- 고객사 구분 -->
+                    <div>
+                        <label class="block text-sm font-semibold text-gray-700 mb-2">
+                            고객사 구분 <span class="text-red-500">*</span>
+                        </label>
+                        <div class="grid grid-cols-2 gap-2 rounded-xl bg-gray-100 p-1">
+                            <a href="?customer_type=existing{% if editing_location %}&customer={{ editing_location.customer_id }}&edit={{ editing_location.pk }}{% endif %}"
+                               class="rounded-lg px-3 py-2.5 text-center text-sm font-bold transition {% if customer_type == 'existing' %}bg-white text-cyan-700 shadow-sm{% else %}text-gray-500 hover:text-gray-700{% endif %}">
+                                기존 고객사
+                            </a>
+                            <a href="?customer_type=new{% if editing_location %}&customer={{ editing_location.customer_id }}&edit={{ editing_location.pk }}{% endif %}"
+                               class="rounded-lg px-3 py-2.5 text-center text-sm font-bold transition {% if customer_type == 'new' %}bg-white text-cyan-700 shadow-sm{% else %}text-gray-500 hover:text-gray-700{% endif %}">
+                                신규 고객사
+                            </a>
+                        </div>
+                        <p class="text-xs text-gray-400 mt-2">
+                            {% if customer_type == 'new' %}
+                                활성 장비가 없는 고객사만 표시합니다.
+                            {% else %}
+                                활성 장비가 있는 고객사만 표시합니다.
+                            {% endif %}
+                        </p>
+                    </div>
+
+                    <!-- 고객사 -->
+                    <div>
+                        <label for="customer" class="block text-sm font-semibold text-gray-700 mb-2">
+                            고객사 <span class="text-red-500">*</span>
+                        </label>
+
+                        <select id="customer"
+                                name="customer"
+                                required
+                                class="w-full rounded-xl border border-gray-200 px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-cyan-500 focus:border-cyan-500"
+                                onchange="if(this.value){window.location.href='?customer_type={{ customer_type|escapejs }}&customer='+encodeURIComponent(this.value){% if editing_location %}+'&edit={{ editing_location.pk }}'{% endif %}}">
+                            <option value="">고객사를 선택하세요</option>
+
+                            {% for c in customers %}
+                                <option value="{{ c.pk }}"
+                                    {% if selected_customer and selected_customer.pk == c.pk %}selected{% endif %}>
+                                    {{ c.name }}
+                                </option>
+                            {% endfor %}
+                        </select>
+
+                        <p class="text-xs text-gray-400 mt-2">
+                            선택한 고객사에 IDC가 등록됩니다.
+                        </p>
+                    </div>
+
+                    <!-- IDC명 -->
+                    <div>
+                        <label for="idc-country" class="block text-sm font-semibold text-gray-700 mb-2">
+                            국가 <span class="text-red-500">*</span>
+                        </label>
+                        <select id="idc-country" name="country" required class="w-full rounded-xl border border-gray-200 px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-cyan-500 focus:border-cyan-500">
+                            <option value="">국가를 선택하세요</option>
+                            {% for code, label in country_choices %}
+                                <option value="{{ code }}" {% if editing_location.country == code or not editing_location and code == 'KR' %}selected{% endif %}>{{ label }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+
+                    <!-- IDC명 -->
+                    <div>
+                        <label for="idc-name" class="block text-sm font-semibold text-gray-700 mb-2">
+                            IDC명 <span class="text-red-500">*</span>
+                        </label>
+
+                        <input type="text"
+                               id="idc-name"
+                               name="name"
+                               required
+                               maxlength="200"
+                               value="{{ editing_location.name|default:'' }}"
+                               placeholder="예: 가산 IDC, Equinix FR2"
+                               class="w-full rounded-xl border border-gray-200 px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-cyan-500 focus:border-cyan-500">
+                    </div>
+
+                    <!-- 주소 -->
+                    <div>
+                        <label for="idc-address" class="block text-sm font-semibold text-gray-700 mb-2">
+                            주소
+                        </label>
+
+                        <textarea id="idc-address"
+                                  name="address"
+                                  rows="3"
+                                  placeholder="도로명 주소 또는 IDC 주소"
+                                  class="w-full rounded-xl border border-gray-200 px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-cyan-500 focus:border-cyan-500">{{ editing_location.address|default:'' }}</textarea>
+                    </div>
+
+                    <!-- 상세 위치 -->
+                    <div>
+                        <label for="idc-detail" class="block text-sm font-semibold text-gray-700 mb-2">
+                            상세 위치
+                        </label>
+
+                        <input type="text"
+                               id="idc-detail"
+                               name="detail"
+                               value="{{ editing_location.detail|default:'' }}"
+                               placeholder="예: A동 3층 전산실"
+                               class="w-full rounded-xl border border-gray-200 px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-cyan-500 focus:border-cyan-500">
+                    </div>
+
+                    <!-- 메모 -->
+                    <div>
+                        <label for="idc-notes" class="block text-sm font-semibold text-gray-700 mb-2">
+                            메모
+                        </label>
+
+                        <textarea id="idc-notes"
+                                  name="notes"
+                                  rows="3"
+                                  placeholder="추가 정보 또는 참고 사항"
+                                  class="w-full rounded-xl border border-gray-200 px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-cyan-500 focus:border-cyan-500">{{ editing_location.notes|default:'' }}</textarea>
+                    </div>
+
+                    <!-- 버튼 -->
+                    <div class="flex flex-col gap-3 pt-2">
+
+                        <button type="submit"
+                                {% if not selected_customer %}disabled{% endif %}
+                                class="ib-btn primary w-full">
+                            {% if editing_location %}
+                                <i class="fa-solid fa-floppy-disk mr-2"></i>
+                                수정 내용 저장
+                            {% else %}
+                                <i class="fa-solid fa-plus mr-2"></i>
+                                IDC 등록
+                            {% endif %}
+                        </button>
+
+                        {% if editing_location %}
+                            <a href="{% url 'idc_location_list' %}?customer_type={{ customer_type }}&customer={{ selected_customer.pk }}"
+                               class="w-full text-center rounded-xl border border-gray-200 hover:bg-gray-50 text-gray-600 font-semibold py-3 px-4 transition">
+                                수정 취소
+                            </a>
+                        {% endif %}
+
+                    </div>
+                </form>
+            </div>
+        </div>
+
+        <!-- IDC 목록 -->
+        <div class="lg:col-span-2">
+            <div class="ib-card">
+
+                <div class="p-6 border-b border-gray-100">
+                    <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+                        <div>
+                            <h2 class="text-lg font-bold text-gray-800">
+                                등록된 IDC 목록
+                            </h2>
+                            <p class="text-sm text-gray-500 mt-1">
+                                {% if selected_customer %}
+                                    고객사: {{ selected_customer.name }}
+                                {% else %}
+                                    전체 고객사의 설치 위치
+                                {% endif %}
+                            </p>
+                        </div>
+
+                        <span class="inline-flex items-center rounded-full bg-cyan-50 text-cyan-700 px-3 py-1 text-sm font-semibold">
+                            {{ locations|length }}개
+                        </span>
+                    </div>
+                </div>
+
+                {% if locations %}
+                    <div class="overflow-x-auto">
+                        <table class="w-full text-sm text-left">
+                            <thead class="bg-gray-50 text-gray-500">
+                                <tr>
+                                    <th class="px-5 py-4 font-semibold">IDC명 / 주소</th>
+                                    {% if not selected_customer %}
+                                        <th class="px-5 py-4 font-semibold">고객사</th>
+                                    {% endif %}
+                                    <th class="px-5 py-4 font-semibold">상세 위치</th>
+                                    <th class="px-5 py-4 font-semibold text-right">관리</th>
+                                </tr>
+                            </thead>
+
+                            <tbody class="divide-y divide-gray-100">
+                                {% for item in locations %}
+                                    <tr class="hover:bg-gray-50 transition">
+
+                                        <!-- IDC명 및 주소 -->
+                                        <td class="px-5 py-4">
+                                            <div class="font-semibold text-gray-800">
+                                                {{ item.name }}
+                                            </div>
+                                            <div class="mt-1 text-[10px] font-bold uppercase tracking-wide text-cyan-600">{{ item.get_country_display|default:"국가 미지정" }}</div>
+
+                                            {% if item.address %}
+                                                <div class="text-xs text-gray-400 mt-1 leading-relaxed">
+                                                    {{ item.address }}
+                                                </div>
+                                            {% else %}
+                                                <div class="text-xs text-gray-400 mt-1">
+                                                    주소 미등록
+                                                </div>
+                                            {% endif %}
+                                        </td>
+
+                                        <!-- 고객사 -->
+                                        {% if not selected_customer %}
+                                            <td class="px-5 py-4 text-gray-600">
+                                                {{ item.customer.name }}
+                                            </td>
+                                        {% endif %}
+
+                                        <!-- 상세 위치 -->
+                                        <td class="px-5 py-4 text-gray-600">
+                                            {{ item.detail|default:"-" }}
+                                            {% if item.device_count or item.switch_count or item.rack_count %}
+                                                <div class="mt-2 flex flex-wrap gap-1.5">
+                                                    {% if item.device_count %}<span class="rounded-md bg-blue-50 px-2 py-1 text-[10px] font-bold text-blue-700">장비 {{ item.device_count }}</span>{% endif %}
+                                                    {% if item.switch_count %}<span class="rounded-md bg-indigo-50 px-2 py-1 text-[10px] font-bold text-indigo-700">스위치 {{ item.switch_count }}</span>{% endif %}
+                                                    {% if item.rack_count %}<span class="rounded-md bg-cyan-50 px-2 py-1 text-[10px] font-bold text-cyan-700">Rack {{ item.rack_count }}</span>{% endif %}
+                                                </div>
+                                            {% endif %}
+                                        </td>
+
+                                        <!-- 관리 -->
+                                        <td class="px-5 py-4 text-right whitespace-nowrap">
+                                            <div class="inline-flex items-center gap-2">
+                                                {% if item.is_active %}<a href="{% url 'idc_location_list' %}?customer={{ item.customer_id }}&edit={{ item.pk }}"
+                                                   class="ib-btn">
+                                                    <i class="fa-solid fa-pen-to-square"></i>
+                                                    수정
+                                                </a>
+                                                <form method="post" action="{% url 'idc_location_delete' item.pk %}"
+                                                      class="inline"
+                                                      onsubmit="return confirm('‘{{ item.name|escapejs }}’ IDC를 보관하시겠습니까? 기존 연결 데이터는 유지됩니다.');">
+                                                    {% csrf_token %}
+                                                    <button type="submit"
+                                                            class="ib-btn ib-danger">
+                                                        <i class="fa-solid fa-trash-can"></i>
+                                                        삭제
+                                                    </button>
+                                                </form>
+                                                {% else %}<form method="post" action="{% url 'idc_location_restore' item.pk %}">{% csrf_token %}<button type="submit" class="inline-flex items-center gap-2 rounded-lg bg-emerald-50 px-3 py-2 font-semibold text-emerald-700"><i class="fa-solid fa-rotate-left"></i>복구</button></form>{% endif %}
+                                            </div>
+                                        </td>
+
+                                    </tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                {% else %}
+                    <div class="px-6 py-16 text-center">
+                        <div class="text-gray-300 text-4xl mb-4">
+                            <i class="fa-solid fa-location-dot"></i>
+                        </div>
+
+                        <p class="font-semibold text-gray-700">
+                            등록된 IDC가 없습니다.
+                        </p>
+
+                        <p class="text-sm text-gray-400 mt-2">
+                            고객사를 선택한 후 왼쪽 폼에서 IDC를 등록하세요.
+                        </p>
+                    </div>
+                {% endif %}
+
+            </div>
+        </div>
+
+    </div>
+</div>
+{% endblock %}

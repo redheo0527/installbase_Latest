@@ -1,0 +1,68 @@
+<script>
+document.addEventListener('DOMContentLoaded', () => {
+    const productSelect = document.getElementById('id_product');
+    const productData = document.getElementById('controller-product-data');
+    const products = productData ? JSON.parse(productData.textContent || '[]') : [];
+    const nodeGrid = document.getElementById('controller-node-grid');
+    const node2Fields = document.getElementById('node-2-fields');
+    const node2Mgmt = document.getElementById('node-2-mgmt-field');
+    const node2Bmc = document.getElementById('node-2-bmc-field');
+    const node1Title = document.getElementById('node-1-title');
+    const node1Name = document.getElementById('id_node_name_1');
+    const node2Name = document.getElementById('id_node_name_2');
+    const node2Edited = document.getElementById('node-name-2-edited');
+    let node2UserInteraction = false;
+
+    function markNode2Edited() {
+        if (node2Edited) node2Edited.value = '1';
+    }
+
+    function restoreUnintendedNode2Copy() {
+        if (!node1Name || !node2Name || !node2Edited || node2Edited.value === '1') return;
+        const initialNode2 = node2Name.dataset.initialNodeValue || '';
+        if (initialNode2 && node1Name.value && node2Name.value === node1Name.value && node2Name.value !== initialNode2) {
+            node2Name.value = initialNode2;
+        }
+    }
+
+    node2Name?.addEventListener('pointerdown', () => { node2UserInteraction = true; });
+    node2Name?.addEventListener('keydown', markNode2Edited);
+    node2Name?.addEventListener('paste', markNode2Edited);
+    node2Name?.addEventListener('drop', markNode2Edited);
+    node2Name?.addEventListener('input', () => { if (node2UserInteraction) markNode2Edited(); });
+    node2Name?.addEventListener('blur', () => { node2UserInteraction = false; });
+    node1Name?.closest('form')?.addEventListener('submit', restoreUnintendedNode2Copy);
+    window.addEventListener('pageshow', restoreUnintendedNode2Copy);
+    setTimeout(restoreUnintendedNode2Copy, 0);
+    setTimeout(restoreUnintendedNode2Copy, 400);
+
+    function isSingleNode() {
+        const product = products.find(item => String(item.id) === productSelect?.value);
+        return Number(product?.controller_node_count) === 1;
+    }
+
+    function updateNodeMode() {
+        const singleNode = isSingleNode();
+        node2Fields?.classList.toggle('hidden', singleNode);
+        node2Mgmt?.classList.toggle('hidden', singleNode);
+        node2Bmc?.classList.toggle('hidden', singleNode);
+        nodeGrid?.classList.toggle('md:grid-cols-2', !singleNode);
+        nodeGrid?.classList.toggle('md:grid-cols-1', singleNode);
+        if (node1Title) node1Title.textContent = singleNode ? 'Node · 단일 노드' : 'Node 1';
+        [node2Fields, node2Mgmt, node2Bmc].filter(Boolean).forEach(section => {
+            section.querySelectorAll('input, select, textarea').forEach(field => {
+                field.disabled = singleNode;
+                if (singleNode) field.value = '';
+            });
+        });
+        window.dispatchEvent(new CustomEvent('controller-node-mode-change', {detail: {singleNode}}));
+    }
+
+    productSelect?.addEventListener('change', updateNodeMode);
+    window.addEventListener('controller-product-created', event => {
+        products.push(event.detail);
+        updateNodeMode();
+    });
+    updateNodeMode();
+});
+</script>

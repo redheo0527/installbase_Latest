@@ -1,0 +1,71 @@
+{% extends base_template|default:'base.html' %}
+{% block title %}LAB · {{ title }}{% endblock %}
+{% block content %}
+<link rel="stylesheet" href="/media/ui/lab/lab.css?v=20">
+<div class="lb">
+<div class="lb-wrap">
+{% if not embedded %}<header class="lb-head">{% include 'lab/_head.html' with lab_tab='device' %}</header>{% endif %}
+<section class="lb-card ld-form lb-rise">
+  <div class="lb-card-head"><h3>{{ title }}</h3>{% if device %}<span>{{ device.name }}</span>{% endif %}</div>
+  <form method="post" novalidate>
+    {% csrf_token %}
+    {% if form.non_field_errors %}<p class="lc-fail" role="alert">{{ form.non_field_errors|join:' ' }}</p>{% endif %}
+    {% for f in form %}
+    {% if f.field.widget.input_type == 'checkbox' %}
+    <label class="ld-check">{{ f }}<span>{{ f.label }}</span></label>
+    {% if f.name == 'web' %}<p class="lc-help">웹을 쓰면 9443~9499 범위의 전용 HTTPS 포트를 자동으로 받습니다. 끄거나 IP를 지우면 포트를 반납합니다.</p>{% endif %}
+    {% else %}
+    <label class="lc-field"><span class="lc-label">{{ f.label }}{% if f.field.required %} *{% endif %}</span>
+      {{ f }}</label>
+    {% endif %}
+    {% for e in f.errors %}<span class="lc-err" role="alert">{{ e }}</span>{% endfor %}
+    {% endfor %}
+    {% if ips %}
+    {# 접속 IP 여러 줄. "IP 추가"는 빈 줄 틀(template)을 복제하고, 줄 삭제는 화면에서만 뺀다(빈 줄은 서버가 건너뜀) #}
+    <fieldset class="ld-ips" id="ldIps">
+      <legend class="lc-label">접속 IP</legend>
+      <p class="lc-help">역할·IP를 적습니다. 웹을 쓰면 9443~9499 범위의 HTTPS 포트를 자동으로 받습니다. 빈 줄은 무시합니다.</p>
+      {{ ips.management_form }}
+      {% for e in ips.non_form_errors %}<p class="lc-fail" role="alert">{{ e }}</p>{% endfor %}
+      <div id="ldIpRows">
+        {% for r in ips %}{% include 'lab/_ip_row.html' with r=r %}{% endfor %}
+      </div>
+      <template id="ldIpTpl">{% include 'lab/_ip_row.html' with r=ips.empty_form %}</template>
+      <button type="button" class="lb-btn ld-ip-add" id="ldIpAdd"><svg aria-hidden="true" width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 1.5v9M1.5 6h9"/></svg>IP 추가</button>
+    </fieldset>
+    <script>
+    (() => {
+      const rows = document.getElementById('ldIpRows'), tpl = document.getElementById('ldIpTpl');
+      const total = document.getElementById('id_ip-TOTAL_FORMS');
+      document.getElementById('ldIpAdd').addEventListener('click', () => {
+        const n = +total.value;
+        rows.insertAdjacentHTML('beforeend', tpl.innerHTML.replace(/__prefix__/g, n));
+        total.value = n + 1;
+        rows.lastElementChild.querySelector('input').focus();
+      });
+      rows.addEventListener('click', (e) => {
+        const b = e.target.closest('[data-ip-remove]');
+        if (b) b.closest('.ld-ip-row').remove();
+      });
+    })();
+    </script>
+    {% endif %}
+    {% if roles %}<datalist id="ldRoles">{% for r in roles %}<option value="{{ r }}">{% endfor %}</datalist>{% endif %}
+    <div class="ld-form-act">
+      <a class="lb-btn big" href="{% if device %}{% url 'lab_device_detail' device.pk %}{% else %}{% url 'lab_device' %}{% endif %}">취소</a>
+      <button type="submit" class="lb-btn big dark">저장</button>
+    </div>
+  </form>
+  {% if item %}
+  <form method="post" action="{% url 'lab_device_ip_delete' item.pk %}" class="ld-del" onsubmit="return confirm('{{ item.label }} ({{ item.ip }})를 지웁니다.{% if item.web_port %} 웹 포트 {{ item.web_port }}를 반납합니다.{% endif %}')">
+    {% csrf_token %}<button type="submit" class="lb-btn ld-danger">이 접속 IP 삭제</button>
+  </form>
+  {% elif device %}
+  <form method="post" action="{% url 'lab_device_delete' device.pk %}" class="ld-del" onsubmit="return confirm('{{ device.name }}와 접속 IP를 모두 지웁니다. 웹 포트도 반납합니다.')">
+    {% csrf_token %}<button type="submit" class="lb-btn ld-danger">장비 삭제</button>
+  </form>
+  {% endif %}
+</section>
+</div>
+</div>
+{% endblock %}

@@ -1,0 +1,480 @@
+{% extends 'base.html' %}
+
+{% block content %}
+<style>
+    /* 필터 및 정렬 헤더 UI */
+    .th-content { display: flex; align-items: center; justify-content: center; position: relative; }
+    .filter-trigger { 
+        position: relative; cursor: pointer; color: #cbd5e1; 
+        padding: 4px; margin-right: 12px; transition: color 0.2s; 
+    }
+    .filter-trigger:hover, .filter-trigger.active { color: var(--ib-blue); }
+    .sort-trigger { cursor: pointer; user-select: none; font-weight: 800; transition: color 0.2s; }
+
+    .filter-popup {
+        display: none; position: absolute; top: 100%; left: 0;
+        background: var(--ib-panel); border: 1px solid #e2e8f0; padding: 14px; border-radius: 12px;
+        box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.1); z-index: 110; 
+        min-width: 220px; text-transform: none; font-weight: normal;
+        margin-top: 8px;
+    }
+    .filter-trigger:hover .filter-popup,
+    .filter-popup:hover { 
+        display: block; 
+    }
+    .filter-trigger::after {
+        content: '';
+        position: absolute;
+        top: 100%;
+        left: 0;
+        right: 0;
+        height: 8px;
+        background: transparent;
+    }
+    .filter-popup input { 
+        width: 100%; padding: 8px 12px; border: 1px solid #f1f5f9; border-radius: 8px; 
+        font-size: 12px; margin-bottom: 10px; outline: none; background: var(--ib-panel-2); color: var(--ib-text);
+    }
+    .filter-op-btn { 
+        display: block; width: 100%; text-align: left; padding: 6px 10px; 
+        font-size: 11px; color: var(--ib-muted); border-radius: 6px; margin-bottom: 2px;
+    }
+    .filter-op-btn:hover { background: var(--ib-panel-2); color: var(--ib-blue); }
+    .filter-op-btn.selected { background: var(--ib-panel-2); color: var(--ib-blue); font-weight: 800; }
+
+    .sort-icon { font-size: 10px; margin-left: 4px; opacity: 0.5; transition: color 0.2s; }
+    .sort-trigger.active .sort-icon { color: var(--ib-blue); opacity: 1; }
+
+    .pagination-container {
+        display: flex; justify-content: center; align-items: center; 
+        gap: 0.5rem; margin-top: 2rem; padding-bottom: 2rem;
+    }
+    .page-link {
+        padding: 0.5rem 1rem; border-radius: 0.75rem; background: var(--ib-panel); 
+        border: 1px solid #e2e8f0; color: var(--ib-muted); font-weight: 700; font-size: 0.875rem;
+        transition: all 0.2s;
+    }
+    .page-link:hover { background: var(--ib-panel-2); color: var(--ib-blue); border-color: #0067B3; }
+    .page-link.active { background: #0067B3; color: white; border-color: #0067B3; }
+    .page-link.disabled { opacity: 0.5; cursor: not-allowed; }
+</style>
+
+<div class="ib-page">
+    <section class="ib-phero">
+        <div class="tx"><h1>스위치</h1><p>스위치 페어 {{ page_obj.paginator.count }}개</p></div>
+        <img class="art" src="/media/ui/img/product/AFX_2K.png" alt="">
+        <div class="acts">
+            <a class="ib-btn" href="{% url 'export_switches_excel' %}">엑셀 내보내기</a>
+            <a class="ib-btn primary" href="{% url 'clusterswitch_create' %}">스위치 추가</a>
+        </div>
+    </section>
+
+    <div class="ib-tools">
+        <span class="count">{% if page_obj.paginator.count %}{{ page_obj.start_index }}–{{ page_obj.end_index }} / {{ page_obj.paginator.count }}{% else %}0건{% endif %}</span>
+        <input type="text" id="globalSearch" class="ib-tool-search" name="q" value="{{ query|default:'' }}" placeholder="이 목록에서 검색" aria-label="목록 검색어">
+        {% if query or request.GET.filter_0_text or request.GET.filter_1_text or request.GET.filter_2_text %}<a class="ib-link" href="?">초기화</a>{% endif %}
+        <a class="ib-link" href="{% url 'clusterswitch_deleted_list' %}">삭제된 스위치</a>
+    </div>
+
+    <div class="ib-card visible">
+        <table class="ib-table">
+            <thead><tr>
+                <th class="hide-m">장비</th>
+                <th><div class="th-content">
+                                <div class="filter-trigger" id="ft-0">
+                                    <i class="fa-solid fa-filter"></i>
+                                    <div class="filter-popup">
+                                        <input type="text" placeholder="Switch #1 검색..." onkeyup="updateFilter(0, this.value)" value="{{ filter_0_text|default:'' }}">
+                                        <div id="ops-0">
+                                            <button class="filter-op-btn {% if filter_0_op == 'contains' or not filter_0_op %}selected{% endif %}" onclick="setOp(0, 'contains')">포함</button>
+                                            <button class="filter-op-btn {% if filter_0_op == 'not_contains' %}selected{% endif %}" onclick="setOp(0, 'not_contains')">미포함</button>
+                                            <button class="filter-op-btn {% if filter_0_op == 'equals' %}selected{% endif %}" onclick="setOp(0, 'equals')">일치</button>
+                                            <button class="filter-op-btn {% if filter_0_op == 'not_equals' %}selected{% endif %}" onclick="setOp(0, 'not_equals')">불일치</button>
+                                            <button class="filter-op-btn {% if filter_0_op == 'starts' %}selected{% endif %}" onclick="setOp(0, 'starts')">시작문구</button>
+                                            <button class="filter-op-btn {% if filter_0_op == 'ends' %}selected{% endif %}" onclick="setOp(0, 'ends')">종료문구</button>
+                                        </div>
+                                    </div>
+                                </div>
+                                <span class="sort-trigger {% if sort_col == 0 %}active{% endif %}" onclick="sortTable(0, this)">스위치 페어 <i class="fa-solid fa-sort sort-icon {% if sort_col == 0 %}{% if sort_order == 'asc' %}fa-sort-up{% else %}fa-sort-down{% endif %}{% endif %}"></i></span>
+                            </div></th>
+                <th class="hide-m"><div class="th-content">
+                                <div class="filter-trigger" id="ft-1">
+                                    <i class="fa-solid fa-filter"></i>
+                                    <div class="filter-popup">
+                                        <input type="text" placeholder="Switch #2 검색..." onkeyup="updateFilter(1, this.value)" value="{{ filter_1_text|default:'' }}">
+                                        <div id="ops-1">
+                                            <button class="filter-op-btn {% if filter_1_op == 'contains' or not filter_1_op %}selected{% endif %}" onclick="setOp(1, 'contains')">포함</button>
+                                            <button class="filter-op-btn {% if filter_1_op == 'not_contains' %}selected{% endif %}" onclick="setOp(1, 'not_contains')">미포함</button>
+                                            <button class="filter-op-btn {% if filter_1_op == 'equals' %}selected{% endif %}" onclick="setOp(1, 'equals')">일치</button>
+                                            <button class="filter-op-btn {% if filter_1_op == 'not_equals' %}selected{% endif %}" onclick="setOp(1, 'not_equals')">불일치</button>
+                                            <button class="filter-op-btn {% if filter_1_op == 'starts' %}selected{% endif %}" onclick="setOp(1, 'starts')">시작문구</button>
+                                            <button class="filter-op-btn {% if filter_1_op == 'ends' %}selected{% endif %}" onclick="setOp(1, 'ends')">종료문구</button>
+                                        </div>
+                                    </div>
+                                </div>
+                                <span class="sort-trigger {% if sort_col == 1 %}active{% endif %}" onclick="sortTable(1, this)">Switch #2 <i class="fa-solid fa-sort sort-icon {% if sort_col == 1 %}{% if sort_order == 'asc' %}fa-sort-up{% else %}fa-sort-down{% endif %}{% endif %}"></i></span>
+                            </div></th>
+                <th class="hide-m"><div class="th-content">
+                                <div class="filter-trigger" id="ft-2">
+                                    <i class="fa-solid fa-filter"></i>
+                                    <div class="filter-popup">
+                                        <input type="text" placeholder="Switch Type 검색..." onkeyup="updateFilter(2, this.value)" value="{{ filter_2_text|default:'' }}">
+                                        <div id="ops-2">
+                                            <button class="filter-op-btn {% if filter_2_op == 'contains' or not filter_2_op %}selected{% endif %}" onclick="setOp(2, 'contains')">포함</button>
+                                            <button class="filter-op-btn {% if filter_2_op == 'not_contains' %}selected{% endif %}" onclick="setOp(2, 'not_contains')">미포함</button>
+                                            <button class="filter-op-btn {% if filter_2_op == 'equals' %}selected{% endif %}" onclick="setOp(2, 'equals')">일치</button>
+                                            <button class="filter-op-btn {% if filter_2_op == 'not_equals' %}selected{% endif %}" onclick="setOp(2, 'not_equals')">불일치</button>
+                                            <button class="filter-op-btn {% if filter_2_op == 'starts' %}selected{% endif %}" onclick="setOp(2, 'starts')">시작문구</button>
+                                            <button class="filter-op-btn {% if filter_2_op == 'ends' %}selected{% endif %}" onclick="setOp(2, 'ends')">종료문구</button>
+                                        </div>
+                                    </div>
+                                </div>
+                                <span class="sort-trigger {% if sort_col == 2 %}active{% endif %}" onclick="sortTable(2, this)">Switch Type <i class="fa-solid fa-sort sort-icon {% if sort_col == 2 %}{% if sort_order == 'asc' %}fa-sort-up{% else %}fa-sort-down{% endif %}{% endif %}"></i></span>
+                            </div></th>
+                <th class="hide-m">NX-OS</th>
+                <th class="hide-m"><span class="sort-trigger" onclick="sortTable(3, this)">백계약 종료 <i class="fa-solid fa-sort sort-icon"></i></span></th>
+                <th class="num">연결 스토리지</th>
+                <th class="num hide-m">관리</th>
+            </tr></thead>
+            <tbody>
+                {% for switch in switches %}
+                <tr class="switch-row" data-href="{% url 'clusterswitch_connections' switch.pk %}">
+                    <td class="hide-m">{% if switch.switch_model_1.front_image %}<img class="ib-dev" src="{{ switch.switch_model_1.front_image.url }}" alt="{{ switch.switch_model_1.model_name }}" loading="lazy">{% endif %}</td>
+                    <td><a class="ib-id" href="{% url 'clusterswitch_connections' switch.pk %}">{{ switch.switch_name_1|default:"—" }}</a><span class="ib-sub ib-mono">{{ switch.serial_number_1 }}{% if switch.ip_address_1 %} · {{ switch.ip_address_1 }}{% endif %}</span><div class="ib-rackpos">{% include 'installbase/_switch_rack_positions.html' with member='1' %}</div></td>
+                    <td class="hide-m"><span class="ib-id">{{ switch.switch_name_2|default:"—" }}</span><span class="ib-sub ib-mono">{{ switch.serial_number_2 }}{% if switch.ip_address_2 %} · {{ switch.ip_address_2 }}{% endif %}</span><div class="ib-rackpos">{% include 'installbase/_switch_rack_positions.html' with member='2' %}</div></td>
+                    <td class="hide-m"><span class="ib-pill">{% if switch.switch_type == 'cluster' %}Cluster{% elif switch.switch_type == 'fabric_pool' %}Fabric Pool{% elif switch.switch_type == 'storage' %}Storage{% else %}—{% endif %}</span><span class="ib-sub">{{ switch.switch_model_1.model_name|default:"" }}</span></td>
+                    <td class="hide-m">{{ switch.switch_version_1|default:"—" }}{% if switch.switch_version_2 and switch.switch_version_2 != switch.switch_version_1 %}<span class="ib-sub">{{ switch.switch_version_2 }}</span>{% endif %}</td>
+                    <td class="hide-m">{{ switch.contract_end_date|date:"Y.m.d"|default:"—" }}</td>
+                    <td class="num"><b>{{ switch.connected_storage_count|default:0 }}</b><span class="ib-muted ib-small">대</span></td>
+                    <td class="num hide-m"><span class="ib-row-acts">
+                        <a href="{% url 'clusterswitch_update' switch.pk %}" title="수정" aria-label="수정"><i class="fa-solid fa-pencil"></i></a>
+                        <button type="button" class="danger" onclick="confirmDelete({{ switch.pk }})" title="삭제" aria-label="삭제"><i class="fa-solid fa-trash"></i></button>
+                    </span></td>
+                </tr>
+                {% empty %}
+                <tr id="noResultRow"><td colspan="8" class="ib-empty">{% if query %}검색된 결과가 없습니다.{% else %}등록된 스위치가 없습니다.{% endif %}</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+
+        {% if is_paginated %}
+        <div class="pagination-container">
+            {% if page_obj.has_previous %}
+                <a href="javascript:void(0);" onclick="goToPage(1)" class="page-link">처음</a>
+                <a href="javascript:void(0);" onclick="goToPage({{ page_obj.previous_page_number }})" class="page-link">이전</a>
+            {% else %}
+                <span class="page-link disabled">처음</span>
+                <span class="page-link disabled">이전</span>
+            {% endif %}
+            
+            {% for num in page_obj.paginator.page_range %}
+                {% if page_obj.number == num %}
+                    <span class="page-link active">{{ num }}</span>
+                {% elif num > page_obj.number|add:'-3' and num < page_obj.number|add:'3' %}
+                    <a href="javascript:void(0);" onclick="goToPage({{ num }})" class="page-link">{{ num }}</a>
+                {% endif %}
+            {% endfor %}
+            
+            {% if page_obj.has_next %}
+                <a href="javascript:void(0);" onclick="goToPage({{ page_obj.next_page_number }})" class="page-link">다음</a>
+                <a href="javascript:void(0);" onclick="goToPage({{ page_obj.paginator.num_pages }})" class="page-link">마지막</a>
+            {% else %}
+                <span class="page-link disabled">다음</span>
+                <span class="page-link disabled">마지막</span>
+            {% endif %}
+        </div>
+        {% endif %}
+</div>
+
+<!-- 연결된 스토리지 모달 -->
+<div id="storagesModal" class="hidden fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
+    <div class="bg-white rounded-2xl p-8 max-w-4xl w-full mx-4 shadow-2xl max-h-[90vh] overflow-y-auto">
+        <div class="flex items-center justify-between mb-6">
+            <div class="flex items-center gap-4">
+                <div class="w-12 h-12 bg-purple-100 rounded-full flex items-center justify-center">
+                    <i class="fa-solid fa-server text-purple-500 text-xl"></i>
+                </div>
+                <h3 class="text-xl font-bold text-gray-800">연결된 스토리지</h3>
+            </div>
+            <button onclick="closeStoragesModal()" class="text-gray-400 hover:text-gray-600 text-2xl">&times;</button>
+        </div>
+        <div id="storagesModalContent" class="space-y-4">
+            <!-- 동적으로 로드됨 -->
+        </div>
+        <div class="mt-6 flex justify-end">
+            <button onclick="closeStoragesModal()" class="px-6 py-2.5 bg-gray-100 text-gray-600 rounded-xl font-bold text-sm hover:bg-gray-200 transition">닫기</button>
+        </div>
+    </div>
+</div>
+
+<!-- 삭제 확인 모달 -->
+<div id="deleteModal" class="hidden fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
+    <div class="bg-white rounded-2xl p-8 max-w-md w-full mx-4 shadow-2xl">
+        <div class="flex items-center gap-4 mb-6">
+            <div class="w-12 h-12 bg-red-100 rounded-full flex items-center justify-center">
+                <i class="fa-solid fa-exclamation-triangle text-red-500 text-xl"></i>
+            </div>
+            <h3 class="text-xl font-bold text-gray-800">스위치 삭제 확인</h3>
+        </div>
+        <p class="text-gray-600 mb-8">정말로 이 스위치를 삭제 처리하시겠습니까?<br>삭제된 스위치는 목록에서 숨겨지지만 데이터는 유지됩니다.</p>
+        <div class="flex gap-3 justify-end">
+            <button onclick="closeDeleteModal()" class="px-6 py-2.5 bg-gray-100 text-gray-600 rounded-xl font-bold text-sm hover:bg-gray-200 transition">취소</button>
+            <form id="deleteForm" method="POST" class="inline">
+                {% csrf_token %}
+                <button type="submit" class="px-6 py-2.5 bg-red-500 text-white rounded-xl font-bold text-sm hover:bg-red-600 transition">삭제 처리</button>
+            </form>
+        </div>
+    </div>
+</div>
+
+<script>
+    function confirmDelete(pk) {
+        const form = document.getElementById('deleteForm');
+        form.action = `/clusterswitch/${pk}/delete/`;
+        document.getElementById('deleteModal').classList.remove('hidden');
+    }
+
+    function closeDeleteModal() {
+        document.getElementById('deleteModal').classList.add('hidden');
+    }
+
+    document.getElementById('deleteModal').addEventListener('click', function(e) {
+        if (e.target === this) {
+            closeDeleteModal();
+        }
+    });
+
+    function showConnectedStorages(switchId) {
+        const modal = document.getElementById('storagesModal');
+        const content = document.getElementById('storagesModalContent');
+        content.innerHTML = '<div class="text-center py-8"><i class="fa-solid fa-spinner fa-spin text-2xl text-gray-400"></i><p class="mt-4 text-gray-500">로딩 중...</p></div>';
+        modal.classList.remove('hidden');
+
+        fetch(`/ajax/clusterswitch/${switchId}/storages/`)
+            .then(response => {
+                if (!response.ok) {
+                    return response.json().then(err => {
+                        throw new Error(err.error || `HTTP error! status: ${response.status}`);
+                    }).catch(() => {
+                        throw new Error(`HTTP error! status: ${response.status}`);
+                    });
+                }
+                return response.json();
+            })
+            .then(data => {
+                if (data.error) {
+                    let errorMsg = data.error;
+                    if (data.detail) {
+                        console.error('Server error detail:', data.detail);
+                    }
+                    content.innerHTML = `<div class="text-center py-8 text-red-500">
+                        <i class="fa-solid fa-exclamation-triangle text-2xl mb-2"></i>
+                        <p class="font-bold">오류 발생</p>
+                        <p class="text-sm mt-2">${errorMsg}</p>
+                    </div>`;
+                    return;
+                }
+
+                let html = '';
+                
+                // Cluster Switch로 연결된 스토리지
+                if (data.cluster_storages && data.cluster_storages.length > 0) {
+                    html += '<div class="mb-6"><h4 class="text-sm font-bold text-gray-700 mb-3 flex items-center gap-2"><i class="fa-solid fa-network-wired text-blue-500"></i> Cluster Switch로 연결된 스토리지</h4>';
+                    html += '<div class="space-y-3">';
+                    data.cluster_storages.forEach(storage => {
+                        html += `
+                            <div class="p-4 bg-blue-50/50 rounded-xl border border-blue-100 hover:border-blue-300 transition">
+                                <div class="flex items-center justify-between">
+                                    <div class="flex-1">
+                                        <div class="flex items-center gap-3 mb-2">
+                                            <a href="/installbase/${storage.id}/" class="px-2.5 py-1 bg-blue-200 text-blue-800 rounded-lg text-sm font-bold hover:bg-blue-300 transition">
+                                                ${storage.cluster_name}
+                                            </a>
+                                            ${storage.node_name ? '<span class="font-bold text-gray-800 text-base">' + storage.node_name + '</span>' : ''}
+                                        </div>
+                                        <div class="text-xs text-gray-500 mt-1">
+                                            <span>${storage.customer}</span>
+                                            <span class="mx-2">•</span>
+                                            <span>${storage.product}</span>
+                                        </div>
+                                        <div class="text-xs text-gray-400 font-mono mt-1">
+                                            ${storage.serial_number_1}${storage.serial_number_2 ? ' / ' + storage.serial_number_2 : ''}
+                                        </div>
+                                    </div>
+                                    <i class="fa-solid fa-arrow-right text-blue-400"></i>
+                                </div>
+                            </div>
+                        `;
+                    });
+                    html += '</div></div>';
+                }
+
+                // Fabric Pool Switch로 연결된 스토리지
+                if (data.fabric_pool_storages && data.fabric_pool_storages.length > 0) {
+                    html += '<div class="mb-6"><h4 class="text-sm font-bold text-gray-700 mb-3 flex items-center gap-2"><i class="fa-solid fa-layer-group text-indigo-500"></i> Fabric Pool Switch로 연결된 스토리지</h4>';
+                    html += '<div class="space-y-3">';
+                    data.fabric_pool_storages.forEach(storage => {
+                        html += `
+                            <div class="p-4 bg-indigo-50/50 rounded-xl border border-indigo-100 hover:border-indigo-300 transition">
+                                <div class="flex items-center justify-between">
+                                    <div class="flex-1">
+                                        <div class="flex items-center gap-3 mb-2">
+                                            <a href="/installbase/${storage.id}/" class="px-2.5 py-1 bg-indigo-200 text-indigo-800 rounded-lg text-sm font-bold hover:bg-indigo-300 transition">
+                                                ${storage.cluster_name}
+                                            </a>
+                                            ${storage.node_name ? '<span class="font-bold text-gray-800 text-base">' + storage.node_name + '</span>' : ''}
+                                        </div>
+                                        <div class="text-xs text-gray-500 mt-1">
+                                            <span>${storage.customer}</span>
+                                            <span class="mx-2">•</span>
+                                            <span>${storage.product}</span>
+                                        </div>
+                                        <div class="text-xs text-gray-400 font-mono mt-1">
+                                            ${storage.serial_number_1}${storage.serial_number_2 ? ' / ' + storage.serial_number_2 : ''}
+                                        </div>
+                                    </div>
+                                    <i class="fa-solid fa-arrow-right text-indigo-400"></i>
+                                </div>
+                            </div>
+                        `;
+                    });
+                    html += '</div></div>';
+                }
+
+                if (!html) {
+                    html = '<div class="text-center py-8 text-gray-400"><i class="fa-solid fa-inbox text-4xl mb-4 block"></i><p>연결된 스토리지가 없습니다.</p></div>';
+                }
+
+                content.innerHTML = html;
+            })
+            .catch(error => {
+                console.error('Error:', error);
+                content.innerHTML = `<div class="text-center py-8 text-red-500">
+                    <i class="fa-solid fa-exclamation-triangle text-2xl mb-2"></i>
+                    <p class="font-bold">데이터를 불러오는 중 오류가 발생했습니다.</p>
+                    <p class="text-sm mt-2 text-gray-600">${error.message || '알 수 없는 오류'}</p>
+                </div>`;
+            });
+    }
+
+    function closeStoragesModal() {
+        document.getElementById('storagesModal').classList.add('hidden');
+    }
+
+    document.getElementById('storagesModal').addEventListener('click', function(e) {
+        if (e.target === this) {
+            closeStoragesModal();
+        }
+    });
+    
+    // 필터 및 정렬 기능
+    const filterState = {
+        0: { text: '{{ filter_0_text|default:"" }}', op: '{{ filter_0_op|default:"contains" }}' },
+        1: { text: '{{ filter_1_text|default:"" }}', op: '{{ filter_1_op|default:"contains" }}' },
+        2: { text: '{{ filter_2_text|default:"" }}', op: '{{ filter_2_op|default:"contains" }}' }
+    };
+    
+    // 필터 활성화 표시
+    Object.keys(filterState).forEach(idx => {
+        if (filterState[idx].text) {
+            document.querySelector(`#ft-${idx}`).classList.add('active');
+        }
+    });
+    
+    function updateURLParams() {
+        const params = new URLSearchParams();
+        const queryParam = document.getElementById('globalSearch').value.trim();
+        if (queryParam) {
+            params.set('q', queryParam);
+        }
+        for (let i in filterState) {
+            if (filterState[i].text) {
+                params.set(`filter_${i}_text`, filterState[i].text);
+                params.set(`filter_${i}_op`, filterState[i].op);
+            }
+        }
+        const sortCol = new URLSearchParams(window.location.search).get('sort_col');
+        const sortOrder = new URLSearchParams(window.location.search).get('sort_order');
+        if (sortCol !== null) {
+            params.set('sort_col', sortCol);
+            params.set('sort_order', sortOrder || 'desc');
+        }
+        params.set('page', '1');
+        window.history.pushState({}, '', '?' + params.toString());
+    }
+    
+    function goToPage(pageNum) {
+        const params = new URLSearchParams();
+        const queryParam = document.getElementById('globalSearch').value.trim();
+        if (queryParam) {
+            params.set('q', queryParam);
+        }
+        for (let i in filterState) {
+            if (filterState[i].text) {
+                params.set(`filter_${i}_text`, filterState[i].text);
+                params.set(`filter_${i}_op`, filterState[i].op);
+            }
+        }
+        const sortCol = new URLSearchParams(window.location.search).get('sort_col');
+        const sortOrder = new URLSearchParams(window.location.search).get('sort_order');
+        if (sortCol !== null) {
+            params.set('sort_col', sortCol);
+            params.set('sort_order', sortOrder || 'desc');
+        }
+        params.set('page', pageNum);
+        window.location.href = '?' + params.toString();
+    }
+    
+    document.getElementById('globalSearch').addEventListener('keypress', function(e) {
+        if (e.key === 'Enter') {
+            goToPage(1);
+        }
+    });
+    
+    function setOp(colIdx, op) {
+        filterState[colIdx].op = op;
+        const btns = document.querySelectorAll(`#ops-${colIdx} .filter-op-btn`);
+        btns.forEach(btn => btn.classList.remove('selected'));
+        event.currentTarget.classList.add('selected');
+        updateURLParams();
+        goToPage(1);
+    }
+    
+    function updateFilter(colIdx, value) {
+        filterState[colIdx].text = value.toLowerCase().trim();
+        const icon = document.querySelector(`#ft-${colIdx}`);
+        if (value) icon.classList.add('active'); else icon.classList.remove('active');
+        updateURLParams();
+        goToPage(1);
+    }
+    
+    function sortTable(colIdx, element) {
+        const currentSortCol = new URLSearchParams(window.location.search).get('sort_col');
+        const currentSortOrder = new URLSearchParams(window.location.search).get('sort_order');
+        let newSortOrder = 'asc';
+        if (currentSortCol == colIdx && currentSortOrder === 'asc') {
+            newSortOrder = 'desc';
+        }
+        goToPageWithSort(colIdx, newSortOrder);
+    }
+    
+    function goToPageWithSort(sortCol, sortOrder) {
+        const params = new URLSearchParams();
+        const queryParam = document.getElementById('globalSearch').value.trim();
+        if (queryParam) {
+            params.set('q', queryParam);
+        }
+        for (let i in filterState) {
+            if (filterState[i].text) {
+                params.set(`filter_${i}_text`, filterState[i].text);
+                params.set(`filter_${i}_op`, filterState[i].op);
+            }
+        }
+        params.set('sort_col', sortCol);
+        params.set('sort_order', sortOrder);
+        params.set('page', '1');
+        window.location.href = '?' + params.toString();
+    }
+</script>
+{% endblock %}

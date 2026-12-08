@@ -1,0 +1,45 @@
+{% extends 'base.html' %}
+
+{% block content %}
+<div class="ib-page">
+    <section class="ib-phero">
+        <div class="tx"><h1>삭제된 RMA</h1><p>삭제 처리된 RMA {{ rmas|length }}건, 삭제일시 순</p></div>
+        <img class="art" src="/media/ui/img/product/AFX_2K.png" alt="">
+    </section>
+
+    <form class="ib-tools" method="get">
+        <span class="count">{{ rmas|length }}건</span>
+        <input type="text" class="ib-tool-search" name="q" value="{{ query|default:'' }}" placeholder="이 목록에서 검색" aria-label="목록 검색어">
+        {% if query %}<a class="ib-link" href="?">초기화</a>{% endif %}
+        <a class="ib-link" href="{% url 'rma_list' %}">일반 목록으로</a>
+    </form>
+
+    <div class="ib-card visible">
+        <table class="ib-table">
+            <thead><tr>
+                <th>RMA 번호</th>
+                <th class="hide-m">케이스 번호</th>
+                <th class="hide-m">파트 넘버</th>
+                <th class="num">삭제일시</th>
+                <th class="num">관리</th>
+            </tr></thead>
+            <tbody>
+                {% for rma in rmas %}
+                <tr>
+                    <td><span class="ib-id ib-mono">{{ rma.rma_number|default:"—" }}</span></td>
+                    <td class="hide-m ib-mono">{{ rma.case_number.case_number|default:"—" }}</td>
+                    <td class="hide-m ib-mono">{{ rma.part.part_number|default:"—" }}</td>
+                    <td class="num">{{ rma.deleted_at|date:"Y.m.d H:i" }}</td>
+                    <td class="num"><span class="ib-row-acts">
+                        <form method="post" action="{% url 'rma_restore' rma.pk %}" onsubmit="return confirm('이 RMA의 삭제를 취소하시겠습니까?');">{% csrf_token %}<button type="submit" title="삭제 취소" aria-label="삭제 취소"><i class="fa-solid fa-rotate-left"></i></button></form>
+                        {% if user.is_staff or user.is_superuser %}<form method="post" action="{% url 'deleted_purge' 'rma' rma.pk %}" onsubmit="return confirm('완전 삭제하면 되돌릴 수 없습니다. 정말 지울까요?');">{% csrf_token %}<button type="submit" class="danger" title="완전 삭제" aria-label="완전 삭제"><i class="fa-solid fa-trash"></i></button></form>{% endif %}
+                    </span></td>
+                </tr>
+                {% empty %}
+                <tr><td colspan="5" class="ib-empty">{% if query %}검색된 결과가 없습니다.{% else %}삭제된 RMA가 없습니다.{% endif %}</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endblock %}

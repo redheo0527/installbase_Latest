@@ -1,0 +1,123 @@
+{% extends 'base.html' %}
+
+{% block content %}
+<style>
+    .ib-scroll:has(.rp) { background:#F1F0ED; }
+    .rp { --g-ink:#17181B; --g-mute:#62666E; --g-line:#E4E2DD; --g-soft:#F7F6F3; --g-accent:#FF6B2C; display:flex; flex-direction:column; gap:20px; color:var(--g-ink); }
+    .rp-head { display:flex; flex-wrap:wrap; align-items:flex-end; justify-content:space-between; gap:12px 18px; }
+    .rp-head h1 { margin:0; font-size:30px; font-weight:700; letter-spacing:-.03em; }
+    .rp-head p { margin:4px 0 0; color:var(--g-mute); }
+    .rp-btn { display:inline-flex; align-items:center; gap:8px; height:44px; padding:0 18px; border:0; border-radius:12px; background:var(--g-ink); color:#fff; font:inherit; font-weight:600; cursor:pointer; transition:background-color .2s, transform .2s; }
+    .rp-btn:hover { background:#000; } .rp-btn:active { transform:scale(.97); }
+    .rp-btn:disabled { opacity:.45; cursor:not-allowed; }
+    .rp-grid { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1.25fr); gap:20px; align-items:start; }
+    .rp-card { padding:20px; border:1px solid var(--g-line); border-radius:18px; background:#fff; }
+    .rp-card h2 { margin:0 0 4px; font-size:16px; font-weight:600; }
+    .rp-card > p { margin:0 0 14px; font-size:13px; color:var(--g-mute); }
+    .rp-pick { position:sticky; top:16px; display:flex; flex-direction:column; max-height:calc(100vh - 140px); }
+    .rp-find { display:flex; gap:8px; margin-bottom:10px; }
+    .rp-find input { flex:1; min-width:0; height:42px; padding:0 14px; border:1px solid var(--g-line); border-radius:10px; background:var(--g-soft); font:inherit; }
+    .rp-count { display:flex; align-items:center; justify-content:space-between; gap:8px; margin-bottom:8px; font-size:13px; color:var(--g-mute); }
+    .rp-count b { color:var(--g-ink); }
+    .rp-count button { border:0; background:none; font:inherit; font-size:13px; color:var(--g-mute); text-decoration:underline; cursor:pointer; }
+    .rp-list { position:relative; flex:1; min-height:0; overflow:auto; margin:0 -8px; padding:0 8px; }
+    .rp-group h3 { position:sticky; top:0; z-index:1; margin:0; padding:10px 0 6px; background:#fff; font-size:12px; font-weight:600; color:var(--g-mute); }
+    .rp .rp-item { display:flex; align-items:center; gap:12px; min-height:48px; padding:6px 10px; margin:0 -10px; border-radius:10px; cursor:pointer; transition:background-color .15s; }
+    .rp-item:hover { background:var(--g-soft); }
+    .rp-item input:checked { background:var(--g-ink); }
+    .rp-item span { flex:1; min-width:0; }
+    .rp-item b { display:block; overflow:hidden; font-family:"JetBrains Mono",monospace; font-size:13px; font-weight:600; text-overflow:ellipsis; white-space:nowrap; }
+    .rp-item small { display:block; overflow:hidden; font-size:12px; color:var(--g-mute); text-overflow:ellipsis; white-space:nowrap; }
+    .rp-item em { flex:none; font-style:normal; font-size:12px; color:var(--g-mute); }
+    .rp-item:has(input:checked) { background:#EEECE7; }
+    .rp-fields { display:grid; grid-template-columns:1fr 1fr; gap:14px 16px; }
+    .rp-field { display:flex; flex-direction:column; gap:6px; min-width:0; }
+    .rp-field.wide { grid-column:1 / -1; }
+    .rp-field label { font-size:13px; font-weight:600; }
+    .rp-field label small { margin-left:6px; font-weight:400; color:var(--g-mute); }
+    .rp-field input, .rp-field textarea { width:100%; box-sizing:border-box; padding:10px 12px; border:1px solid var(--g-line); border-radius:10px; background:#fff; font:inherit; color:var(--g-ink); }
+    .rp-field input { height:44px; }
+    .rp-field textarea { resize:vertical; line-height:1.55; }
+    .rp-field textarea.mono { font-family:"JetBrains Mono",monospace; font-size:13px; }
+    .rp-field input:focus, .rp-field textarea:focus, .rp-find input:focus { outline:2px solid var(--g-ink); outline-offset:-1px; }
+    .rp-help { margin:0; font-size:12px; color:var(--g-mute); }
+    .rp-slides { display:flex; flex-wrap:wrap; gap:6px; margin:14px 0 0; padding:0; list-style:none; }
+    .rp-slides li { padding:4px 10px; border-radius:999px; background:var(--g-soft); font-size:12px; color:var(--g-mute); }
+    .rp-empty { padding:24px 0; text-align:center; font-size:13px; color:var(--g-mute); }
+    @media (max-width:1024px) { .rp-grid { grid-template-columns:minmax(0,1fr); } .rp-pick { position:static; max-height:520px; } }
+    @media (max-width:640px) { .rp-fields { grid-template-columns:minmax(0,1fr); } }
+</style>
+
+<form class="ib-page rp" method="POST" id="rpForm">{% csrf_token %}
+    <div class="rp-head">
+        <div><h1>구축 완료 보고서</h1><p>고른 클러스터의 장비 정보로 고객사에 제출할 PPT를 만듭니다.</p></div>
+        <button type="submit" class="rp-btn" id="rpSubmit"><i class="fa-solid fa-file-powerpoint" aria-hidden="true"></i>PPT 만들기</button>
+    </div>
+
+    <div class="rp-grid">
+        <section class="rp-card rp-pick" aria-labelledby="rpPickTitle">
+            <h2 id="rpPickTitle">클러스터 선택</h2>
+            <p>하나 또는 여러 개를 고르면 한 보고서로 묶입니다.</p>
+            <div class="rp-find"><input type="search" id="rpFind" placeholder="고객사, 클러스터, 모델로 찾기" aria-label="클러스터 찾기" autocomplete="off"></div>
+            <div class="rp-count"><span><b id="rpCount">0</b>개 선택</span><button type="button" id="rpClear">선택 해제</button></div>
+            <div class="rp-list" id="rpList">
+                {% for customer, clusters in groups %}
+                <div class="rp-group"><h3>{{ customer }}</h3>
+                    {% for c in clusters %}<label class="rp-item" data-find="{{ customer|lower }} {{ c.name|lower }} {{ c.models|join:' '|lower }} {{ c.service|lower }}">
+                        <input type="checkbox" name="clusters" value="{{ c.key }}"{% if c.key in selected %} checked{% endif %}>
+                        <span><b>{{ c.name }}</b><small>{{ c.models|join:" / " }}{% if c.service %} · {{ c.service }}{% endif %}</small></span>
+                        <em>HA {{ c.sets }}</em>
+                    </label>{% endfor %}
+                </div>
+                {% empty %}<p class="rp-empty">등록된 클러스터가 없습니다.</p>{% endfor %}
+                <p class="rp-empty" id="rpNone" hidden>찾는 클러스터가 없습니다.</p>
+            </div>
+        </section>
+
+        <section class="rp-card" aria-labelledby="rpInfoTitle">
+            <h2 id="rpInfoTitle">보고서 내용</h2>
+            <p>장비 정보는 자동으로 채워집니다. installbase에 없는 내용만 입력하세요. 비워 두면 기본값을 씁니다.</p>
+            <div class="rp-fields">
+                <div class="rp-field wide"><label for="rpTitle">보고서 제목 <small>비우면 "고객사 NetApp 스토리지 구축 완료 보고서"</small></label><input id="rpTitle" name="title" maxlength="120"></div>
+                <div class="rp-field"><label for="rpCustomer">고객사 표기 <small>비우면 선택한 고객사</small></label><input id="rpCustomer" name="customer" maxlength="120"></div>
+                <div class="rp-field"><label for="rpProject">프로젝트명</label><input id="rpProject" name="project" maxlength="200"></div>
+                <div class="rp-field"><label for="rpAuthor">작성자</label><input id="rpAuthor" name="author" maxlength="60" value="{{ default_author }}"></div>
+                <div class="rp-field"><label for="rpContact">고객 담당자</label><input id="rpContact" name="customer_contact" maxlength="120" placeholder="예: 홍길동 책임"></div>
+                <div class="rp-field wide"><label for="rpPeriod">구축 기간 <small>비우면 설치일 기준</small></label><input id="rpPeriod" name="period" maxlength="60" placeholder="예: 2026.10.01 ~ 2026.10.31"></div>
+                <div class="rp-field wide"><label for="rpSummary">작업 개요 <small>한 줄에 한 항목</small></label><textarea id="rpSummary" name="summary" rows="4" maxlength="3000" placeholder="예: AFF A50 2노드 클러스터 신규 구축&#10;ONTAP 9.17.1 설치 및 SVM 구성"></textarea></div>
+                <div class="rp-field wide"><label for="rpChecks">점검 결과 <small>한 줄에 "항목 | 결과 | 비고"</small></label><textarea id="rpChecks" name="checks" class="mono" rows="8" maxlength="5000">{{ check_template }}</textarea>
+                    <p class="rp-help">결과에 "정상·양호·완료"가 있으면 초록, 그 밖의 내용은 주황으로 표시됩니다. 결과를 비운 줄은 빈칸으로 나갑니다.</p></div>
+                <div class="rp-field"><label for="rpIssues">특이사항</label><textarea id="rpIssues" name="issues" rows="4" maxlength="3000"></textarea></div>
+                <div class="rp-field"><label for="rpPlans">향후 계획</label><textarea id="rpPlans" name="plans" rows="4" maxlength="3000"></textarea></div>
+            </div>
+            <ul class="rp-slides" aria-label="PPT 구성">
+                <li>표지</li><li>구축 개요</li><li>장비 구성 요약</li><li>클러스터 상세</li><li>Rack 실장도</li><li>점검 결과</li><li>특이사항</li><li>구축 완료 확인</li>
+            </ul>
+        </section>
+    </div>
+</form>
+
+<script>
+    (() => {
+        const list = document.getElementById('rpList'), find = document.getElementById('rpFind');
+        const count = document.getElementById('rpCount'), submit = document.getElementById('rpSubmit');
+        const boxes = [...list.querySelectorAll('input[name="clusters"]')];
+        const update = () => { const n = boxes.filter((b) => b.checked).length; count.textContent = n; submit.disabled = !n; };
+        list.addEventListener('change', update);
+        document.getElementById('rpClear').addEventListener('click', () => { boxes.forEach((b) => { b.checked = false; }); update(); });
+        find.addEventListener('input', () => {
+            const q = find.value.trim().toLowerCase();
+            let shown = 0;
+            list.querySelectorAll('.rp-group').forEach((group) => {
+                let any = false;
+                group.querySelectorAll('.rp-item').forEach((item) => { const hit = !q || item.dataset.find.includes(q); item.hidden = !hit; any ||= hit; });
+                group.hidden = !any; shown += any;
+            });
+            document.getElementById('rpNone').hidden = shown > 0;
+        });
+        update();
+        const first = boxes.find((b) => b.checked)?.closest('.rp-item');
+        if (first) list.scrollTop = first.offsetTop - list.clientHeight / 2;  // 페이지는 그대로 두고 목록만 움직인다
+    })();
+</script>
+{% endblock %}

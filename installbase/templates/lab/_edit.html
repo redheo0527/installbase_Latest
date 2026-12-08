@@ -1,0 +1,64 @@
+{# 설정 수정 패널. 값은 열 때마다 vCenter에서 바로 읽는다 #}
+<section class="lb-slide" role="dialog" aria-modal="true" aria-labelledby="lbEditTitle">
+  <div class="lb-slide-head">
+    <div>
+      <div class="lb-slide-k">설정 수정</div>
+      <h3 id="lbEditTitle">{{ vm.name }}</h3>
+    </div>
+    <button type="button" class="lb-x" data-edit-close aria-label="닫기"><svg aria-hidden="true" width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="#17181B" stroke-width="2"><path d="M2 2l8 8M10 2l-8 8"/></svg></button>
+  </div>
+{% if error %}
+  <p class="lc-fail">{{ error }}</p>
+  <div class="lb-slide-act"><button type="button" class="lb-btn big" data-edit-close>닫기</button></div>
+{% else %}
+  <form class="lb-edit" method="post" action="{% url 'lab_vm_edit' vm.moid %}" novalidate>
+    {% csrf_token %}
+    <p class="lb-warn">{% if cur.power == 'off' %}전원이 꺼져 있어 CPU · 메모리를 자유롭게 바꿀 수 있습니다.{% else %}전원이 켜져 있습니다. CPU · 메모리는 Hot-Add가 설정된 VM에서 늘리기만 됩니다(CPU {{ cur.cpu_hot|yesno:'가능,불가' }} · 메모리 {{ cur.mem_hot|yesno:'가능,불가' }}).{% endif %} 디스크는 늘리기만 할 수 있습니다.</p>
+    <div class="lc-two">
+      <label class="lc-field"><span class="lc-label">vCPU</span>
+        <input class="lb-input mono" type="number" name="cpu" value="{{ cur.cpu }}" min="1" max="{{ max_cpu }}" required><span class="lc-err" data-err="cpu"></span></label>
+      <label class="lc-field"><span class="lc-label">메모리 (GB)</span>
+        <input class="lb-input mono" type="number" name="mem" value="{{ cur.mem_gb|floatformat:'-2' }}" min="1" max="{{ max_mem }}" step="0.25" required><span class="lc-err" data-err="mem"></span></label>
+    </div>
+    <div class="lc-field"><span class="lc-label">디스크</span>
+      {% for d in cur.disks %}
+      <label class="lb-disk"><span class="mono">{{ d.label }}</span><span class="sub">{{ d.thin|yesno:'Thin,Thick' }} · {{ d.datastore }}</span>
+        <input class="lb-input mono" type="number" name="disk_{{ d.key }}" value="{{ d.gb }}" min="{{ d.gb }}" max="{{ max_disk }}" aria-label="{{ d.label }} 크기 GB" required><span class="sub">GB</span></label>
+      <span class="lc-err" data-err="disk_{{ d.key }}"></span>
+      {% empty %}<p class="lc-help">디스크가 없습니다.</p>{% endfor %}
+      <span class="lc-err" data-err="disks"></span>
+      {% if cur.disks %}
+      <button type="button" class="lb-btn lb-dashed" data-new-disk>+ 디스크 추가</button>
+      <label class="lb-disk" data-new-disk-row hidden><span>새 디스크</span><span class="sub">Thin · {{ cur.disks.0.datastore }}</span>
+        <input class="lb-input mono" type="number" name="new_disk" min="1" max="{{ max_disk }}" placeholder="GB" aria-label="새 디스크 크기 GB" disabled><span class="sub">GB</span></label>
+      <span class="lc-err" data-err="new_disk"></span>
+      {% endif %}
+    </div>
+    {% for n in cur.nics %}
+    <label class="lc-field"><span class="lc-label">네트워크 · {{ n.label }} <span class="sub">({{ n.adapter }})</span></span>
+      <select class="lb-input" name="net_{{ n.key }}">
+        {% if not n.network %}<option value="">(연결된 포트그룹 없음)</option>{% endif %}
+        {% for o in opts.networks %}<option value="{{ o.moid }}" {% if o.moid == n.network %}selected{% endif %}>{{ o.name }}</option>{% endfor %}
+      </select><span class="lc-err" data-err="net_{{ n.key }}"></span></label>
+    {% endfor %}
+    {% if cur.cdrom %}
+    <label class="lc-field"><span class="lc-label">CD/DVD</span>
+      <select class="lb-input mono" name="cdrom">
+        <option value="" {% if not cur.cdrom.iso %}selected{% endif %}>연결 안 함</option>
+        {% if cur.cdrom.iso and cur.cdrom.iso not in opts.isos %}<option value="{{ cur.cdrom.iso }}" selected>{{ cur.cdrom.iso }}</option>{% endif %}
+        {% for i in opts.isos %}<option value="{{ i }}" {% if i == cur.cdrom.iso %}selected{% endif %}>{{ i }}</option>{% endfor %}
+      </select><span class="lc-err" data-err="cdrom"></span></label>
+    {% endif %}
+    <label class="lc-field"><span class="lc-label">이름</span>
+      <input class="lb-input mono" type="text" name="name" value="{{ cur.name }}" maxlength="80" required autocomplete="off" spellcheck="false"><span class="lc-err" data-err="name"></span></label>
+    <label class="lc-field"><span class="lc-label">메모</span>
+      <textarea class="lb-input" name="annotation" rows="3">{{ cur.annotation }}</textarea><span class="lc-err" data-err="annotation"></span></label>
+    <button type="button" class="lb-btn" data-tools {% if cur.power != 'on' %}disabled title="전원이 켜진 VM에만 마운트할 수 있습니다"{% endif %}>VMware Tools 설치 이미지 마운트</button>
+    <p class="lb-edit-msg" role="status" aria-live="polite"></p>
+    <div class="lb-slide-act">
+      <button type="button" class="lb-btn big" data-edit-close>취소</button>
+      <button type="submit" class="lb-btn big lc-dark">변경 적용</button>
+    </div>
+  </form>
+{% endif %}
+</section>

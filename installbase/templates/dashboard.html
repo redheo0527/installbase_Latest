@@ -1,0 +1,743 @@
+{% extends 'base.html' %}
+{% load static %}
+
+{% block content %}
+<style>
+    /* 운영 현황: 그래파이트 시안 (claude.ai 'Installbase 메인 랜딩' › 운영 현황 리디자인) */
+
+
+    .st-kpis { display:grid; grid-template-columns:repeat(auto-fit,minmax(220px,1fr)); overflow:hidden; border:1px solid var(--g-line); border-radius:18px; background:#fff; }
+    .st-kpi { display:flex; flex-direction:column; gap:10px; min-width:0; padding:20px 22px; border-right:1px solid var(--g-line-2); transition:background-color .25s; }
+    .st-kpi:last-child { border-right:0; }
+    @media (hover:hover) and (pointer:fine) { .st-kpi:hover { background:var(--g-soft); } }
+    .st-kpi .lb { display:flex; align-items:center; gap:8px; font-size:13px; font-weight:500; color:var(--g-mute); }
+    .st-kpi .lb::before { content:''; width:7px; height:7px; border-radius:50%; background:var(--dot,var(--g-ink)); }
+    .st-kpi .row { display:flex; align-items:flex-end; justify-content:space-between; gap:12px; }
+    .st-kpi .val { font-family:var(--g-num); font-size:44px; font-weight:700; line-height:.9; letter-spacing:-.03em; }
+    .st-kpi .val small { margin-left:4px; font-family:"IBM Plex Sans KR",sans-serif; font-size:15px; font-weight:500; letter-spacing:0; color:var(--g-mute); }
+    .st-kpi .note { overflow:hidden; font-size:12px; color:var(--g-mute); text-overflow:ellipsis; white-space:nowrap; }
+    .st-kpi .note.bad, .st-kpi .note b { color:#B42318; font-weight:500; }
+    .st-asup { display:grid; gap:3px; font-size:12px; }
+    .st-asup span { display:flex; justify-content:space-between; gap:8px; min-width:0; }
+    .st-asup em { overflow:hidden; font-style:normal; text-overflow:ellipsis; white-space:nowrap; }
+    .st-asup b { flex:none; font-weight:600; color:#B42318; font-variant-numeric:tabular-nums; }
+    .st-ages { display:flex; align-items:flex-end; gap:4px; height:38px; }
+    .st-ages i { width:7px; border-radius:2px; background:#9A9CA2; transform-origin:center bottom; animation:stGrowY .9s cubic-bezier(.2,.7,.2,1) both; animation-delay:calc(var(--i) * 60ms + 300ms); }
+    .st-ages i.mid { background:var(--g-amber); } .st-ages i.hi { background:var(--g-red); }
+    .st-cells { display:grid; grid-template-columns:repeat(5,8px); gap:3px; }
+    .st-cells i { width:8px; height:8px; border-radius:2px; background:#D6D3CC; animation:stPop .6s cubic-bezier(.2,.7,.2,1) both; animation-delay:calc(var(--i) * 35ms + 300ms); }
+    .st-cells i.late { background:var(--g-red); }
+    .st-meter { display:block; height:6px; overflow:hidden; border-radius:3px; background:var(--g-line-2); }
+    .st-meter i { display:block; height:100%; border-radius:3px; background:var(--bar,var(--g-ink)); transform-origin:left; animation:stGrow 1.3s cubic-bezier(.2,.7,.2,1) both; animation-delay:.4s; }
+    .flip { display:inline-flex; overflow:hidden; }
+    .flip i { display:inline-block; font-style:normal; animation:stDigit 620ms cubic-bezier(.16,1,.3,1) backwards; animation-delay:calc(var(--d) * 70ms + 120ms); }
+
+    .st-grid { display:flex; flex-wrap:wrap; gap:20px; align-items:stretch; }
+    .st-stage { flex:3 1 640px; min-width:0; display:flex; flex-direction:column; gap:16px; padding:22px; border-radius:20px; background:var(--g-dark); color:#E9EAEC; }
+    .st-stage-head { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:10px; }
+    .st-stage-head h2 { margin:0; font-size:16px; font-weight:600; color:#fff; }
+    .st-stage-head h2 span { margin-left:6px; font-family:var(--g-num); font-weight:500; color:#8E929A; }
+    .st-legend { display:flex; gap:16px; margin:0; font-size:12px; color:var(--g-dim); }
+    .st-legend span { display:inline-flex; align-items:center; gap:6px; }
+    .st-legend i { width:8px; height:8px; border-radius:50%; background:#fff; }
+    .st-legend i.ring { background:var(--g-accent); }
+    .st-maps { display:flex; flex-wrap:wrap; gap:18px; }
+    .st-korea { flex:0 1 300px; min-width:180px; display:flex; flex-direction:column; gap:8px; }
+    .st-world { flex:1 1 300px; min-width:0; display:flex; flex-direction:column; gap:8px; }
+    .st-label { display:flex; align-items:center; gap:6px; font-size:12px; color:var(--g-dim); }
+    .st-label h3 { margin:0; font-size:12px; font-weight:600; color:#fff; }
+    .st-label .map-expand-button { margin-left:auto; }
+    .st-korea .map-stage { flex:1; aspect-ratio:420 / 540; }
+    .st-world .map-stage { aspect-ratio:1000 / 500; }
+    .st-korea .dashboard-map, .st-world .dashboard-map { height:100%; }
+    .st-sites { display:grid; grid-template-columns:repeat(auto-fit,minmax(220px,1fr)); gap:6px 18px; margin-top:auto; }
+    .st-sites h3 { margin:0; padding:0 0 6px; font-size:11px; font-weight:500; color:#8E929A; }
+    .st-sites li { display:flex; align-items:center; gap:10px; min-width:0; padding:8px 6px; margin:0 -6px; border-top:1px solid var(--g-dark-2); border-radius:6px; font-size:13px; transition:background-color 120ms ease; }
+    .st-sites li[data-pin-ref]:hover, .st-sites li.is-linked { background:rgba(255,255,255,.06); }
+    .st-sites li span { flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+    .st-sites li em { padding:0 6px; border-radius:6px; font-size:11px; font-style:normal; font-weight:700; background:var(--g-accent); color:var(--g-ink); }
+    .st-sites li .bar { flex:0 0 52px; height:4px; overflow:hidden; border-radius:2px; background:var(--g-dark-2); }
+    .st-sites li .bar i { display:block; height:100%; background:#fff; transform-origin:left; animation:stGrow 1.3s cubic-bezier(.2,.7,.2,1) both; animation-delay:calc(var(--i) * 80ms + 600ms); }
+    .st-sites li b { flex:0 0 24px; text-align:right; font-family:var(--g-num); font-weight:700; color:#fff; }
+
+    .map-stage { position:relative; overflow:hidden; }
+    .dashboard-map { display:block; width:100%; animation:stMap 1.2s ease-out both; }
+    .map-stage.is-zoomed .dashboard-map { cursor:grab; user-select:none; }
+    .map-stage.is-dragging .dashboard-map { cursor:grabbing; }
+    .map-grid-line, .map-ocean-glow { display:none; }
+    .map-country { fill:#2E3036; stroke:var(--g-dark); stroke-width:.6; vector-effect:non-scaling-stroke; }
+    .map-korea-region { fill:#2A2C32; stroke:var(--g-dark); stroke-width:1.2; stroke-linejoin:round; vector-effect:non-scaling-stroke; transition:fill 160ms ease; }
+    .map-korea-region:hover { fill:#34373E; }
+    .map-korea-region-label { fill:#8E929A; font-size:11px; font-weight:600; letter-spacing:.02em; text-anchor:middle; dominant-baseline:middle; pointer-events:none; }
+    .map-korea-region-label--city { font-size:8.5px; opacity:0; transition:opacity .18s ease; }
+    .map-stage.is-zoomed .map-korea-region-label--city { opacity:1; }
+    .map-marker { fill:#fff; stroke:var(--g-dark); stroke-width:2; vector-effect:non-scaling-stroke; cursor:pointer; transform-box:fill-box; transform-origin:center; transition:transform 180ms cubic-bezier(.2,.7,.2,1), fill 160ms ease; }
+    .map-marker:focus { outline:none; }
+    .map-marker-glow { fill:#fff; opacity:.1; pointer-events:none; }
+    .map-case-ring { fill:none; stroke:var(--g-accent); stroke-width:2; vector-effect:non-scaling-stroke; transform-box:fill-box; transform-origin:center; animation:stRing 2.2s ease-out infinite; pointer-events:none; }
+    .map-pin-count { fill:#fff; font:700 14px "Space Grotesk",sans-serif; paint-order:stroke; stroke:var(--g-dark); stroke-width:3px; pointer-events:none; }
+    .map-pin.has-case .map-marker { fill:var(--g-accent); }
+    .map-pin.is-linked .map-marker, .map-marker:hover, .map-marker:focus-visible { fill:#FFD36B; transform:scale(1.3); }
+    .map-pin.is-linked .map-marker-glow { opacity:.4; fill:#FFD36B; }
+    .map-tooltip { position:absolute; z-index:6; width:210px; max-width:calc(100% - 32px); padding:11px 13px; border:1px solid rgba(255,255,255,.14); border-radius:12px; background:#0E0F12; color:#fff; box-shadow:0 14px 32px rgba(0,0,0,.4); pointer-events:none; opacity:0; transition:opacity .14s ease; }
+    .map-tooltip.is-visible { opacity:1; }
+    .map-tooltip strong { display:block; font-size:12.5px; line-height:1.4; }
+    .map-tooltip span { display:block; margin-top:3px; color:var(--g-dim); font-size:11px; line-height:1.4; }
+    .map-tooltip b { display:block; margin-top:7px; color:#fff; font-size:13px; }
+    .map-tooltip b + b { margin-top:2px; color:#FF9A6B; }
+    .map-connector { position:absolute; z-index:5; height:1px; background:#fff; transform-origin:0 50%; pointer-events:none; opacity:0; transition:opacity .14s ease; }
+    .map-connector.is-visible { opacity:.7; }
+    .map-empty { position:absolute; inset:0; display:grid; place-items:center; color:var(--g-dim); font-size:13px; font-weight:600; }
+    .map-zoom-hint { position:absolute; z-index:9; left:50%; top:50%; max-width:calc(100% - 28px); border-radius:10px; background:rgba(0,0,0,.85); padding:.6rem .85rem; color:#fff; font-size:12px; font-weight:600; pointer-events:none; opacity:0; transform:translate(-50%,-44%); transition:opacity .18s ease,transform .18s ease; }
+    .map-zoom-hint.is-visible { opacity:1; transform:translate(-50%,-50%); }
+    .map-zoom-reset { position:absolute; z-index:8; right:.7rem; bottom:.7rem; display:none; align-items:center; gap:.35rem; border-radius:8px; background:#fff; padding:.4rem .6rem; color:var(--g-ink); font-size:11px; font-weight:700; }
+    .map-zoom-reset.is-visible { display:inline-flex; }
+    .map-expand-button { display:inline-grid; width:32px; height:32px; flex:none; place-items:center; border:1px solid rgba(255,255,255,.18); border-radius:9px; color:#E9EAEC; transition:background-color 140ms ease; }
+    @media (hover:hover) and (pointer:fine) { .map-expand-button:hover { background:rgba(255,255,255,.08); } }
+    .map-expand-dialog { width:min(94vw,1500px); height:min(92vh,900px); max-width:none; max-height:none; overflow:hidden; border:0; border-radius:20px; padding:0; background:var(--g-dark); color:#fff; box-shadow:0 30px 90px rgba(0,0,0,.45); }
+    .map-expand-dialog[open] { display:flex; flex-direction:column; }
+    .map-expand-dialog::backdrop { background:rgba(10,10,12,.68); }
+    .map-expand-header { display:flex; align-items:center; justify-content:space-between; gap:1rem; padding:1rem 1.25rem; border-bottom:1px solid rgba(255,255,255,.1); }
+    .map-expand-header h3 { font-size:18px; font-weight:700; }
+    .map-expand-close { display:grid; width:38px; height:38px; place-items:center; border-radius:10px; color:#E9EAEC; background:rgba(255,255,255,.08); }
+    .map-expand-body { min-height:0; flex:1; padding:1rem; }
+    .map-expand-body .map-stage { aspect-ratio:auto; height:100%; }
+    .map-expand-body .dashboard-map { height:100% !important; min-height:0; }
+
+    .st-queue { flex:2 1 400px; display:flex; flex-direction:column; }
+    .st-queue ol { flex:1; display:flex; flex-direction:column; justify-content:space-around; }
+    .st-case { display:flex; align-items:center; gap:14px; padding:12px 8px; margin:0 -8px; border-bottom:1px solid #F0EEE9; border-radius:10px; transition:background-color .25s; }
+    .st-queue li:last-child .st-case { border-bottom:0; }
+    .st-case:hover, .st-case.is-linked, .st-case:focus-visible { background:var(--g-soft); }
+    .st-case .main { flex:1; min-width:0; display:flex; flex-direction:column; gap:6px; }
+    .st-case .who { display:flex; align-items:center; gap:8px; min-width:0; }
+    .st-case .who b { overflow:hidden; font-family:"JetBrains Mono",monospace; font-size:13px; font-weight:600; text-overflow:ellipsis; white-space:nowrap; }
+    .st-case .who .ib-pill { height:20px; padding:0 7px; border-radius:6px; font-size:11px; background:#EEEDEA; color:#3F444C; }
+    .st-case .who .ib-pill.warn { background:#FDF0E1; color:#93450B; }
+    .st-case .who .ib-pill.neg { background:#FDE7E5; color:#B42318; }
+    .st-case .who .ib-pill.pos { background:#E3F4EA; color:#146C3B; }
+    .st-case .sub { overflow:hidden; font-size:12px; color:var(--g-mute); text-overflow:ellipsis; white-space:nowrap; }
+    .st-case .sub em { font-style:normal; color:#9A9CA2; }
+    .st-case .age { display:block; height:4px; overflow:hidden; border-radius:2px; background:#F0EEE9; }
+    .st-case .age i { display:block; height:100%; border-radius:2px; background:#9A9CA2; transform-origin:left; animation:stGrow 1.3s cubic-bezier(.2,.7,.2,1) both; animation-delay:calc(var(--i) * 70ms + 350ms); }
+    .st-case .days { flex:0 0 64px; text-align:right; font-family:var(--g-num); font-size:26px; font-weight:700; letter-spacing:-.02em; color:#9A9CA2; }
+    .st-case .days small { margin-left:2px; font-family:"IBM Plex Sans KR",sans-serif; font-size:11px; font-weight:400; letter-spacing:0; color:var(--g-mute); }
+    .st-case.mid .age i { background:var(--g-amber); } .st-case.mid .days { color:var(--g-amber); }
+    .st-case.hi .age i { background:var(--g-red); } .st-case.hi .days { color:var(--g-red); }
+    .st-empty { padding:28px 20px; text-align:center; font-size:14px; color:var(--g-mute); }
+
+    .st-mix { flex:2 1 400px; padding-bottom:20px; }
+    .st-mix-body { display:grid; gap:18px; }
+    .st-mix h3 { margin:0 0 8px; font-size:13px; font-weight:500; color:var(--g-mute); }
+    .st-split { display:flex; height:10px; gap:3px; overflow:hidden; border-radius:5px; }
+    .st-split i { display:block; min-width:4px; background:var(--g-ink); transform-origin:left; animation:stGrow 1.3s cubic-bezier(.2,.7,.2,1) both; animation-delay:.4s; }
+    .st-split i:nth-child(2) { background:#9A9CA2; } .st-split i:nth-child(3) { background:#D6D3CC; }
+    .st-split-key { display:flex; flex-wrap:wrap; gap:4px 16px; margin:8px 0 0; font-size:12.5px; color:var(--g-mute); }
+    .st-split-key b { margin-left:5px; font-family:var(--g-num); font-weight:700; color:var(--g-ink); }
+    .st-split-key span::before { content:''; display:inline-block; width:8px; height:8px; margin-right:6px; border-radius:2px; background:var(--g-ink); }
+    .st-split-key span:nth-child(2)::before { background:#9A9CA2; } .st-split-key span:nth-child(3)::before { background:#D6D3CC; }
+    .st-models { display:grid; grid-template-columns:1fr 1fr; gap:8px 22px; }
+    .st-models li { display:grid; grid-template-columns:auto minmax(16px,1fr) auto; align-items:center; gap:10px; font-size:13px; }
+    .st-models li > span:first-child { white-space:nowrap; }
+    .st-models li b { font-family:var(--g-num); font-weight:700; }
+    .st-models .bar { height:4px; overflow:hidden; border-radius:2px; background:#F0EEE9; }
+    .st-models .bar i { display:block; height:100%; border-radius:2px; background:var(--g-ink); transform-origin:left; animation:stGrow 1.3s cubic-bezier(.2,.7,.2,1) both; animation-delay:calc(var(--i) * 50ms + 400ms); }
+    .st-ontap { display:flex; flex-wrap:wrap; gap:6px; }
+    .st-ontap li { display:inline-flex; align-items:baseline; gap:6px; padding:4px 11px; border:1px solid var(--g-line); border-radius:999px; font-size:12.5px; color:var(--g-mute); background:var(--g-soft); }
+    .st-ontap li b { font-family:var(--g-num); font-weight:700; color:var(--g-ink); }
+
+    .st-sync { flex:2 1 360px; display:flex; flex-direction:column; padding-bottom:20px; }
+    .st-sync-nums { display:flex; gap:22px; margin:6px 0 12px; }
+    .st-sync-nums span { display:flex; flex-direction:column; font-size:12px; color:var(--g-mute); }
+    .st-sync-nums b { font-family:var(--g-num); font-size:26px; font-weight:700; color:var(--g-ink); font-variant-numeric:tabular-nums; }
+    .st-sync-nums .bad b { color:var(--g-red); }
+    .st-sync-state.warn { margin:4px 0 0; font-size:13px; color:#93450B; }
+    .st-sync-fail li { display:flex; gap:10px; padding:7px 0; border-top:1px solid var(--g-line); font-size:13px; }
+    .st-sync-fail li b { flex:none; font-weight:600; }
+    .st-sync-fail li span { min-width:0; overflow:hidden; color:var(--g-mute); text-overflow:ellipsis; white-space:nowrap; }
+    .st-sync-fail li.more { color:var(--g-mute); }
+    .st-changes { flex:3 1 520px; padding-bottom:16px; }
+    .st-change { display:grid; grid-template-columns:96px minmax(0,1fr) auto; align-items:center; gap:12px; padding:9px 0; border-top:1px solid var(--g-line); font-size:13px; color:inherit; text-decoration:none; }
+    .st-changes li:first-child .st-change { border-top:0; }
+    .st-change[href]:hover .main b { text-decoration:underline; }
+    .st-change .k { justify-self:start; padding:2px 8px; border-radius:10px; background:#eef1f5; font-size:12px; font-weight:600; white-space:nowrap; }
+    .st-change.port_down .k { background:#fbe7e6; color:#B42318; }
+    .st-change.port_up .k { background:#e3f5ea; color:#16794a; }
+    .st-change.slot_changed .k, .st-change.slot_added .k, .st-change.slot_removed .k { background:#fbefdc; color:#a15c07; }
+    .st-change .main { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+    .st-change .main em { font-style:normal; color:var(--g-mute); }
+    .st-change .main small { display:block; overflow:hidden; color:var(--g-mute); text-overflow:ellipsis; }
+    .st-change .when { color:var(--g-mute); font-variant-numeric:tabular-nums; white-space:nowrap; }
+    .st-gaps { flex:3 1 560px; display:flex; flex-direction:column; padding-bottom:20px; }
+    .st-gaps ul { flex:1; display:grid; grid-template-columns:repeat(auto-fit,minmax(max(220px,40%),1fr)); grid-auto-rows:1fr; gap:14px; margin-top:8px; }
+    .st-gaps li { display:flex; } .st-gaps li .st-gap { flex:1; }
+    .st-gap { display:flex; align-items:center; gap:14px; padding:14px; border-radius:14px; background:var(--g-soft); transition:background-color .25s; }
+    @media (hover:hover) and (pointer:fine) { .st-gap:hover { background:#EEECE7; } }
+    .st-gap svg { flex:0 0 52px; transform:rotate(-90deg); }
+    .st-gap circle { fill:none; stroke-width:6; }
+    .st-gap circle.track { stroke:var(--g-line); }
+    .st-gap circle.fill { stroke:var(--g-ink); stroke-linecap:round; stroke-dasharray:131.9; stroke-dashoffset:var(--off); animation:stRingFill 1.6s cubic-bezier(.2,.7,.2,1) both .3s; }
+    .st-gap .lb { display:block; font-size:13px; color:var(--g-mute); }
+    .st-gap .n { display:block; font-family:var(--g-num); font-size:24px; font-weight:700; letter-spacing:-.02em; }
+    .st-gap .n small { margin-left:6px; font-family:"IBM Plex Sans KR",sans-serif; font-size:12px; font-weight:500; letter-spacing:0; color:var(--g-mute); }
+
+    .st-link { position:absolute; inset:0; width:100%; height:100%; overflow:visible; pointer-events:none; z-index:20; }
+    .st-link path { fill:none; stroke:var(--g-accent); stroke-width:2; stroke-linecap:round; filter:drop-shadow(0 1px 2px rgba(0,0,0,.3)); transition:stroke-dashoffset 420ms cubic-bezier(.16,1,.3,1); }
+    .st-link circle { fill:var(--g-accent); }
+
+    @keyframes stRing { 0% { transform:scale(1); opacity:.75; } 100% { transform:scale(3); opacity:0; } }
+    @keyframes stDigit { from { transform:translateY(-70%); opacity:0; } }
+    @keyframes stGrow { from { transform:scaleX(0); } }
+    @keyframes stGrowY { from { transform:scaleY(0); } }
+    @keyframes stPop { 0% { opacity:0; transform:scale(0); } 70% { transform:scale(1.25); } 100% { opacity:1; transform:none; } }
+    @keyframes stMap { from { opacity:0; transform:scale(1.04); } }
+    @keyframes stRingFill { from { stroke-dashoffset:131.9; } }
+    @media (max-width:760px) {
+      .st-kpi { border-right:0; border-bottom:1px solid var(--g-line-2); }
+      .st-models { grid-template-columns:minmax(0,1fr); }
+      .st-link { display:none; }
+    }
+    @media (prefers-reduced-motion:reduce) { .st *, .st { animation:none !important; } .st-link path { transition:none; } }
+</style>
+
+<div class="st ib-page" data-stage-root>
+  <div class="st-head st-rise">
+    <h1 id="stTitle">운영 현황</h1>
+    <p>{% if oldest_case %}진행 중 이슈 {{ open_issues_count }}건 — 가장 오래된 <strong>{{ oldest_case.cluster|default:"클러스터 미지정" }}</strong> {{ oldest_case.days }}일째{% else %}진행 중인 이슈가 없습니다{% endif %}</p>
+    <div class="st-tools">
+      <span class="st-time"><i aria-hidden="true"></i><span data-live-clock>{{ dashboard_updated_at|date:"Y.m.d H:i" }}</span> 기준</span>
+      <a class="st-btn" href="{% url 'rack_list' %}">Rack 구성도</a>
+      <a class="st-btn primary" href="{% url 'issue_create' %}"><i class="fa-solid fa-plus" aria-hidden="true"></i>이슈 등록</a>
+    </div>
+  </div>
+
+  <section class="st-kpis st-rise" style="--delay:.08s" aria-label="요약 지표">
+    <a class="st-kpi" style="--dot:var(--g-red)" href="{% url 'issue_list' %}">
+      <span class="lb">진행 중 이슈</span>
+      <span class="row"><span class="val"><b class="flip">{{ open_issues_count }}</b><small>건</small></span>
+        <span class="st-ages" aria-hidden="true">{% for bar in age_bars %}<i class="{{ bar.level }}" style="height:{{ bar.height }}%;--i:{{ forloop.counter0 }}"></i>{% endfor %}</span></span>
+      <span class="note {% if oldest_case %}bad{% endif %}">{% if oldest_case %}가장 오래된 건 {{ oldest_case.days }}일째{% else %}없음{% endif %}</span>
+    </a>
+    <a class="st-kpi" style="--dot:var(--g-amber)" href="{% url 'rma_list' %}">
+      <span class="lb">미반납 RMA</span>
+      <span class="row"><span class="val"><b class="flip">{{ not_returned_rma_count }}</b><small>건</small></span>
+        <span class="st-cells" aria-hidden="true">{% for cell in rma_cells %}<i class="{{ cell }}" style="--i:{{ forloop.counter0 }}"></i>{% endfor %}</span></span>
+      <span class="note">반납 대기 {{ rma_waiting_count }}{% if delayed_rma_count %} · <b>지연배송 {{ delayed_rma_count }}</b>{% endif %}</span>
+    </a>
+    <a class="st-kpi" href="{% url 'installbase_list' %}">
+      <span class="lb">활성 장비</span>
+      <span class="val"><b class="flip">{{ active_storage_count }}</b><small>Set</small></span>
+      <span class="st-meter" aria-hidden="true"><i style="width:{{ active_percent }}%"></i></span>
+      <span class="note">클러스터 {{ cluster_total }}개 · 전체 {{ total_storage_count }} Set</span>
+    </a>
+    <a class="st-kpi" style="--dot:var(--g-accent)" href="{% url 'contract_expiry' %}?d=90">
+      <span class="lb">90일 내 계약 만료</span>
+      <span class="val"><b class="flip">{{ operations_health.maintenance_due }}</b><small>건</small></span>
+      <span class="st-meter" style="--bar:var(--g-accent)" aria-hidden="true"><i style="width:{{ maintenance_percent }}%"></i></span>
+      <span class="note">{% if maintenance_due_last %}{{ maintenance_due_last|date:"Y년 n월 j일" }}까지{% else %}없음{% endif %}</span>
+    </a>
+    <a class="st-kpi" style="--dot:{% if asup_broken %}var(--g-red){% else %}#16a34a{% endif %}" href="{% url 'aiq_health' %}?tab=asup">
+      <span class="lb">AutoSupport 끊김</span>
+      <span class="val"><b class="flip">{{ asup_broken|length }}</b><small>클러스터</small></span>
+      {% if asup_broken %}<span class="st-asup">{% for row in asup_broken|slice:":3" %}<span><em>{{ row.cluster__cluster_name }}</em><b>{% if row.days is None %}기록 없음{% else %}{{ row.days }}일째{% endif %}</b></span>{% endfor %}</span>
+      <span class="note bad">{% if asup_broken|length > 3 %}외 {{ asup_broken|length|add:"-3" }}개 · {% endif %}목록 보기 →</span>
+      {% else %}<span class="note">모든 클러스터 14일 안에 수신</span>{% endif %}
+    </a>
+  </section>
+
+  <div class="st-grid">
+    <section class="st-stage st-rise" style="--delay:.16s" aria-labelledby="stStageTitle">
+      <div class="st-stage-head">
+        <h2 id="stStageTitle">설치 현장<span>{{ site_total }} Set</span></h2>
+        <p class="st-legend"><span><i></i>설치 현장</span><span><i class="ring"></i>열린 케이스</span></p>
+      </div>
+      <div class="st-maps">
+        <div class="st-korea">
+          <div class="st-label"><h3 id="koreaMapTitle">국내</h3><span>{{ korea_equipment_count }} Set</span><button type="button" class="map-expand-button" data-expand-map="korea" aria-label="국내 설치 현황 지도 확대" title="지도 확대"><i class="fa-solid fa-expand"></i></button></div>
+          <div class="map-stage" data-map-stage="korea"><svg id="koreaMap" class="dashboard-map" viewBox="0 0 420 540" role="img" aria-labelledby="koreaMapTitle"><g aria-hidden="true"><path class="map-grid-line" d="M0 135H420M0 270H420M0 405H420M105 0V540M210 0V540M315 0V540"/>{% include 'installbase/_dashboard_korea_map_paths.html' %}</g><g data-map-markers></g></svg><div class="map-connector" data-map-connector></div><div class="map-tooltip" data-map-tooltip role="status"></div></div>
+        </div>
+        <div class="st-world">
+          <div class="st-label"><h3 id="worldMapTitle">해외</h3><span>{{ world_equipment_count }} Set</span><button type="button" class="map-expand-button" data-expand-map="world" aria-label="세계 설치 현황 지도 확대" title="지도 확대"><i class="fa-solid fa-expand"></i></button></div>
+          <div class="map-stage" data-map-stage="world"><svg id="worldMap" class="dashboard-map" viewBox="0 0 1000 500" role="img" aria-labelledby="worldMapTitle"><g aria-hidden="true"><path class="map-grid-line" d="M0 125H1000M0 250H1000M0 375H1000M250 0V500M500 0V500M750 0V500"/><g>{% include 'installbase/_dashboard_world_map_paths.html' %}</g></g><g data-map-markers></g></svg><div class="map-connector" data-map-connector></div><div class="map-tooltip" data-map-tooltip role="status"></div></div>
+          <div class="st-sites">
+            <div><h3>국내 주요 현장</h3><ol>{% for item in korea_top_locations %}<li data-pin-ref="{{ item.key }}" title="{{ item.label }}"><span>{{ item.label }}</span>{% if item.cases %}<em aria-label="열린 케이스 {{ item.cases }}건">케이스 {{ item.cases }}</em>{% endif %}<span class="bar" aria-hidden="true"><i style="width:{% widthratio item.count korea_top_locations.0.count 100 %}%;--i:{{ forloop.counter0 }}"></i></span><b>{{ item.count }}</b></li>{% empty %}<li><span>설치 정보 없음</span></li>{% endfor %}</ol></div>
+            <div><h3>해외 주요 현장</h3><ol>{% for item in world_top_locations %}<li data-pin-ref="{{ item.key }}" title="{{ item.label }}"><span>{{ item.label }}</span>{% if item.cases %}<em aria-label="열린 케이스 {{ item.cases }}건">케이스 {{ item.cases }}</em>{% endif %}<span class="bar" aria-hidden="true"><i style="width:{% widthratio item.count world_top_locations.0.count 100 %}%;--i:{{ forloop.counter0 }}"></i></span><b>{{ item.count }}</b></li>{% empty %}<li><span>설치 정보 없음</span></li>{% endfor %}</ol></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="st-panel st-queue st-rise" style="--delay:.24s" aria-labelledby="stQueueTitle">
+      <header><h2 id="stQueueTitle">진행 중 케이스<span>{{ open_cases|length }}건 · 오래된 순</span></h2><a href="{% url 'issue_list' %}">전체 보기 →</a></header>
+      {% if open_cases %}<ol>{% for case in open_cases %}<li><a class="st-case {% if case.days >= 30 %}hi{% elif case.days >= 14 %}mid{% endif %}" href="{% url 'issue_detail' case.issue.pk %}" {% if case.pin %}data-pin="{{ case.pin }}"{% endif %}>
+        <span class="main">
+          <span class="who"><b>{{ case.cluster|default:"클러스터 미지정" }}</b><span class="ib-pill {{ case.pill_class }}">{{ case.pill }}</span></span>
+          <span class="sub">{{ case.issue.title }}{% if not case.pin %} <em>· 현장 미지정</em>{% endif %}</span>
+          <span class="age" aria-hidden="true"><i style="width:{% widthratio case.days oldest_case.days|default:1 100 %}%;--i:{{ forloop.counter0 }}"></i></span>
+        </span>
+        <span class="days">{{ case.days }}<small>일째</small></span>
+      </a></li>{% endfor %}</ol>{% else %}<p class="st-empty">진행 중인 이슈가 없습니다.</p>{% endif %}
+    </section>
+  </div>
+
+  <div class="st-grid">
+    <section class="st-panel st-mix st-rise" style="--delay:.32s" aria-labelledby="stMixTitle">
+      <header><h2 id="stMixTitle">장비 구성<span>{{ active_storage_count }} Set</span></h2><a href="{% url 'installbase_list' %}">스토리지 →</a></header>
+      <div class="st-mix-body">
+        <div>
+          <h3>라인업</h3>
+          <div class="st-split" role="img" aria-label="{% for row in lineup_mix %}{{ row.label }} {{ row.count }} Set{% if not forloop.last %}, {% endif %}{% endfor %}">{% for row in lineup_mix %}<i style="flex:{{ row.count }}"></i>{% endfor %}</div>
+          <p class="st-split-key" aria-hidden="true">{% for row in lineup_mix %}<span>{{ row.label }}<b>{{ row.count }}</b></span>{% endfor %}</p>
+        </div>
+        <div>
+          <h3>모델별 수량</h3>
+          <ol class="st-models">{% for row in model_mix|slice:":8" %}<li><span>{{ row.label }}</span><span class="bar" aria-hidden="true"><i style="width:{% widthratio row.count model_mix.0.count 100 %}%;--i:{{ forloop.counter0 }}"></i></span><b>{{ row.count }}</b></li>{% empty %}<li><span>설치 정보 없음</span></li>{% endfor %}</ol>
+        </div>
+        <div>
+          <h3>ONTAP 릴리스</h3>
+          <ul class="st-ontap">{% for row in ontap_mix %}<li>{{ row.label }}<b>{{ row.count }}</b></li>{% endfor %}</ul>
+        </div>
+      </div>
+    </section>
+
+    <section class="st-panel st-gaps st-rise" style="--delay:.4s" aria-labelledby="stGapsTitle">
+      <header><h2 id="stGapsTitle">채워야 할 설치 정보<span>{{ active_storage_count }} Set 기준</span></h2></header>
+      <ul>{% for gap in install_gaps %}<li><a class="st-gap" href="{{ gap.href }}">
+        <svg aria-hidden="true" width="52" height="52" viewBox="0 0 52 52"><circle class="track" cx="26" cy="26" r="21"/><circle class="fill" cx="26" cy="26" r="21" style="--off:{{ gap.ring }}"/></svg>
+        <span><span class="lb">{{ gap.label }}</span><span class="n">{{ gap.count }}<small>완료 {{ gap.done }}%</small></span></span>
+      </a></li>{% endfor %}</ul>
+    </section>
+  </div>
+
+  <div class="st-grid">
+    <section class="st-panel st-sync st-rise" style="--delay:.48s" aria-labelledby="stSyncTitle">
+      <header><h2 id="stSyncTitle">Active IQ 동기화<span>{% if last_sync %}{{ last_sync.started_at|date:"n월 j일 H:i" }} 시작{% else %}기록 없음{% endif %}</span></h2><a href="{% url 'aiq_health' %}">AutoSupport · 위험 →</a></header>
+      {% if last_sync %}
+        {% if not last_sync.finished_at %}<p class="st-sync-state warn">아직 끝나지 않았거나 중간에 멈췄습니다.</p>{% endif %}
+        <div class="st-sync-nums"><span><b>{{ last_sync.ok_count }}</b>성공</span><span class="{% if last_sync.fail_count %}bad{% endif %}"><b>{{ last_sync.fail_count }}</b>실패</span><span><b>{{ last_sync.total }}</b>대상 클러스터</span></div>
+        {% if last_sync.failures %}<ul class="st-sync-fail">{% for f in last_sync.failures|slice:":5" %}<li><b>{{ f.cluster }}</b><span title="{{ f.error }}">{{ f.error|truncatechars:70 }}</span></li>{% endfor %}{% if last_sync.failures|length > 5 %}<li class="more">외 {{ last_sync.failures|length|add:"-5" }}개</li>{% endif %}</ul>
+        {% else %}<p class="st-empty">실패한 클러스터가 없습니다.</p>{% endif %}
+      {% else %}<p class="st-empty">아직 동기화 기록이 없습니다. 다음 예약 동기화부터 여기에 표시됩니다.</p>{% endif %}
+    </section>
+
+    <section class="st-panel st-changes st-rise" style="--delay:.56s" aria-labelledby="stChangesTitle">
+      <header><h2 id="stChangesTitle">포트 · 슬롯 변화<span>최근 7일 {{ recent_change_count }}건{% if recent_port_down %} · 끊김 {{ recent_port_down }}{% endif %}</span></h2></header>
+      {% if recent_changes %}<ol>{% for c in recent_changes %}<li><a class="st-change {{ c.kind }}" {% if c.ib_pk %}href="{% url 'installbase_detail' c.ib_pk %}"{% endif %}>
+        <span class="k">{{ c.get_kind_display }}</span>
+        <span class="main"><b>{{ c.cluster_name }}</b> <em>{{ c.host_name }} · {{ c.target }}</em>{% if c.kind|slice:":4" == "slot" %}<small>{{ c.before|default:"없음" }} → {{ c.after|default:"없음" }}</small>{% endif %}</span>
+        <span class="when">{{ c.detected_at|date:"n/j H:i" }}</span>
+      </a></li>{% endfor %}</ol>{% else %}<p class="st-empty">최근 7일 동안 바뀐 포트 연결이나 슬롯 카드가 없습니다.</p>{% endif %}
+    </section>
+  </div>
+
+  <svg class="st-link" aria-hidden="true"><path data-link-path d=""/><circle data-link-dot r="0"/></svg>
+
+  <dialog id="mapExpandDialog" class="map-expand-dialog" aria-labelledby="mapExpandTitle">
+    <div class="map-expand-header"><h3 id="mapExpandTitle"></h3><button type="button" class="map-expand-close" data-close-map aria-label="확대 지도 닫기"><i class="fa-solid fa-xmark"></i></button></div>
+    <div class="map-expand-body" data-map-expand-host></div>
+  </dialog>
+</div>
+
+{{ dashboard_map_data|json_script:"dashboard-map-data" }}
+<script>
+    (() => {
+        const dataElement = document.getElementById('dashboard-map-data');
+        if (!dataElement) return;
+
+        const mapData = JSON.parse(dataElement.textContent);
+        const svgNamespace = 'http://www.w3.org/2000/svg';
+
+        const projectWorld = (point) => ({
+            x: ((Number(point.lon) + 180) / 360) * 1000,
+            y: ((90 - Number(point.lat)) / 180) * 500,
+        });
+
+        const projectKorea = (point) => ({
+            x: Math.max(18, Math.min(402, ((Number(point.lon) - 124.5) / 6.5) * 420)),
+            y: Math.max(18, Math.min(522, ((38.7 - Number(point.lat)) / 5.9) * 540)),
+        });
+
+        function setTooltipContent(tooltip, point) {
+            tooltip.replaceChildren();
+            const title = document.createElement('strong');
+            title.textContent = point.label;
+            const address = document.createElement('span');
+            address.textContent = point.address || point.label;
+            const count = document.createElement('b');
+            count.textContent = `${point.count}대 설치`;
+            tooltip.append(title, address, count);
+            if (point.cases) {
+                const cases = document.createElement('b');
+                cases.textContent = `열린 케이스 ${point.cases}건`;
+                tooltip.append(cases);
+            }
+        }
+
+        function positionMarkers(points, project) {
+            return points.map((point) => {
+                const position = project(point);
+                const radius = Math.max(6, Math.min(10, 5 + Math.sqrt(Number(point.count))));
+                return {point, radius, x:position.x, y:position.y};
+            });
+        }
+
+        function renderMap(name, points, project, width, height) {
+            const stage = document.querySelector(`[data-map-stage="${name}"]`);
+            if (!stage) return;
+            const markerLayer = stage.querySelector('[data-map-markers]');
+            const tooltip = stage.querySelector('[data-map-tooltip]');
+            const connector = stage.querySelector('[data-map-connector]');
+
+            if (!points.length) {
+                const empty = document.createElement('div');
+                empty.className = 'map-empty';
+                empty.textContent = '표시할 설치 위치가 없습니다.';
+                stage.appendChild(empty);
+                return;
+            }
+
+            const placed = positionMarkers(points, project);
+            placed.forEach(({point, radius, x, y}, markerIndex) => {
+                const group = document.createElementNS(svgNamespace, 'g');
+                const glow = document.createElementNS(svgNamespace, 'circle');
+                const hitArea = document.createElementNS(svgNamespace, 'circle');
+                const marker = document.createElementNS(svgNamespace, 'circle');
+
+                glow.setAttribute('class', 'map-marker-glow');
+                glow.setAttribute('cx', x);
+                glow.setAttribute('cy', y);
+                glow.setAttribute('r', radius * 1.7);
+                glow.setAttribute('data-map-base-radius', radius * 1.7);
+
+                marker.setAttribute('class', 'map-marker');
+                marker.setAttribute('cx', x);
+                marker.setAttribute('cy', y);
+                marker.setAttribute('r', radius);
+                marker.setAttribute('data-map-base-radius', radius);
+                marker.setAttribute('tabindex', '0');
+                marker.setAttribute('role', 'img');
+                marker.setAttribute('aria-label', `${point.label}, ${point.count}대 설치`);
+
+                hitArea.setAttribute('cx', x);
+                hitArea.setAttribute('cy', y);
+                hitArea.setAttribute('r', radius + 7);
+                hitArea.setAttribute('data-map-base-radius', radius + 7);
+                hitArea.setAttribute('fill', 'transparent');
+                hitArea.setAttribute('pointer-events', 'all');
+
+                const showTooltip = () => {
+                    setTooltipContent(tooltip, point);
+                    const markerRect = marker.getBoundingClientRect();
+                    const stageRect = stage.getBoundingClientRect();
+                    tooltip.classList.add('is-visible');
+                    const centerX = markerRect.left - stageRect.left + markerRect.width / 2;
+                    const centerY = markerRect.top - stageRect.top + markerRect.height / 2;
+                    const boxWidth = tooltip.offsetWidth;
+                    const boxHeight = tooltip.offsetHeight;
+                    const margin = 14;
+                    const gap = 30;
+                    const clamp = (value, minimum, maximum) => Math.max(minimum, Math.min(maximum, value));
+                    const candidates = [
+                        {side:'right', space:stageRect.width-centerX, left:centerX+gap, top:centerY-boxHeight/2},
+                        {side:'left', space:centerX, left:centerX-gap-boxWidth, top:centerY-boxHeight/2},
+                        {side:'bottom', space:stageRect.height-centerY, left:centerX-boxWidth/2, top:centerY+gap},
+                        {side:'top', space:centerY, left:centerX-boxWidth/2, top:centerY-gap-boxHeight},
+                    ];
+                    const preferredSides = [
+                        ['right','top','left','bottom'], ['left','bottom','right','top'],
+                        ['top','left','bottom','right'], ['bottom','right','top','left'],
+                    ][markerIndex % 4];
+                    const fits = (candidate) => candidate.space >= (
+                        candidate.side === 'left' || candidate.side === 'right' ? boxWidth + gap + margin : boxHeight + gap + margin
+                    );
+                    let selected = preferredSides.map((side) => candidates.find((item) => item.side === side)).find(fits);
+                    if (!selected) selected = [...candidates].sort((a, b) => b.space - a.space)[0];
+
+                    const left = clamp(selected.left, margin, stageRect.width - boxWidth - margin);
+                    const top = clamp(selected.top, margin, stageRect.height - boxHeight - margin);
+                    tooltip.style.left = `${left}px`;
+                    tooltip.style.top = `${top}px`;
+
+                    let endX = left + boxWidth / 2;
+                    let endY = top + boxHeight / 2;
+                    if (selected.side === 'right') endX = left;
+                    if (selected.side === 'left') endX = left + boxWidth;
+                    if (selected.side === 'bottom') endY = top;
+                    if (selected.side === 'top') endY = top + boxHeight;
+                    const deltaX = endX - centerX;
+                    const deltaY = endY - centerY;
+                    connector.style.left = `${centerX}px`;
+                    connector.style.top = `${centerY}px`;
+                    connector.style.width = `${Math.hypot(deltaX, deltaY)}px`;
+                    connector.style.transform = `rotate(${Math.atan2(deltaY, deltaX)}rad)`;
+                    connector.classList.add('is-visible');
+                };
+                const hideTooltip = () => {
+                    tooltip.classList.remove('is-visible');
+                    connector.classList.remove('is-visible');
+                };
+                group.addEventListener('mouseenter', showTooltip);
+                group.addEventListener('mouseleave', hideTooltip);
+                marker.addEventListener('focus', showTooltip);
+                marker.addEventListener('blur', hideTooltip);
+
+                const pinLabel = document.createElementNS('http://www.w3.org/2000/svg', 'text');
+                pinLabel.setAttribute('class', 'map-pin-count');
+                // 가까운 핀이 먼저 놓였으면 숫자를 왼쪽에 붙여 겹치지 않게 한다.
+                const crowded = placed.slice(0, markerIndex).some((other) => Math.hypot(other.x - x, other.y - y) < 24);
+                pinLabel.setAttribute('x', crowded ? x - radius - 5 : x + radius + 5);
+                pinLabel.setAttribute('y', y + 5);
+                // 확대할 때 글자 크기와 핀과의 간격을 되돌리려고 기준값을 남긴다
+                Object.assign(pinLabel.dataset, {cx:x, cy:y, dx:crowded ? -(radius + 5) : radius + 5});
+                if (crowded) pinLabel.setAttribute('text-anchor', 'end');
+                pinLabel.textContent = point.count;
+                group.setAttribute('class', 'map-pin');
+                group.dataset.pin = point.key;
+                group.append(glow, hitArea);
+                if (point.cases) {
+                    const ring = document.createElementNS(svgNamespace, 'circle');
+                    ring.setAttribute('class', 'map-case-ring');
+                    ring.setAttribute('cx', x);
+                    ring.setAttribute('cy', y);
+                    ring.setAttribute('r', radius + 4);
+                    ring.setAttribute('data-map-base-radius', radius + 4);
+                    group.append(ring);
+                    group.classList.add('has-case');
+                    marker.setAttribute('aria-label', `${point.label}, ${point.count}대 설치, 열린 케이스 ${point.cases}건`);
+                }
+                group.append(marker, pinLabel);
+                markerLayer.appendChild(group);
+            });
+        }
+
+        function enableMapZoom(stage, baseWidth, baseHeight) {
+            const svg = stage.querySelector('.dashboard-map');
+            if (!svg) return;
+            const hint = document.createElement('div');
+            hint.className = 'map-zoom-hint';
+            hint.setAttribute('role', 'status');
+            hint.textContent = 'Ctrl + 스크롤하면 지도를 확대/축소할 수 있습니다.';
+            const reset = document.createElement('button');
+            reset.type = 'button';
+            reset.className = 'map-zoom-reset';
+            reset.setAttribute('aria-label', '지도 확대 초기화');
+            reset.innerHTML = '<i class="fa-solid fa-rotate-left" aria-hidden="true"></i><span>100%</span>';
+            stage.append(hint, reset);
+
+            const maxScale = 10;
+            const state = {scale:1, x:0, y:0, hintTimer:null, drag:null};
+            const clamp = (value, minimum, maximum) => Math.max(minimum, Math.min(maximum, value));
+            const update = () => {
+                const viewWidth = baseWidth / state.scale;
+                const viewHeight = baseHeight / state.scale;
+                state.x = clamp(state.x, 0, baseWidth - viewWidth);
+                state.y = clamp(state.y, 0, baseHeight - viewHeight);
+                svg.setAttribute('viewBox', `${state.x} ${state.y} ${viewWidth} ${viewHeight}`);
+                stage.querySelectorAll('[data-map-base-radius]').forEach((circle) => {
+                    circle.setAttribute('r', Number(circle.getAttribute('data-map-base-radius')) / state.scale);
+                });
+                stage.querySelectorAll('.map-pin-count').forEach((label) => {
+                    const {cx, cy, dx} = label.dataset;
+                    label.setAttribute('x', Number(cx) + Number(dx) / state.scale);
+                    label.setAttribute('y', Number(cy) + 5 / state.scale);
+                    label.style.fontSize = `${14 / state.scale}px`;
+                    label.style.strokeWidth = `${3 / state.scale}px`;
+                });
+                reset.querySelector('span').textContent = `${Math.round(state.scale * 100)}%`;
+                reset.classList.toggle('is-visible', state.scale > 1.01);
+                stage.classList.toggle('is-zoomed', state.scale > 1.01);
+                stage.querySelector('[data-map-tooltip]')?.classList.remove('is-visible');
+                stage.querySelector('[data-map-connector]')?.classList.remove('is-visible');
+            };
+            const showHint = () => {
+                hint.classList.add('is-visible');
+                window.clearTimeout(state.hintTimer);
+                state.hintTimer = window.setTimeout(() => hint.classList.remove('is-visible'), 1500);
+            };
+
+            stage.addEventListener('wheel', (event) => {
+                if (!event.ctrlKey) {
+                    showHint();
+                    return;
+                }
+                event.preventDefault();
+                const oldScale = state.scale;
+                const nextScale = clamp(oldScale * Math.exp(-event.deltaY * .0018), 1, maxScale);
+                if (Math.abs(nextScale - oldScale) < .001) return;
+                const oldWidth = baseWidth / oldScale;
+                const oldHeight = baseHeight / oldScale;
+                const point = svg.createSVGPoint();
+                point.x = event.clientX;
+                point.y = event.clientY;
+                const local = point.matrixTransform(svg.getScreenCTM().inverse());
+                const anchorX = clamp((local.x - state.x) / oldWidth, 0, 1);
+                const anchorY = clamp((local.y - state.y) / oldHeight, 0, 1);
+                const newWidth = baseWidth / nextScale;
+                const newHeight = baseHeight / nextScale;
+                state.x = local.x - anchorX * newWidth;
+                state.y = local.y - anchorY * newHeight;
+                state.scale = nextScale;
+                update();
+            }, {passive:false});
+            reset.addEventListener('click', () => {
+                state.scale = 1;
+                state.x = 0;
+                state.y = 0;
+                update();
+            });
+
+            svg.addEventListener('pointerdown', (event) => {
+                if (state.scale <= 1.01 || event.button !== 0 || event.target.closest?.('.map-zoom-reset')) return;
+                const matrix = svg.getScreenCTM();
+                if (!matrix) return;
+                state.drag = {
+                    pointerId:event.pointerId,
+                    clientX:event.clientX,
+                    clientY:event.clientY,
+                    originX:state.x,
+                    originY:state.y,
+                    unitsPerPixelX:1 / Math.abs(matrix.a || 1),
+                    unitsPerPixelY:1 / Math.abs(matrix.d || 1),
+                };
+                svg.setPointerCapture(event.pointerId);
+                stage.classList.add('is-dragging');
+                event.preventDefault();
+            });
+            svg.addEventListener('pointermove', (event) => {
+                if (!state.drag || state.drag.pointerId !== event.pointerId) return;
+                state.x = state.drag.originX - (event.clientX - state.drag.clientX) * state.drag.unitsPerPixelX;
+                state.y = state.drag.originY - (event.clientY - state.drag.clientY) * state.drag.unitsPerPixelY;
+                update();
+            });
+            const finishDrag = (event) => {
+                if (!state.drag || state.drag.pointerId !== event.pointerId) return;
+                if (svg.hasPointerCapture(event.pointerId)) svg.releasePointerCapture(event.pointerId);
+                state.drag = null;
+                stage.classList.remove('is-dragging');
+            };
+            svg.addEventListener('pointerup', finishDrag);
+            svg.addEventListener('pointercancel', finishDrag);
+            svg.addEventListener('dragstart', event => event.preventDefault());
+        }
+
+        renderMap('world', mapData.world || [], projectWorld, 1000, 500);
+        renderMap('korea', mapData.korea || [], projectKorea, 420, 540);
+        enableMapZoom(document.querySelector('[data-map-stage="world"]'), 1000, 500);
+        enableMapZoom(document.querySelector('[data-map-stage="korea"]'), 420, 540);
+
+        const expandDialog = document.getElementById('mapExpandDialog');
+        const expandHost = expandDialog?.querySelector('[data-map-expand-host]');
+        const expandTitle = document.getElementById('mapExpandTitle');
+        let expandedStage = null;
+        let originalParent = null;
+        let originalNextSibling = null;
+        let expandOpener = null;
+
+        function restoreExpandedMap() {
+            if (!expandedStage || !originalParent) return;
+            originalParent.insertBefore(expandedStage, originalNextSibling);
+            expandedStage = null;
+            originalParent = null;
+            originalNextSibling = null;
+            expandOpener?.focus();
+            expandOpener = null;
+        }
+
+        document.querySelectorAll('[data-expand-map]').forEach((button) => {
+            button.addEventListener('click', () => {
+                if (!expandDialog || !expandHost || expandDialog.open) return;
+                const name = button.dataset.expandMap;
+                const stage = document.querySelector(`[data-map-stage="${name}"]`);
+                if (!stage) return;
+                expandedStage = stage;
+                originalParent = stage.parentNode;
+                originalNextSibling = stage.nextSibling;
+                expandOpener = button;
+                expandTitle.textContent = name === 'world' ? '세계 설치 현황' : '국내 설치 현황';
+                expandHost.appendChild(stage);
+                expandDialog.showModal();
+            });
+        });
+        expandDialog?.querySelector('[data-close-map]')?.addEventListener('click', () => expandDialog.close());
+        expandDialog?.addEventListener('click', (event) => {
+            if (event.target === expandDialog) expandDialog.close();
+        });
+        expandDialog?.addEventListener('close', restoreExpandedMap);
+
+        // 케이스·현장 목록에 올리면 무대 위 해당 핀까지 선을 긋는다.
+        const root = document.querySelector('[data-stage-root]');
+        const linkPath = root?.querySelector('[data-link-path]');
+        const linkDot = root?.querySelector('[data-link-dot]');
+        let linked = [];
+        const clearLink = () => {
+            linked.forEach((element) => element.classList.remove('is-linked'));
+            linked = [];
+            linkPath?.setAttribute('d', '');
+            linkDot?.setAttribute('r', 0);
+        };
+        const drawLink = (source) => {
+            clearLink();
+            const key = source.dataset.pin || source.dataset.pinRef;
+            const pin = key && [...document.querySelectorAll('.map-pin')].find((group) => group.dataset.pin === key);
+            if (!pin || !root || expandDialog?.open || getComputedStyle(root.querySelector('.st-link')).display === 'none') return;
+            const marker = pin.querySelector('.map-marker').getBoundingClientRect();
+            if (!marker.width) return;
+            const box = root.getBoundingClientRect();
+            const from = source.getBoundingClientRect();
+            const startsRight = from.left > marker.right;
+            const x1 = (startsRight ? from.left : from.right) - box.left;
+            const y1 = from.top + from.height / 2 - box.top;
+            const x2 = marker.left + marker.width / 2 - box.left;
+            const y2 = marker.top + marker.height / 2 - box.top;
+            const bend = Math.max(60, Math.abs(x2 - x1) * .45) * (startsRight ? -1 : 1);
+            linkPath.setAttribute('d', `M${x1} ${y1} C${x1 + bend} ${y1} ${x2 - bend} ${y2} ${x2} ${y2}`);
+            const length = linkPath.getTotalLength();
+            linkPath.style.transition = 'none';
+            linkPath.style.strokeDasharray = length;
+            linkPath.style.strokeDashoffset = length;
+            linkPath.getBoundingClientRect();
+            linkPath.style.transition = '';
+            linkPath.style.strokeDashoffset = 0;
+            linkDot.setAttribute('cx', x1);
+            linkDot.setAttribute('cy', y1);
+            linkDot.setAttribute('r', 3.5);
+            linked = [pin, source];
+            linked.forEach((element) => element.classList.add('is-linked'));
+        };
+        document.querySelectorAll('[data-pin], [data-pin-ref]').forEach((source) => {
+            if (source.classList.contains('map-pin')) return;
+            source.addEventListener('mouseenter', () => drawLink(source));
+            source.addEventListener('focus', () => drawLink(source));
+            source.addEventListener('mouseleave', clearLink);
+            source.addEventListener('blur', clearLink);
+        });
+        window.addEventListener('resize', clearLink);
+        document.querySelector('.ib-scroll, .ib-main')?.addEventListener('scroll', clearLink, {passive:true});
+
+        // 지표 숫자는 자리마다 넘겨지며 나타난다.
+        document.querySelectorAll('.flip').forEach((number) => {
+            const digits = [...number.textContent.trim()];
+            number.setAttribute('aria-label', number.textContent.trim());
+            number.replaceChildren(...digits.map((digit, index) => {
+                const cell = document.createElement('i');
+                cell.setAttribute('aria-hidden', 'true');
+                cell.style.setProperty('--d', index);
+                cell.textContent = digit;
+                return cell;
+            }));
+        });
+    })();
+</script>
+<script>
+    // 기준 시각을 초 단위로 갱신한다 (서울 시간).
+    (() => {
+        const clock = document.querySelector('[data-live-clock]');
+        if (!clock) return;
+        const tick = () => {
+            const p = new Date().toLocaleString('sv-SE', {timeZone:'Asia/Seoul', hour12:false});
+            clock.textContent = p.slice(0, 10).replace(/-/g, '.') + ' ' + p.slice(11, 19);
+        };
+        tick(); setInterval(tick, 1000);
+    })();
+</script>
+{% endblock %}

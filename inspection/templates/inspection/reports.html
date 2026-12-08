@@ -1,0 +1,89 @@
+{% extends 'base.html' %}
+{% block title %}작성 완료 리포트{% endblock %}
+{% block content %}
+<style>
+    .rp-table { table-layout: fixed; }
+    .rp-table col.c-doc { width: 160px; } .rp-table col.c-per { width: 120px; } .rp-table col.c-day { width: 96px; } .rp-table col.c-who { width: 90px; } .rp-table col.c-st { width: 104px; } .rp-table col.c-ac { width: 220px; }
+    .rp-table td { height: 54px; }
+    .rp-sv b { display: block; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .rp-sv small { display: block; color: var(--ib-muted); font-size: 12.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .rp-doc { font-family: var(--ib-mono, monospace); font-size: 12.5px; color: var(--ib-muted); }
+    .rp-st { font-weight: 500; white-space: nowrap; }
+    .rp-st.draft { color: var(--ib-amber); } .rp-st.done { color: var(--ib-green); } .rp-st.sent { color: var(--ib-blue); } .rp-st.signed { color: var(--ib-navy); }
+    .rp-acts { display: flex; justify-content: flex-end; gap: 6px; }
+    .rp-acts .ib-btn { height: 32px; padding: 0 12px; font-size: 13px; }
+    .rp-acts form { margin: 0; }
+    .rp-acts .ib-btn[aria-disabled="true"] { opacity: .45; pointer-events: none; }
+    .rp-tools select { height: 38px; padding: 0 10px; border: 1px solid var(--ib-line-2); border-radius: 10px; background: var(--ib-panel); color: var(--ib-text); font-size: 14px; }
+    .rp-pages { display: flex; justify-content: center; gap: 8px; margin: 16px 0; }
+    @media (max-width: 760px) {
+        .rp-table thead, .rp-table colgroup { display: none; }
+        .rp-table, .rp-table tbody, .rp-table tr, .rp-table td { display: block; width: 100%; height: auto; }
+        .rp-table tr { padding: 10px 16px; border-bottom: 1px solid var(--ib-line); }
+        .rp-table tr td { padding: 2px 0; border: 0; }
+        .rp-table tr td:first-child { padding-left: 0; }  /* ib.css의 첫 칸 18px 여백을 카드형에서는 뺀다 */
+        .rp-table td[data-l]::before { content: attr(data-l) " · "; color: var(--ib-muted); font-size: 12px; }
+        .rp-acts { justify-content: flex-start; flex-wrap: wrap; margin-top: 6px; }
+    }
+</style>
+<div class="ib-page">
+    <section class="ib-phero">
+        <div class="tx"><h1>작성 완료 리포트</h1><p>점검 완료 저장한 정기점검 리포트를 연도·월·주기별로 봅니다 · 서명본을 받은 리포트는 표지가 서명본으로 바뀌어 내려받아집니다</p></div>
+        <div class="acts"><a class="ib-btn" href="{% url 'inspection_home' %}">정기점검으로</a></div>
+    </section>
+
+    <form method="get" class="ib-tools rp-tools">
+        <select name="y" aria-label="연도" onchange="this.form.submit()">{% for y in years %}<option value="{{ y }}"{% if y == year %} selected{% endif %}>{{ y }}년</option>{% endfor %}</select>
+        <select name="m" aria-label="월" onchange="this.form.submit()"><option value="">월 전체</option>{% for m in months %}<option value="{{ m }}"{% if m == month %} selected{% endif %}>{{ m }}월</option>{% endfor %}</select>
+        <select name="c" aria-label="주기" onchange="this.form.submit()"><option value="">주기 전체</option>{% for k, label in cycles %}<option value="{{ k }}"{% if k == cycle %} selected{% endif %}>{{ label }}</option>{% endfor %}</select>
+        {% if st %}<input type="hidden" name="s" value="{{ st }}">{% endif %}
+        <input type="search" class="ib-tool-search" name="q" value="{{ q }}" placeholder="제목, 문서번호, 고객사, 클러스터" aria-label="리포트 검색">
+        {% if q or st or month or cycle %}<a class="ib-link" href="?y={{ year }}">초기화</a>{% endif %}
+    </form>
+    <div class="ib-tools">
+        {% for key, label, n in chips %}<a class="ib-chip" href="?{{ keep }}{% if key %}&amp;s={{ key }}{% endif %}" aria-pressed="{% if st == key %}true{% else %}false{% endif %}">{{ label }} <b>{{ n }}</b></a>{% endfor %}
+        <span class="count">{% if page.paginator.count %}{{ page.start_index }}–{{ page.end_index }} / {{ page.paginator.count }}{% else %}0건{% endif %}</span>
+    </div>
+
+    <section class="ib-card">
+        {% if page.object_list %}
+        <table class="ib-table rp-table">
+            <colgroup><col><col class="c-doc"><col class="c-per"><col class="c-day"><col class="c-who"><col class="c-st"><col class="c-ac"></colgroup>
+            <thead><tr><th>리포트</th><th>문서번호</th><th>점검 기간</th><th>점검일</th><th>작성자</th><th>상태</th><th></th></tr></thead>
+            <tbody>
+            {% for r in page %}
+            {% with n=r.clusters.all|length %}
+            <tr>
+                <td class="rp-sv"><b>{{ r.title|default:"(제목 없음)" }}</b><small>{% for c in r.clusters.all|slice:":3" %}{{ c.name }}{% if not forloop.last %}, {% endif %}{% empty %}클러스터 없음{% endfor %}{% if n > 3 %} 외 {{ n|add:"-3" }}개{% endif %}</small></td>
+                <td data-l="문서번호"><span class="rp-doc">{{ r.doc_no|default:"—" }}</span></td>
+                <td data-l="점검 기간">{{ r.period_label|default:"미지정" }}</td>
+                <td data-l="점검일">{{ r.inspected_at|date:"Y.m.d"|default:"—" }}</td>
+                <td data-l="작성자">{% if r.author %}{{ r.author.last_name }}{{ r.author.first_name }}{% if not r.author.last_name and not r.author.first_name %}{{ r.author.username }}{% endif %}{% else %}—{% endif %}</td>
+                <td data-l="상태"><span class="rp-st {{ r.status }}">{{ r.get_status_display }}</span></td>
+                <td><div class="rp-acts">
+                    <a class="ib-btn" href="{% if r.status == 'draft' %}{% url 'inspection_edit' r.pk %}{% else %}{% url 'inspection_view' r.pk %}{% endif %}">{% if r.status == 'draft' %}계속 작성{% else %}보기{% endif %}</a>
+                    {% if r.status == 'draft' %}<span class="ib-btn" aria-disabled="true" title="점검 완료 저장한 리포트만 내려받을 수 있습니다">내려받기</span>
+                    {% else %}<a class="ib-btn" href="{% url 'inspection_download' r.pk %}">내려받기</a>{% endif %}
+                    {% if r.deletable %}<form method="post" action="{% url 'inspection_delete' r.pk %}" data-confirm="&quot;{{ r.title|default:'제목 없음' }}&quot; 리포트를 삭제할까요?{% if r.doc_no %} 문서번호 {{ r.doc_no }}도 함께 사라집니다.{% endif %} 되돌릴 수 없습니다.">{% csrf_token %}<input type="hidden" name="next" value="{{ request.get_full_path }}"><button type="submit" class="ib-btn danger">삭제</button></form>
+                    {% else %}<span class="ib-btn danger" aria-disabled="true" title="고객에게 발송했거나 서명본을 받은 리포트는 지울 수 없습니다">삭제</span>{% endif %}
+                </div></td>
+            </tr>
+            {% endwith %}
+            {% endfor %}
+            </tbody>
+        </table>
+        {% else %}
+        <div class="ib-empty">{{ year }}년{% if month %} {{ month }}월{% endif %}에 조건에 맞는 작성 완료 리포트가 없습니다.</div>
+        {% endif %}
+    </section>
+
+    {% if page.has_other_pages %}<nav class="rp-pages">
+        {% if page.has_previous %}<a class="ib-btn" href="?{{ keep }}{% if st %}&amp;s={{ st }}{% endif %}&amp;page={{ page.previous_page_number }}">이전</a>{% endif %}
+        <span class="ib-mini primary">{{ page.number }} / {{ page.paginator.num_pages }}</span>
+        {% if page.has_next %}<a class="ib-btn" href="?{{ keep }}{% if st %}&amp;s={{ st }}{% endif %}&amp;page={{ page.next_page_number }}">다음</a>{% endif %}
+    </nav>{% endif %}
+</div>
+<script>
+document.querySelectorAll('form[data-confirm]').forEach(f => f.addEventListener('submit', e => { if (!confirm(f.dataset.confirm)) e.preventDefault(); }));
+</script>
+{% endblock %}

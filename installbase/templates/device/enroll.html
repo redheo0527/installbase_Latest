@@ -1,0 +1,32 @@
+{% extends 'base.html' %}
+{% block title %}기기 등록{% endblock %}
+{% block content %}
+<div class="mx-auto max-w-3xl px-5 py-8">
+  <header class="mb-7"><p class="text-xs font-black uppercase tracking-[.2em] text-[#0067c5]">External Access</p><h1 class="mt-2 text-3xl font-black text-slate-900">이 기기 등록</h1>
+    <p class="mt-2 text-sm text-slate-500">외부에서 접속하려면 이 PC를 등록하고 관리자 승인을 받아야 합니다. 한 사람당 {{ limit }}개까지 등록할 수 있습니다.</p></header>
+  {% include 'device/_messages.html' %}
+  <p id="dvNoApp" hidden class="mb-4 rounded-xl bg-amber-50 px-4 py-3 text-sm font-bold text-amber-800">기기 등록은 Installbase 전용 프로그램에서만 할 수 있습니다.</p>
+  {% if full %}
+  <section class="rounded-[2rem] bg-white p-7 shadow-sm">
+    <h2 class="text-lg font-black text-slate-900">등록된 기기가 {{ limit }}개입니다</h2>
+    <p class="mt-1 text-sm text-slate-500">새 기기를 등록하려면 아래에서 지울 기기를 골라 OTP를 입력하세요. 지운 기기에서는 바로 외부 접속이 끊깁니다.</p>
+    <table class="mt-5 w-full text-left text-sm"><thead class="text-[11px] font-black text-slate-400"><tr><th class="py-2">기기 이름</th><th class="py-2">PC 호스트명</th><th class="py-2">상태</th><th class="py-2">마지막 사용</th><th class="py-2">삭제</th></tr></thead><tbody>
+    {% for d in mine %}<tr class="border-t border-slate-100"><td class="py-3 font-bold">{{ d.name }}</td><td class="py-3 text-slate-500">{{ d.hostname|default:'-' }}</td><td class="py-3 text-xs font-black">{{ d.get_status_display }}</td><td class="py-3 text-xs text-slate-500">{{ d.last_used_at|date:'Y-m-d H:i'|default:'-' }}</td><td class="py-3">{% include 'device/_otp_delete.html' %}</td></tr>{% endfor %}
+    </tbody></table>
+  </section>
+  {% else %}
+  <form method="post" id="dvForm" class="space-y-4 rounded-[2rem] bg-white p-7 shadow-sm">{% csrf_token %}
+    <input type="hidden" name="hostname" value="{{ hostname }}">
+    <div><label for="dvName" class="mb-1 block text-xs font-black text-slate-500">기기 이름</label>
+      <input id="dvName" name="name" maxlength="60" required value="{{ hostname }}" placeholder="예: 노트북(집)" class="w-full rounded-xl border border-slate-200 p-3">
+      {% if hostname %}<p class="mt-1 text-xs text-slate-400">PC 호스트명: {{ hostname }}</p>{% endif %}
+      {% if error %}<p class="mt-1 text-xs font-bold text-rose-600">{{ error }}</p>{% endif %}</div>
+    <button class="w-full rounded-xl bg-[#0067B3] px-5 py-3 text-sm font-black text-white">등록 요청</button>
+  </form>
+  {% endif %}
+</div>
+<script>
+  // 전용 프로그램(WebView2)에만 있는 통로. 일반 브라우저면 등록 폼을 숨긴다(토큰을 받을 곳이 없다)
+  if (!(window.chrome && window.chrome.webview)) { document.getElementById('dvNoApp').hidden = false; const f = document.getElementById('dvForm'); if (f) f.hidden = true; }
+</script>
+{% endblock %}

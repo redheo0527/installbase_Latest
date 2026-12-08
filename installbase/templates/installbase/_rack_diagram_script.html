@@ -1,0 +1,98 @@
+{% load rack_assets %}
+{{ cluster_names_json|json_script:"rack-cluster-names" }}
+{{ rack_export_meta|json_script:"rack-export-meta" }}
+<script data-rack-asset="html-to-image-1.11.13.js">{% rack_asset_source 'html-to-image' %}</script>
+<script data-rack-asset="rack-interactions.js">{% rack_asset_source 'rack-interactions' %}</script>
+<script>
+const rackClusterColors = new Map();
+const rackClusterPalette = ['#00e5ff', '#ffe600', '#ff6bff', '#5cff75', '#ff657a', '#80bfff', '#ff9f43', '#df9aff', '#c8ff4d', '#ff8dc7', '#29ffd0', '#b3bdff'];
+JSON.parse(document.getElementById('rack-cluster-names').textContent).forEach((name, index) => {
+  rackClusterColors.set(name, rackClusterPalette[index] || `hsl(${((index - rackClusterPalette.length) * 137.508 + 20) % 360} 100% 72%)`);
+});
+function rackClusterName(item) {
+  return ['asset', 'shelf'].includes(item.item_type) ? (item.cluster || '').trim() : '';
+}
+function renderRackClusterLegend(placements, itemFor) {
+  const legend = document.getElementById('rackClusterLegend');
+  if (!legend) return;
+  legend.replaceChildren();
+  const names = [...new Set(placements.map(item => rackClusterName(itemFor(item))).filter(Boolean))].sort();
+  names.forEach(name => {
+    const entry = document.createElement('span'); entry.className = 'rack-cluster-key'; entry.setAttribute('role', 'listitem');
+    const swatch = document.createElement('span'); swatch.className = 'rack-cluster-swatch'; swatch.style.backgroundColor = rackClusterColors.get(name); swatch.setAttribute('aria-hidden', 'true');
+    const label = document.createElement('span'); label.textContent = name;
+    entry.append(swatch, label); legend.appendChild(entry);
+  });
+  legend.hidden = !names.length;
+}
+function renderRackDevices(grids, placements, {itemFor = placement => placement, selectedId = null, onDevice = null, withBack = false} = {}) {
+    renderRackClusterLegend(placements, itemFor);
+    for (const {rack, grid, labels, slots} of grids.values()) {
+      labels.replaceChildren(); slots.replaceChildren();
+      grid.querySelectorAll('.rack-device, .rack-cluster-outline').forEach(element => element.remove());
+      for (let u = Number(rack.total_u); u >= 1; u--) {
+        const label = document.createElement('div'); label.className = 'u-label'; label.textContent = 'U' + u; labels.appendChild(label);
+        const slot = document.createElement('div'); slot.className = 'rack-slot'; slot.dataset.u = u; slots.appendChild(slot);
+      }
+      const rackPlacements = placements.filter(item => Number(item.rack_id) === Number(rack.id));
+      rackPlacements.forEach(placement => {
+        const item = itemFor(placement), device = document.createElement('div');
+        const clusterName = rackClusterName(item);
+        device.dataset.placementId = placement.id;
+        device.className = 'rack-device' + (String(placement.id) === String(selectedId) ? ' is-selected' : '') + (placement.item_type === 'blank' ? ' rack-blank' : '');
+        if (clusterName) { device.classList.add('has-cluster'); device.dataset.cluster = clusterName; }
+        device.style.setProperty('--device-u-height', Number(placement.height_u));
+        device.style.setProperty('--device-u-offset', Number(rack.total_u) - Number(placement.start_u) - Number(placement.height_u) + 1);
+        if (onDevice) device.tabIndex = 0;
+        device.setAttribute('role', onDevice ? 'button' : 'img');
+        device.setAttribute('aria-label', `${item.label || '장비'} · ${item.model || ''} · U${placement.start_u}${clusterName ? ' · ' + clusterName : ''}`);
+        device.title = `${item.label || 'Blank'} · ${item.model || ''} · U${placement.start_u} · ${item.serial || ''}${clusterName ? ' · 클러스터: ' + clusterName : ''}`;
+        if (item.twin_units) {
+          const pair = document.createElement('div'); pair.className = 'twin-switch-pair';
+          item.twin_units.forEach((unit, index) => {
+            const half = document.createElement('div'); half.className = 'twin-switch-unit'; half.title = `#${index + 1} · ${unit.label} · ${unit.serial}`;
+            if (unit.image) {
+              const image = document.createElement('img'); image.src = unit.image; image.alt = `#${index + 1} ${unit.label}`; image.draggable = false; half.appendChild(image);
+              if (withBack && unit.back_image) { const back = document.createElement('img'); back.className = 'rk-back'; back.src = unit.back_image; back.alt = `#${index + 1} ${unit.label} 후면`; back.draggable = false; half.appendChild(back); }
+            } else {
+              const fallback = document.createElement('div'); fallback.className = 'device-fallback'; fallback.textContent = `${unit.model} #${index + 1}`; half.appendChild(fallback);
+            }
+            pair.appendChild(half);
+          });
+          device.appendChild(pair);
+        } else if (item.image) {
+          const image = document.createElement('img'); image.src = item.image; image.alt = item.label || '장비'; image.draggable = false; device.appendChild(image);
+          if (withBack && item.back_image) { const back = document.createElement('img'); back.className = 'rk-back'; back.src = item.back_image; back.alt = `${item.label || '장비'} 후면`; back.draggable = false; device.appendChild(back); }
+        } else {
+          const fallback = document.createElement('div'); fallback.className = 'device-fallback';
+          fallback.textContent = placement.item_type === 'blank' ? (placement.note || '메모 입력') : item.model || item.label;
+          if (onDevice && placement.item_type === 'blank') device.title = '클릭해서 메모 수정 · 끌어서 위치 이동';
+          device.appendChild(fallback);
+        }
+        if (onDevice) onDevice(device, placement);
+        grid.appendChild(device);
+      });
+      const groups = [];
+      let previous = null;
+      [...rackPlacements].sort((a, b) => Number(a.start_u) - Number(b.start_u)).forEach(placement => {
+        const name = rackClusterName(itemFor(placement));
+        const start = Number(placement.start_u), end = start + Number(placement.height_u) - 1;
+        if (name && previous && previous.name === name && previous.end + 1 === start) {
+          previous.end = end;
+        } else {
+          previous = name ? {name, start, end} : null;
+          if (previous) groups.push(previous);
+        }
+      });
+      groups.forEach(group => {
+        const outline = document.createElement('div'); outline.className = 'rack-cluster-outline';
+        outline.dataset.cluster = group.name; outline.dataset.startU = group.start; outline.dataset.endU = group.end;
+        outline.style.setProperty('--cluster-color', rackClusterColors.get(group.name));
+        outline.style.setProperty('--cluster-u-height', group.end - group.start + 1);
+        outline.style.setProperty('--cluster-u-offset', Number(rack.total_u) - group.end);
+        outline.setAttribute('aria-hidden', 'true'); grid.appendChild(outline);
+      });
+    }
+    updateRackInteractions(grids, placements, itemFor);
+  }
+</script>

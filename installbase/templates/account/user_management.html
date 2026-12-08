@@ -1,0 +1,39 @@
+{% extends 'base.html' %}
+{% block content %}
+<div class="ib-page">
+  <section class="ib-phero"><div class="tx"><h1>사용자 관리</h1><p>계정 활성 상태, 직급, 관리자 권한과 비밀번호를 관리합니다.</p></div><div class="acts"><a href="{% url 'device_manage' %}" class="ib-btn"><i class="fa-solid fa-laptop" aria-hidden="true"></i>외부 접속 기기</a><a href="{% url 'managed_user_create' %}" class="ib-btn primary"><i class="fa-solid fa-user-plus" aria-hidden="true"></i>계정 추가</a></div></section>
+  <div class="ib-kpis" style="grid-template-columns:repeat(2,minmax(0,1fr))"><div class="ib-kpi ok"><div class="lb">활성 사용자</div><div class="val">{{ active_count }}<small>명</small></div></div><div class="ib-kpi"><div class="lb">활성 관리자</div><div class="val">{{ staff_count }}<small>명</small></div></div></div>
+  <section class="ib-card visible mb-6 p-6">
+    <div class="flex flex-col gap-5 xl:flex-row xl:items-start xl:justify-between">
+      <div class="min-w-0 flex-1">
+        <h2 class="text-xl font-black text-slate-900">직급 관리</h2>
+        <div class="mt-4 flex flex-wrap gap-2">
+          {% for rank in ranks %}
+          <div class="ib-inner flex items-center gap-2 px-4 py-2.5">
+            <span class="text-sm font-black text-slate-700">{{ rank.name }}</span>
+            <span class="rounded-full bg-white px-2 py-1 text-[10px] font-bold text-slate-400">{{ rank.user_count }}명</span>
+            {% if rank.code == 'researcher' %}
+              <span class="text-[10px] font-black text-slate-400">기본</span>
+            {% elif rank.user_count %}
+              <span class="text-[10px] font-black text-slate-400">사용 중</span>
+            {% else %}
+              <form method="post" action="{% url 'user_rank_delete' rank.pk %}" onsubmit="return confirm('{{ rank.name }} 직급을 삭제하시겠습니까?');">{% csrf_token %}<button type="submit" class="grid h-7 w-7 place-items-center rounded-full text-slate-400 transition hover:bg-rose-50 hover:text-rose-500" title="직급 삭제"><i class="fa-solid fa-xmark"></i></button></form>
+            {% endif %}
+          </div>
+          {% empty %}<p class="text-sm text-slate-400">등록된 직급이 없습니다.</p>{% endfor %}
+        </div>
+      </div>
+      <form method="post" action="{% url 'user_rank_create' %}" class="flex w-full flex-col gap-2 sm:flex-row xl:w-auto">{% csrf_token %}
+        <input name="name" maxlength="50" required placeholder="새 직급명" class="min-w-[190px] rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm font-bold outline-none focus:border-[#0067B3]">
+        <input name="sort_order" type="number" min="0" value="0" required aria-label="정렬 순서" class="w-full rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm font-bold outline-none focus:border-[#0067B3] sm:w-28" title="정렬 순서">
+        <button type="submit" class="ib-btn primary" style="height:46px"><i class="fa-solid fa-plus" aria-hidden="true"></i>직급 추가</button>
+      </form>
+    </div>
+  </section>
+  <form class="mb-5 flex gap-2"><input name="q" value="{{ query }}" placeholder="아이디, 이름, 이메일 검색" class="min-w-0 flex-1 rounded-xl border-0 bg-white px-4 py-3 shadow-sm"><button class="ib-btn primary" style="height:48px">검색</button></form>
+  <section class="ib-card"><div class="overflow-x-auto"><table class="min-w-[900px] w-full text-left text-sm"><thead class="bg-slate-50 text-[10px] font-black uppercase tracking-wider text-slate-400"><tr><th class="px-5 py-4">사용자</th><th class="px-5 py-4">직급</th><th class="px-5 py-4">이메일</th><th class="px-5 py-4">상태</th><th class="px-5 py-4">권한</th><th class="px-5 py-4"></th></tr></thead><tbody>
+    {% for account in users %}<tr class="border-t border-slate-100"><td class="px-5 py-4"><div class="flex items-center gap-3"><img src="{{ account.profile.get_avatar_url }}" class="h-10 w-10 rounded-xl bg-slate-50"><div><p class="font-black text-slate-900">{{ account.last_name }}{{ account.first_name|default:account.username }}</p><p class="text-xs text-slate-400">{{ account.username }}</p></div></div></td><td class="px-5 py-4 font-bold text-slate-600">{{ account.profile.get_user_rank_display }}</td><td class="px-5 py-4 text-slate-500">{{ account.email|default:'-' }}</td><td class="px-5 py-4"><span class="rounded-full px-3 py-1 text-[10px] font-black {% if account.is_active %}bg-emerald-50 text-emerald-700{% else %}bg-rose-50 text-rose-700{% endif %}">{% if account.is_active %}활성{% else %}비활성{% endif %}</span></td><td class="px-5 py-4 text-xs font-bold text-slate-500">{% if account.is_superuser %}최고 관리자{% elif account.is_staff %}관리자{% else %}일반 사용자{% endif %}</td><td class="px-5 py-4 text-right"><a href="{% url 'managed_user_edit' account.pk %}" class="ib-btn">관리</a></td></tr>
+    {% empty %}<tr><td colspan="6" class="px-5 py-14 text-center text-slate-400">검색된 사용자가 없습니다.</td></tr>{% endfor %}
+  </tbody></table></div></section>
+</div>
+{% endblock %}

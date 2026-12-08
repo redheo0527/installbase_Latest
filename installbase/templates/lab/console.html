@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>콘솔 · {{ vm.name }}</title>
+<link rel="icon" type="image/png" href="/media/873186.png">
+<link rel="stylesheet" href="/media/ui/gfonts.css?v=1">
+<link rel="stylesheet" href="/media/ui/lab/lab.css?v=20">
+{# WebMKS는 전역 jQuery · jQuery UI가 필요하다. 이 화면에서만 불러온다 #}
+<script src="/media/ui/lab/vendor/jquery.min.js?v=2.1.4"></script>
+<script src="/media/ui/lab/vendor/jquery-ui.min.js?v=1.11.4"></script>
+<script src="/media/ui/lab/vendor/wmks.min.js?v=2.1.0"></script>
+</head>
+<body class="ln">
+<div class="lb ln-page">
+<header class="ln-head">
+  <a class="ln-back" data-end href="{% url 'lab_vm_detail' vm.moid %}" aria-label="LAB으로 돌아가기"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="#E9EAEC" stroke-width="2"><path d="M10 3 5 8l5 5"/></svg></a>
+  <div class="ln-id">
+    <b>{{ vm.name }}</b>
+    <span>콘솔 · {{ vm.host.name|default:'ESXi' }} · WebMKS</span>
+  </div>
+  <span class="ln-state" data-state="wait" id="lnState"><span class="d"></span><span data-state-label>OTP 인증 대기</span></span>
+  <span class="ln-chip ln-hide"><svg aria-hidden="true" width="11" height="11" viewBox="0 0 16 16" fill="none" stroke="#A9ACB3" stroke-width="2"><rect x="3" y="7" width="10" height="7" rx="1.5"/><path d="M5.5 7V5a2.5 2.5 0 0 1 5 0v2"/></svg>OTP 인증 · 일회용 티켓</span>
+  <div class="ln-tools">
+    <button type="button" class="ln-btn" data-cad disabled>Ctrl + Alt + Del</button>
+    <span class="ln-btn ln-kb ln-hide" title="한글은 게스트 OS의 IME로 전환하세요"><span>키보드</span><b>en-US</b></span>
+    <button type="button" class="ln-btn" data-reconnect {% if refusal %}disabled{% endif %}>재연결</button>
+    <button type="button" class="ln-btn icon" data-full aria-label="전체 화면" disabled><svg aria-hidden="true" width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="#E9EAEC" stroke-width="1.8"><path d="M2 6V2h4M10 2h4v4M14 10v4h-4M6 14H2v-4"/></svg></button>
+    <a class="ln-btn end" href="{% url 'lab_vm_detail' vm.moid %}" data-end>연결 종료</a>
+  </div>
+</header>
+
+<main class="ln-main">
+  <div class="ln-screen" id="lnScreen" aria-label="VM 콘솔 화면"></div>
+  <div class="ln-msg" id="lnMsg">
+    {% if refusal %}<b>{{ refusal }}</b>
+    {% else %}<b>콘솔에 접속하려면 OTP 인증이 필요합니다</b><span>접속과 재연결 모두 OTP 인증 후 새 일회용 티켓으로 연결합니다</span>{% endif %}
+  </div>
+</main>
+
+<footer class="ln-foot">
+  <span>세션 <b class="mono" id="lnTime">00:00:00</b></span>
+  <span>중계 · {{ request.get_host }} → {{ vm.host.name|default:'ESXi' }}:443</span>
+  <span>한글 입력은 게스트 OS의 IME로 전환하세요</span>
+  <span class="ln-last" id="lnLast" role="status" aria-live="polite"></span>
+</footer>
+</div>
+{% if not refusal %}
+<div class="lb">{% include 'lab/_otp.html' %}</div>
+{% endif %}
+{% csrf_token %}
+<script src="/media/ui/lab/lab-console.js?v=2" data-moid="{{ vm.moid }}" data-ticket-url="{% url 'lab_console_ticket' vm.moid %}" data-target="{{ vm.name }}" id="lnScript" {% if refusal %}data-refused{% endif %}></script>
+</body>
+</html>
